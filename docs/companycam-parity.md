@@ -21,7 +21,37 @@ Legend: ✅ in both apps · 🌐 web only · 📱 iPad/iPhone only · ➖ not ad
 | Captions / descriptions | ✅ | Photo viewer |
 | Company-wide photo feed across all jobs | ✅ | Web: header → **Photos** (`/photos`); iPad: Projects → **All photos** |
 | Project cover photo | ✅ falls back to the newest photo when a job has no plan | Jobs list |
-| Video / voice notes | ➖ large uploads on Supabase's free tier; photos + comments cover the need |
+| Video | ✅ clips up to 2 minutes / 50 MB, a kind of job photo (see **Job videos** below) | Photos tab: **Record video** / Add photos (web); Add photos › Record video / Choose video (iPhone, iPad) |
+| Voice notes | ➖ photos + comments cover the need |
+
+### Job videos
+
+Crews pre-wire a job, then record the cabling before the walls close so it is on record. A video is a `Photo` row
+with `kind: "video"` (`src/lib/video.ts`, `PinPlanCore/VideoRules.swift`, migration
+`20261207001000_photo_videos.sql`):
+
+- `imageId` / `width` / `height` hold a **poster frame** made on the recording device, so every grid, report, the RFI
+  and change order links and older app builds show a picture. `videoId` names the clip: stored on the device
+  (IndexedDB `images` on the web, `<id>.mp4` on iPhone/iPad) and in the private `plans` bucket at
+  `<project>/<videoId>`. Also `videoMime`, `durationSec`, `videoBytes`.
+- Everything a photo has works the same: tags (e.g. **Pre-wire**), caption, room, device link (`markerId`, the device
+  filter and the device card's "N photos"), GPS, who and when, comments, timeline, before/after, checklist and install
+  photo proof, delete (soft, like photos; the files stay in storage like photo files).
+- Caps: 2 minutes (a little over is allowed, cameras stop at 120.x s) and 50 MB (the bucket's limit). The web refuses
+  a longer or bigger clip, or one the browser can't read, with a message (no transcoding in the browser); MP4 and MOV
+  only. iPhone/iPad record with the system camera (`videoMaximumDuration = 120`, medium quality) or pick from the
+  library, then export H.264 MP4 at the medium preset (low if still over 50 MB) and refuse a clip that stays too big.
+- Upload: queued like photos, offline-safe, retried with backoff. Clips go **after** every row and image in a sync, so
+  a 50 MB upload never holds up the rest; tiles show **Uploading** until the clip is up. The sync never downloads
+  clips to other devices: they play from a signed URL (one hour). The row can reach another device before its clip:
+  the viewer then shows the poster and "still uploading from the device that recorded it".
+- Viewer: play badge and length on tiles; native controls (`<video controls>`, AVPlayer). Recorded on this device:
+  plays offline. Save (web) / Share (iPhone, iPad) gives the original clip. No mark-up on videos.
+- Photo reports: the PDF prints the poster with a "VIDEO 0:42 · still frame shown" note. The client link (`/r`) shows
+  the poster with "▶ Video 0:42" and plays the clip through `/api/photos/report-video?t=…&id=…`, which signs only a
+  video that the live (not withdrawn, not expired) report lists, read from the photo row of the report's own job
+  (`photo_report_video_path`, service role only). Client-facing text stays English.
+- Backups (`.pinplan.json`) keep the poster, not the clip (clips stay in the cloud).
 
 ## 2. Photo mark-up
 

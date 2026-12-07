@@ -8,49 +8,103 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Northpin uses the camera to scan paper plan sets into a job and to take job-site photos that are saved with the job."
+            "value" : "Northpin uses the camera to scan paper plan sets into a job and to take job-site photos and videos that are saved with the job."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Northpin usa la cámara para escanear juegos de planos en papel y agregarlos a una obra, y para tomar fotos en la obra que se guardan con ella."
+            "value" : "Northpin usa la cámara para escanear juegos de planos en papel y agregarlos a una obra, y para tomar fotos y videos en la obra que se guardan con ella."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Northpin używa aparatu, aby skanować papierowe plany do zlecenia i robić zdjęcia na budowie, które są zapisywane w zleceniu."
+            "value" : "Northpin używa aparatu, aby skanować papierowe plany do zlecenia i robić zdjęcia oraz filmy na budowie, które są zapisywane w zleceniu."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Northpin usa a câmera para escanear jogos de plantas em papel para uma obra e para tirar fotos na obra, que são salvas com a obra."
+            "value" : "O Northpin usa a câmera para escanear jogos de plantas em papel para uma obra e para tirar fotos e gravar vídeos na obra, que são salvos com a obra."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Northpin использует камеру, чтобы сканировать бумажные планы в объект и делать фото на объекте, которые сохраняются вместе с ним."
+            "value" : "Northpin использует камеру, чтобы сканировать бумажные планы в объект и снимать фото и видео на объекте, которые сохраняются вместе с ним."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Northpin використовує камеру, щоб сканувати паперові плани в об'єкт і робити фото на об'єкті, які зберігаються разом із ним."
+            "value" : "Northpin використовує камеру, щоб сканувати паперові плани в об'єкт і знімати фото та відео на об'єкті, які зберігаються разом із ним."
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Northpin dùng camera để quét bộ bản vẽ giấy vào công trình và chụp ảnh tại công trình, ảnh được lưu cùng công trình."
+            "value" : "Northpin dùng camera để quét bộ bản vẽ giấy vào công trình và chụp ảnh, quay video tại công trình, được lưu cùng công trình."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Northpin 使用相机将纸质图纸扫描到工程中，并拍摄与工程一起保存的现场照片。"
+            "value" : "Northpin 使用相机将纸质图纸扫描到工程中，并拍摄与工程一起保存的工地照片和视频。"
+          }
+        }
+      }
+    },
+    "NSMicrophoneUsageDescription" : {
+      "comment" : "Privacy - permission text (Info.plist)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Northpin uses the microphone to record sound with the job-site videos you take, such as a walk-through of the cabling before drywall."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Northpin usa el micrófono para grabar el sonido de los videos que tomas en la obra, como un recorrido del cableado antes del drywall."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Northpin używa mikrofonu, aby nagrywać dźwięk w filmach z budowy, np. obchodu okablowania przed zabudową."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Northpin usa o microfone para gravar o som dos vídeos que você faz na obra, como um passeio pelo cabeamento antes do drywall."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Northpin использует микрофон, чтобы записывать звук в видео с объекта, например обход проводки до гипсокартона."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Northpin використовує мікрофон, щоб записувати звук у відео з об'єкта, наприклад обхід проводки до гіпсокартону."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Northpin dùng micrô để ghi âm thanh cho video bạn quay tại công trình, ví dụ một vòng xem dây cáp trước khi đóng trần."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Northpin 使用麦克风为你在工地拍摄的视频录制声音，例如封板前对布线的巡查。"
           }
         }
       }

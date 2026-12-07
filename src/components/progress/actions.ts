@@ -4,7 +4,8 @@
 import { nowIso, put } from "@/lib/db";
 import { t } from "@/lib/i18n";
 import { applyInstall, canResetInstall, canSetInstall, markable, requiresPhoto, statusOf, type InstallOpts } from "@/lib/installProgress";
-import { getAuthor, importPhoto } from "@/lib/photos";
+import { getAuthor } from "@/lib/photos";
+import { importMedia } from "@/lib/videoImport";
 import { useEditor } from "@/lib/store";
 import { useSyncStatus } from "@/lib/sync";
 import { useTeam } from "@/lib/team";
@@ -92,7 +93,8 @@ export async function saveProofPhoto(file: File, ref: InstallRef): Promise<strin
   if (!st.project || !item) return null;
   const markerId = "points" in item ? (item.markerId ?? null) : item.id;
   const room = "points" in item ? null : item.room || null;
-  const p = await importPhoto(file, { projectId: st.project.id, author: me(), extra: { markerId, sheetId: item.sheetId, room, tags: ["install"] } });
+  // A short video of the installed device counts as its proof too (a Photo of kind "video").
+  const p = await importMedia(file, { projectId: st.project.id, author: me(), extra: { markerId, sheetId: item.sheetId, room, tags: ["install"] } });
   const saved = await st.saveRow("photos", p);
   return saved.id;
 }

@@ -44,7 +44,9 @@ describe("schema version", () => {
     expect(schemaStatus("20261121020000_ops")).toBe("behind");
     // The access guards (invites, catalog, storage, proposals) are needed by this code.
     expect(schemaStatus("20261124100800_ops_hardening")).toBe("behind");
-    expect(REQUIRED_SCHEMA_VERSION).toBe("20261126001000_audit_hardening");
+    // Job videos (photo rows of kind video, the report link's video route) need the photo video columns.
+    expect(schemaStatus("20261126001000_audit_hardening")).toBe("behind");
+    expect(REQUIRED_SCHEMA_VERSION).toBe("20261207001000_photo_videos");
     expect(schemaStatus(null)).toBe("behind"); // function missing: migration not run
     expect(schemaStatus(undefined)).toBe("unknown");
     expect(schemaStatus([])).toBe("unknown");

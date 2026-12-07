@@ -115,7 +115,8 @@ First release.
   > Account deletion: Settings › Account and cloud sync › Delete account… (type DELETE to confirm). It deletes the
   > account on our server and clears the device.
   >
-  > Camera: scanning paper plans and job photos. Photo library: picking plan and job photos (picker only).
+  > Camera: scanning paper plans and job photos and videos. Microphone: the sound of job-site videos (Photos ›
+  > Record video). Photo library: picking plan and job photos and videos (picker only).
   > Location: optional, stamps where a job photo was taken.
 
 ## App Privacy ("nutrition label")
@@ -131,7 +132,7 @@ exactly the list in `PrivacyInfo.xcprivacy`:
 | Contact info | Name | Shown to teammates on photos, logs and tasks |
 | Contact info | Phone number | Client phone numbers entered on jobs |
 | Contact info | Physical address | Job and client addresses |
-| User content | Photos or videos | Plan images and job photos synced to the account |
+| User content | Photos or videos | Plan images, job photos and job videos (with their sound) synced to the account |
 | User content | Other user content | Plans, notes, checklists, forms, logs, documents |
 | Location | Precise location | Optional: where a job photo was taken (stored with the photo) |
 | Identifiers | User ID | The account that owns the jobs |

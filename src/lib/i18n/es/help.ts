@@ -308,6 +308,9 @@ const dict: Dictionary = {
   // Add by count
   "Or add them by count": "O agrégalas por cantidad",
   "Too many to pin one by one? Tap By count (on a phone: More › Add by count), pick Door or Window, type how many and a room if you like. One pin marked ×12 counts as 12 everywhere, alarm sensors included. Change the number later in the device's Count.": "¿Demasiadas para marcar una por una? Toca Por cantidad (en el teléfono: Más › Agregar por cantidad), elige Puerta o Ventana, escribe cuántas y, si quieres, el cuarto. Un marcador con ×12 cuenta como 12 en todas partes, incluidos los sensores de alarma. Puedes cambiar el número después en Cantidad del dispositivo.",
+  // Crew guide: job videos
+  "Videos of the cabling": "Videos del cableado",
+  "Pre-wire done? Photos › Record video (up to 2 minutes) and walk the cabling before the walls close. Tag it Pre-wire and link it to its device, like a photo. It uploads in the background and plays in the viewer and on photo report links.": "¿Terminaste el precableado? Fotos › Grabar video (hasta 2 minutos) y recorre el cableado antes de cerrar las paredes. Etiquétalo Pre-wire y vincúlalo a su dispositivo, como una foto. Se sube en segundo plano y se reproduce en el visor y en los enlaces de reportes de fotos.",
 };
 
 export default dict;

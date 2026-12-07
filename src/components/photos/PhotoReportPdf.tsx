@@ -1,7 +1,7 @@
 // Branded photo report PDF (@react-pdf/renderer). Loaded with a dynamic import so it stays out of SSR.
 import { docBrand } from "@/lib/brandDefaults";
 import { Document, Image, Page, StyleSheet, Text, View, pdf } from "@react-pdf/renderer";
-import { reportPages, type ReportComment, type ReportSection } from "@/lib/photoReport";
+import { pdfVideoNote, reportPages, type ReportComment, type ReportSection } from "@/lib/photoReport";
 import type { BusinessSettings } from "@/lib/types";
 
 export interface ReportPhoto {
@@ -13,6 +13,8 @@ export interface ReportPhoto {
   tags?: string[];
   label?: string;
   comments?: ReportComment[];
+  /** A job video: its poster is `src`; the note says so. */
+  video?: { durationSec: number };
 }
 
 export interface PhotoReportData {
@@ -61,7 +63,13 @@ export function PhotoReportDocument({ d }: { d: PhotoReportData }) {
       <View style={{ height: h, justifyContent: "center", alignItems: "center", backgroundColor: "#f1f5f9", borderRadius: 4 }}>
         {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt */}
         <Image src={p.src} style={fit(p, w, h)} />
+        {p.video ? (
+          <View style={{ position: "absolute", left: 6, top: 6, backgroundColor: "#0F2340", borderRadius: 3, paddingVertical: 2, paddingHorizontal: 5 }}>
+            <Text style={{ color: "#ffffff", fontFamily: "Helvetica-Bold", fontSize: 7.5, letterSpacing: 0.5 }}>VIDEO</Text>
+          </View>
+        ) : null}
       </View>
+      {p.video ? <Text style={[s.muted, { marginTop: 5, fontFamily: "Helvetica-Bold", fontSize: 8 }]}>{pdfVideoNote(p.video.durationSec)}</Text> : null}
       {p.label ? <Text style={{ marginTop: 5, fontFamily: "Helvetica-Bold", color: brand, fontSize: 8, textTransform: "uppercase", letterSpacing: 0.6 }}>{p.label}</Text> : null}
       {p.caption ? <Text style={{ marginTop: p.label ? 2 : 6, fontFamily: "Helvetica-Bold", fontSize: 10 }}>{p.caption}</Text> : null}
       <Text style={[s.muted, { marginTop: 2 }]}>{p.meta}</Text>

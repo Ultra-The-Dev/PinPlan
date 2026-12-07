@@ -44,7 +44,7 @@ extension ProjectBundle {
 
     /// Ids of this job that would become file names and fail `SafeId.isSafe` (empty when all is well).
     public var unsafeFileIds: [String] {
-        ([project.id] + storedImageIds + storedFileIds + storedPdfIds).filter { !SafeId.isSafe($0) }
+        ([project.id] + storedImageIds + storedFileIds + storedPdfIds + storedVideoIds).filter { !SafeId.isSafe($0) }
     }
 }
 

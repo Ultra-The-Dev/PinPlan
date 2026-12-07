@@ -38,9 +38,22 @@ public struct Photo: Codable, Hashable, Identifiable, Sendable {
     public var beforeId: String?
     public var checklistId: String?
     public var checklistItemId: String?
+    /// "video": a clip (VideoRules). nil / "photo": a still photo. A video's imageId / width / height are its poster
+    /// frame (made on the recording device), so every grid, report and older build still shows a picture.
+    public var kind: String?
+    /// Video: the clip's file (on this device `Store.videoURL`, in the cloud `<project>/<videoId>`).
+    public var videoId: String?
+    public var videoMime: String?
+    public var durationSec: Double?
+    public var videoBytes: Int?
     public var createdAt: String
     public var updatedAt: String
     public var deleted: Bool?
+
+    /// A clip with its file named.
+    public var isVideo: Bool { kind == "video" && !(videoId ?? "").isEmpty }
+    /// The file an upload of this photo waits on: the clip for a video, else the image.
+    public var mediaFileId: String { isVideo ? (videoId ?? imageId) : imageId }
 
     public init(id: String = newId(), projectId: String, imageId: String, width: Double, height: Double, takenAt: String = isoNow(), takenBy: String? = nil,
                 lat: Double? = nil, lng: Double? = nil) {

@@ -4,12 +4,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { db } from "./db";
 import { useSyncStatus } from "./sync";
-import { pendingUploadCount } from "./syncMap";
+import { pendingUploadIds } from "./syncMap";
 
 const POLL_MS = 5_000;
 
 export function usePendingUploads(fileIds: string[]): number {
-  const [count, setCount] = useState(0);
+  return usePendingUploadIds(fileIds).size;
+}
+
+const NONE: ReadonlySet<string> = new Set();
+
+/** The ids among `fileIds` still waiting to upload (same refresh rules as usePendingUploads). */
+export function usePendingUploadIds(fileIds: string[]): ReadonlySet<string> {
+  const [ids, setIds] = useState<ReadonlySet<string>>(NONE);
   const pending = useSyncStatus((s) => s.pending);
   const syncing = useSyncStatus((s) => s.syncing);
   const configured = useSyncStatus((s) => s.configured);
@@ -17,12 +24,14 @@ export function usePendingUploads(fileIds: string[]): number {
 
   useEffect(() => {
     let alive = true;
-    const ids = key ? key.split("|") : [];
+    const want = key ? key.split("|") : [];
     const refresh = async () => {
-      if (!ids.length || !configured) return alive && setCount(0);
+      if (!want.length || !configured) return alive && setIds(NONE);
       try {
         const items = await db().syncQueue.where("table").equals("images").toArray();
-        if (alive) setCount(pendingUploadCount(items, ids));
+        const next = pendingUploadIds(items, want);
+        // Same set as before: keep the old object, so nothing re-renders every poll.
+        if (alive) setIds((cur) => (cur.size === next.size && [...next].every((x) => cur.has(x)) ? cur : next));
       } catch {
         /* IndexedDB unavailable */
       }
@@ -46,5 +55,5 @@ export function usePendingUploads(fileIds: string[]): number {
     };
   }, [key, pending, syncing, configured]);
 
-  return count;
+  return ids;
 }

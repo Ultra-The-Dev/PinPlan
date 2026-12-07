@@ -52,8 +52,10 @@ struct PhotoViewer: View {
                         if p.beforeId != nil, model.photo(p.beforeId!) != nil {
                             Toggle(isOn: $compare) { Label("Before & after", systemImage: "rectangle.split.2x1") }
                         }
-                        Button { annotating = true } label: { Label("Mark up", systemImage: "pencil.tip.crop.circle") }
-                        Button { exportJPEG(p) } label: { Label("Share", systemImage: "square.and.arrow.up") }
+                        if !p.isVideo {
+                            Button { annotating = true } label: { Label("Mark up", systemImage: "pencil.tip.crop.circle") }
+                        }
+                        Button { if p.isVideo { exportVideo(p) } else { exportJPEG(p) } } label: { Label("Share", systemImage: "square.and.arrow.up") }
                         Button(role: .destructive) {
                             let next = live.firstIndex(of: p.id).flatMap { i in live.indices.contains(i + 1) ? live[i + 1] : (i > 0 ? live[i - 1] : nil) }
                             model.removeRows([p.id], in: \.photos)
@@ -87,6 +89,8 @@ struct PhotoViewer: View {
                     Group {
                         if compare, id == current, let b = p.beforeId.flatMap(model.photo) {
                             HStack(spacing: 4) { labeled(b, String(localized: "Before")); labeled(p, String(localized: "After")) }
+                        } else if p.isVideo {
+                            VideoClipView(photo: p)
                         } else {
                             ZoomablePhoto(photo: p)
                         }
@@ -104,6 +108,17 @@ struct PhotoViewer: View {
             Text(title.uppercased()).font(.caption.weight(.bold)).padding(.horizontal, 8).padding(.vertical, 4)
                 .background(.black.opacity(0.6), in: Capsule()).foregroundStyle(.white).padding(8)
         }
+    }
+
+    /// Share the clip itself (on this device: recorded or added here).
+    private func exportVideo(_ p: Photo) {
+        guard let vid = p.videoId, app.store.hasVideo(vid) else {
+            model.say(String(localized: "This video is on the device that recorded it."))
+            return
+        }
+        guard let data = try? Data(contentsOf: app.store.videoURL(vid), options: .mappedIfSafe) else { return }
+        let name: String = "\(slug(model.bundle.project.address.isEmpty ? "job" : model.bundle.project.address))-\(p.id.prefix(6)).mp4"
+        share = SharedFile(url: PDFExporter.write(data, name: name))
     }
 
     private func exportJPEG(_ p: Photo) {

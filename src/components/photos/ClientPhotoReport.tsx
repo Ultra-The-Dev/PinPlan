@@ -3,7 +3,7 @@
 import { X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { readSnapshotSections } from "@/lib/photoReport";
+import { readSnapshotSections, readSnapshotVideo, videoBadge } from "@/lib/photoReport";
 import { getSupabase, supabaseConfigured } from "@/lib/supabase";
 import { ClientLoading, ClientNotice, ClientPage, ContactFooter, Cover, Letterhead, PrintButton, TitleBlock, type TbCell } from "../client/ClientPage";
 
@@ -13,7 +13,7 @@ interface Snap {
   dateRange?: string;
   client: { name: string; address: string };
   business: { name: string; phone?: string; email?: string; website?: string; logo?: string; brandColor?: string; accentColor?: string; tagline?: string; address?: string };
-  photos: { url: string; width: number; height: number; caption: string; meta: string; tags: string[]; label: string; comments?: { author?: string; text: string; at?: string }[] }[];
+  photos: { url: string; width: number; height: number; caption: string; meta: string; tags: string[]; label: string; comments?: { author?: string; text: string; at?: string }[]; video?: unknown }[];
   /** v2: headings and before/after pairs as indexes into `photos`. Missing on v1 reports. */
   sections?: unknown;
 }
@@ -102,21 +102,65 @@ export default function ClientPhotoReport() {
           <button className="cp-viewer-close" aria-label="Close" autoFocus>
             <X className="h-7 w-7" />
           </button>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={s.photos[open].url} alt={s.photos[open].caption || "Job photo"} className="max-h-full max-w-full object-contain" />
+          {readSnapshotVideo(s.photos[open].video) ? (
+            <ClientVideo token={token} photo={s.photos[open]} />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={s.photos[open].url} alt={s.photos[open].caption || "Job photo"} className="max-h-full max-w-full object-contain" />
+          )}
         </div>
       )}
     </ClientPage>
   );
 }
 
+/** A job video on the client page: asks the link's server route for a short-lived URL of the clip, then plays it. */
+function ClientVideo({ token, photo }: { token: string; photo: Snap["photos"][number] }) {
+  const v = readSnapshotVideo(photo.video);
+  const [state, setState] = useState<{ id: string; url?: string; error?: string } | null>(null);
+  useEffect(() => {
+    if (!v) return;
+    let cancelled = false;
+    fetch(`/api/photos/report-video?t=${encodeURIComponent(token)}&id=${encodeURIComponent(v.id)}`)
+      .then(async (r) => {
+        const j = (await r.json().catch(() => ({}))) as { url?: string; error?: string };
+        if (!cancelled) setState(r.ok && j.url ? { id: v.id, url: j.url } : { id: v.id, error: j.error || "This video isn’t available." });
+      })
+      .catch(() => !cancelled && setState({ id: v.id, error: "Couldn’t load the video. Check your connection and try again." }));
+    return () => {
+      cancelled = true;
+    };
+  }, [token, v?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cur = state && v && state.id === v.id ? state : null;
+  if (cur?.url)
+    return (
+      // Clicks on the player don't close the viewer.
+      <video src={cur.url} poster={photo.url} controls autoPlay playsInline className="max-h-full max-w-full bg-black" onClick={(e) => e.stopPropagation()} data-testid="client-video" />
+    );
+  return (
+    <div className="relative">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={photo.url} alt={photo.caption || "Job video"} className="max-h-[80vh] max-w-full object-contain opacity-60" />
+      <p className="absolute inset-x-4 top-1/2 -translate-y-1/2 rounded-lg bg-black/70 px-4 py-3 text-center text-sm text-white" role="status">
+        {cur?.error ?? "Loading the video…"}
+      </p>
+    </div>
+  );
+}
+
 function PhotoFigure({ p, onOpen, bare, wide }: { p: Snap["photos"][number]; onOpen: () => void; bare?: boolean; wide?: boolean }) {
   const comments = Array.isArray(p.comments) ? p.comments.filter((c) => c && typeof c.text === "string" && c.text.trim()) : [];
+  const video = readSnapshotVideo(p.video);
   return (
     <figure className={`${bare ? "bg-white" : "cp-sheet overflow-hidden break-inside-avoid"} flex flex-col ${wide ? "sm:col-span-2 sm:flex-row sm:items-stretch" : ""}`}>
-      <button className={`block w-full bg-[var(--cp-paper)] ${wide ? "sm:w-3/5 sm:shrink-0" : ""}`} onClick={onOpen} aria-label={`Enlarge photo${p.caption ? `: ${p.caption}` : ""}`}>
+      <button className={`relative block w-full bg-[var(--cp-paper)] ${wide ? "sm:w-3/5 sm:shrink-0" : ""}`} onClick={onOpen} aria-label={video ? `Play video${p.caption ? `: ${p.caption}` : ""}` : `Enlarge photo${p.caption ? `: ${p.caption}` : ""}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={p.url} alt={p.caption || "Job photo"} loading="lazy" className="w-full object-contain" style={{ aspectRatio: `${p.width} / ${p.height}` }} />
+        <img src={p.url} alt={p.caption || (video ? "Job video" : "Job photo")} loading="lazy" className="w-full object-contain" style={{ aspectRatio: `${p.width} / ${p.height}` }} />
+        {video && (
+          <span className="absolute top-2 left-2 rounded-md bg-black/70 px-2 py-1 text-xs font-semibold text-white print:bg-black" data-testid="client-video-badge">
+            {videoBadge(video.durationSec)}
+          </span>
+        )}
       </button>
       <figcaption className={`px-4 pt-3 pb-4 text-[15px] ${wide ? "sm:self-center sm:px-6" : ""}`}>
         {p.label && <div className="text-sm font-bold text-[var(--cp-brand-ink)]">{p.label}</div>}

@@ -1,7 +1,7 @@
 "use client";
 // Every job's photos in one feed (newest first): filter by job, job label, tag, person or dates; open one on its job.
 // Tiles show small previews (src/lib/thumbs.ts) and the feed loads a page at a time, so hundreds of photos stay light.
-import { Camera, Search } from "lucide-react";
+import { Camera, Play, Search } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { db } from "@/lib/db";
@@ -11,6 +11,7 @@ import { firstPhotos, PHOTO_PAGE } from "@/lib/photos";
 import { PHOTO_THUMB } from "@/lib/thumbs";
 import type { Photo, Project } from "@/lib/types";
 import { useThumbUrl } from "@/lib/useImage";
+import { formatDuration, isVideo } from "@/lib/video";
 import DateRange from "./DateRange";
 import MorePhotos from "./MorePhotos";
 import { fmtDate, fmtTime, useT } from "@/lib/i18n";
@@ -23,6 +24,13 @@ function Thumb({ photo, job }: { photo: Photo; job?: Project }) {
     <Link href={`/project?id=${photo.projectId}&tab=photos&photo=${photo.id}`} className="group relative block aspect-square overflow-hidden rounded-xl bg-slate-100 hover:ring-2 hover:ring-slate-300">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {url && <img src={url} alt={photo.caption ?? ""} loading="lazy" decoding="async" className="h-full w-full object-cover" />}
+      {isVideo(photo) && (
+        <span className="pointer-events-none absolute inset-0 flex items-center justify-center" aria-hidden>
+          <span className="inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-1 text-[11px] font-medium text-white tabular-nums">
+            <Play className="h-3.5 w-3.5 fill-current" /> {formatDuration(photo.durationSec)}
+          </span>
+        </span>
+      )}
       {labels.length > 0 && (
         <div className="absolute inset-x-0 top-0 flex flex-wrap gap-1 p-1.5">
           {labels.slice(0, 2).map((l) => (

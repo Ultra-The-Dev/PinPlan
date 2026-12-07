@@ -171,26 +171,34 @@ async function push(sb: Client, changed: PullResult): Promise<void> {
   }
 
   let owners: Map<string, ImageOwner> | null = null;
+  /** Video clips (up to 50 MB each) go up in the background once every row and image has (uploadVideos). */
+  const videos: SyncItem[] = [];
+  const sendFiles = async (list: SyncItem[]) => {
+    owners ??= await imageOwners();
+    for (const it of list) {
+      const wait = imageBackoff.get(it.rowId);
+      if (wait && Date.now() < wait.nextAt) continue;
+      const r = await pushImage(sb, it.rowId, owners);
+      // Not referenced yet (e.g. a photo whose row is still being written): keep it queued for the next sync,
+      // unless it has been orphaned for a day.
+      const stale = r === "waiting" && Date.now() - new Date(it.queuedAt).getTime() > 86_400_000;
+      if (r === "done" || stale) {
+        imageBackoff.delete(it.rowId);
+        await db().syncQueue.bulkDelete(snapshot.filter((s) => s.table === "images" && s.rowId === it.rowId).map((s) => s.seq!));
+      } else if (r === "failed") {
+        const fails = (wait?.fails ?? 0) + 1;
+        imageBackoff.set(it.rowId, { fails, nextAt: Date.now() + Math.min(30 * 60_000, 15_000 * 2 ** fails) });
+      }
+    }
+  };
   for (const table of order) {
     const items = groups.get(table);
     if (!items?.length) continue;
     if (table === "images") {
       owners ??= await imageOwners();
-      for (const it of items) {
-        const wait = imageBackoff.get(it.rowId);
-        if (wait && Date.now() < wait.nextAt) continue;
-        const r = await pushImage(sb, it.rowId, owners);
-        // Not referenced yet (e.g. a photo whose row is still being written): keep it queued for the next sync,
-        // unless it has been orphaned for a day.
-        const stale = r === "waiting" && Date.now() - new Date(it.queuedAt).getTime() > 86_400_000;
-        if (r === "done" || stale) {
-          imageBackoff.delete(it.rowId);
-          await db().syncQueue.bulkDelete(snapshot.filter((s) => s.table === "images" && s.rowId === it.rowId).map((s) => s.seq!));
-        } else if (r === "failed") {
-          const fails = (wait?.fails ?? 0) + 1;
-          imageBackoff.set(it.rowId, { fails, nextAt: Date.now() + Math.min(30 * 60_000, 15_000 * 2 ** fails) });
-        }
-      }
+      const known = owners;
+      videos.push(...items.filter((it) => known.get(it.rowId)?.video));
+      await sendFiles(items.filter((it) => !known.get(it.rowId)?.video));
       continue;
     }
     // Technicians can't write prices, the catalog, office documents, job templates or plan links (the database
@@ -253,6 +261,46 @@ async function push(sb: Client, changed: PullResult): Promise<void> {
     const tag = gaps.map((c) => gapTag(spec.remote, c)).join(",");
     await db().syncQueue.where("seq").anyOf([...latestSeqs]).modify({ retryWhenColumn: tag });
   }
+  if (videos.length && owners) uploadVideos(sb, videos, owners);
+}
+
+/** Clips being uploaded now (by this tab): a later sync never starts the same one again. */
+const videosInFlight = new Set<string>();
+
+/**
+ * Upload job video clips one after another, without holding up the sync (its time limit, the pull, other tabs' turn).
+ * Each clip leaves the queue once it is up; a failed one waits with the same backoff as images. Never throws.
+ */
+function uploadVideos(sb: Client, items: SyncItem[], owners: Map<string, ImageOwner>): void {
+  const todo = items.filter((it) => {
+    const wait = imageBackoff.get(it.rowId);
+    return !videosInFlight.has(it.rowId) && !(wait && Date.now() < wait.nextAt);
+  });
+  if (!todo.length) return;
+  for (const it of todo) videosInFlight.add(it.rowId);
+  void (async () => {
+    for (const it of todo) {
+      try {
+        const r = await pushImage(sb, it.rowId, owners);
+        const stale = r === "waiting" && Date.now() - new Date(it.queuedAt).getTime() > 86_400_000;
+        if (r === "done" || stale) {
+          imageBackoff.delete(it.rowId);
+          const seqs = (await db().syncQueue.where("rowId").equals(it.rowId).toArray()).filter((s) => s.table === "images").map((s) => s.seq!);
+          await db().syncQueue.bulkDelete(seqs);
+          await refreshPending();
+        } else if (r === "failed") {
+          const fails = (imageBackoff.get(it.rowId)?.fails ?? 0) + 1;
+          imageBackoff.set(it.rowId, { fails, nextAt: Date.now() + Math.min(30 * 60_000, 15_000 * 2 ** fails) });
+        }
+      } catch {
+        // Signed out or another account signed in meanwhile: stop; the clips stay queued.
+        break;
+      } finally {
+        videosInFlight.delete(it.rowId);
+      }
+    }
+    for (const it of todo) videosInFlight.delete(it.rowId);
+  })();
 }
 
 /** A local row as sent: a technician's device never sends prices. */
@@ -365,6 +413,8 @@ interface ImageOwner {
   projectId: string;
   /** The current image of a sheet (its row's image_path is set after the upload). */
   sheet: boolean;
+  /** A job video's clip (uploaded after everything else; never downloaded by the sync, played from the cloud). */
+  video?: boolean;
 }
 
 /** Every image this device knows, with the job it's stored under (<project>/<image id>). Built once per push. */
@@ -386,6 +436,7 @@ async function imageOwners(): Promise<Map<string, ImageOwner>> {
   for (const s of sheets) add(s.imageId, s.projectId, true);
   for (const m of markers) add(m.photoId, m.projectId);
   for (const p of photos) add(p.imageId, p.projectId);
+  for (const p of photos) if (p.videoId && p.projectId && !out.has(p.videoId)) out.set(p.videoId, { projectId: p.projectId, sheet: false, video: true });
   for (const doc of documents) add(doc.fileId, doc.projectId);
   // Daily report signatures, change orders signed in person and form signatures.
   for (const l of logs) add(l.report?.signature?.imageId, l.projectId);

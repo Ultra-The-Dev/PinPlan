@@ -27,3 +27,10 @@ export function sheetImagePath(projectId: unknown, sheet: { image_id?: unknown; 
   }
   return jobImagePath(projectId, sheet.image_id);
 }
+
+/** A whole `<project>/<file>` path with plain names only (as the database returns it for a job video), else null. */
+export function safeJobPath(p: unknown): string | null {
+  if (typeof p !== "string") return null;
+  const parts = p.split("/");
+  return parts.length === 2 && IMAGE_ID_RE.test(parts[0]) && IMAGE_ID_RE.test(parts[1]) ? p : null;
+}

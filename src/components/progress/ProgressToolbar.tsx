@@ -18,6 +18,7 @@ import type { InstallStatus, Sheet } from "@/lib/types";
 import { useMedia } from "@/lib/useMedia";
 import { PHONE_QUERY, RailSlot, StatusSlot } from "../editor/overlays/PlanRail";
 import { itemLabel, findItem, saveProofPhoto, setInstall } from "./actions";
+import { MEDIA_ACCEPT, VideoRefused } from "@/lib/videoImport";
 import DeviceInstallSheet from "./DeviceInstallSheet";
 import { photoInput, showSnack, useProgressUi, type WalkTarget } from "./progressStore";
 import { walkHit } from "./walk";
@@ -279,7 +280,7 @@ function PhotoPrompt() {
       if (await setInstall(p, p.to, { photoId })) showSnack(p, itemLabel(findItem(p)), t("{status} (photo)", { status: t(STATUS_LABELS[p.to]) }));
       useProgressUi.getState().set({ pendingPhoto: null });
     } catch (e) {
-      toast(e instanceof Error ? e.message : String(e), "error");
+      toast(e instanceof VideoRefused ? t(e.message) : e instanceof Error ? e.message : String(e), "error");
     } finally {
       setBusy(false);
     }
@@ -291,7 +292,7 @@ function PhotoPrompt() {
           photoInput.current = el;
         }}
         type="file"
-        accept="image/*"
+        accept={MEDIA_ACCEPT}
         capture="environment"
         className="hidden"
         data-testid="progress-photo-input"

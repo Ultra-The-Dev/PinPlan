@@ -161,6 +161,12 @@ extension ProjectBundle {
         let revisions: [String] = sheets.flatMap { ($0.revisions ?? []).map(\.imageId) }
         return (sheets.map(\.imageId) + revisions + markers.compactMap(\.photoId) + photos.map(\.imageId) + signatures).filter { !$0.isEmpty && seen.insert($0).inserted }
     }
+    /// Job video clips on this device (kept beside the images as .mp4). Not put in backups: a clip is up to 50 MB and
+    /// stays in the cloud.
+    public var storedVideoIds: [String] {
+        var seen = Set<String>()
+        return photos.compactMap(\.videoId).filter { !$0.isEmpty && seen.insert($0).inserted }
+    }
     /// Job document files (any type).
     public var storedFileIds: [String] {
         var seen = Set<String>()

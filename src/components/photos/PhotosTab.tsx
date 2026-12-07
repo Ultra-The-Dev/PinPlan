@@ -2,7 +2,7 @@
 // Job → Photos: take or upload, grouped by day, filter by device (&device=, the device card's "N photos" on the plan) /
 // tag / person / dates / text, select many to tag, set room or device, report or delete.
 // Tiles show small previews (src/lib/thumbs.ts), newest first, a page at a time.
-import { Camera, CheckSquare, Columns2, FileText, ImagePlus, MapPin, MessageSquare, PenLine, Search, SlidersHorizontal, Square, Tag, Trash, UserRound, X } from "lucide-react";
+import { Camera, CheckSquare, CloudUpload, Columns2, FileText, ImagePlus, MapPin, MessageSquare, PenLine, Play, Search, SlidersHorizontal, Square, Tag, Trash, UserRound, Video, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { bulkEditPhotos, DEFAULT_AUTHOR, filterPhotos, photosByDay, roomOptions, tagOptions, tagsInUse, type PhotoBulkEdit } from "@/lib/fieldDocs";
@@ -13,6 +13,9 @@ import { PHOTO_THUMB } from "@/lib/thumbs";
 import { toast } from "@/lib/toast";
 import type { Photo } from "@/lib/types";
 import { useThumbUrl } from "@/lib/useImage";
+import { usePendingUploadIds } from "@/lib/usePendingUploads";
+import { formatDuration, isVideo, mediaFileId, videoMime } from "@/lib/video";
+import { importVideo, MEDIA_ACCEPT, VideoRefused } from "@/lib/videoImport";
 import PhotoViewer from "./PhotoViewer";
 import PhotoReport from "./PhotoReport";
 import DateRange from "./DateRange";
@@ -29,18 +32,45 @@ const CLEAR = "\u2063clear";
 const dayLabel = (day: string) =>
   fmtDate(`${day}T12:00:00`, { weekday: "long", month: "long", day: "numeric", year: new Date().getFullYear() === +day.slice(0, 4) ? undefined : "numeric" });
 
-function Thumb({ photo, comments, selected, selecting, onOpen, onToggle }: { photo: Photo; comments: number; selected: boolean; selecting: boolean; onOpen: () => void; onToggle: () => void }) {
+function Thumb({ photo, comments, selected, selecting, uploading, onOpen, onToggle }: { photo: Photo; comments: number; selected: boolean; selecting: boolean; uploading: boolean; onOpen: () => void; onToggle: () => void }) {
   const url = useThumbUrl(photo.imageId, PHOTO_THUMB);
   const t = useT();
+  const video = isVideo(photo);
   return (
     <button
       className={`group relative aspect-square overflow-hidden rounded-xl bg-slate-100 ring-offset-2 transition ${selected ? "ring-2 ring-brand-500" : "hover:ring-2 hover:ring-slate-300"}`}
       onClick={selecting ? onToggle : onOpen}
-      aria-label={selecting ? (photo.caption ? t("Select photo: {caption}", { caption: photo.caption }) : t("Select photo")) : photo.caption || t("Open photo")}
+      aria-label={
+        selecting
+          ? photo.caption
+            ? t("Select photo: {caption}", { caption: photo.caption })
+            : t("Select photo")
+          : video
+            ? t("Play video: {caption}", { caption: photo.caption || formatDuration(photo.durationSec) })
+            : photo.caption || t("Open photo")
+      }
       aria-pressed={selecting ? selected : undefined}
+      data-video={video ? "1" : undefined}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {url && <img src={url} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />}
+      {video && (
+        <>
+          <span className="pointer-events-none absolute inset-0 flex items-center justify-center" aria-hidden>
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-white">
+              <Play className="h-5 w-5 translate-x-px fill-current" />
+            </span>
+          </span>
+          <span className="absolute top-1.5 right-1.5 rounded-md bg-black/65 px-1.5 py-0.5 text-[11px] font-medium text-white tabular-nums" data-testid="video-duration">
+            {formatDuration(photo.durationSec)}
+          </span>
+          {uploading && (
+            <span className="absolute top-1.5 left-1.5 inline-flex items-center gap-1 rounded-md bg-amber-500/90 px-1.5 py-0.5 text-[11px] font-medium text-white" title={t("Waiting to upload")}>
+              <CloudUpload className="h-3 w-3" aria-hidden /> {t("Uploading")}
+            </span>
+          )}
+        </>
+      )}
       <div className="absolute inset-x-0 bottom-0 flex items-center gap-1 bg-gradient-to-t from-black/60 to-transparent px-1.5 pt-5 pb-1 text-[11px] text-white">
         {!!photo.annotations?.length && <PenLine className="h-3 w-3" />}
         {comments > 0 && (
@@ -93,6 +123,7 @@ export default function PhotosTab() {
   });
   const fileRef = useRef<HTMLInputElement>(null);
   const camRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLInputElement>(null);
 
   const live = useMemo(() => photos.filter((p) => !p.deleted), [photos]);
   const shown = useMemo(
@@ -115,7 +146,10 @@ export default function PhotosTab() {
         .map((m) => ({ m, name: [m.label, catalog.find((d) => d.id === m.deviceTypeId)?.name].filter(Boolean).join(" · ") })),
     [markers, catalog],
   );
-  const imageIds = useMemo(() => live.map((p) => p.imageId), [live]);
+  // A video waits on its clip (its poster goes up first): counted once.
+  const imageIds = useMemo(() => live.map(mediaFileId), [live]);
+  const videoIds = useMemo(() => live.filter(isVideo).map(mediaFileId), [live]);
+  const uploadingVideos = usePendingUploadIds(videoIds);
   const people = useMemo(() => [...new Set(live.map((p) => p.takenBy).filter((x): x is string => !!x))].sort(), [live]);
   const counts = useMemo(() => {
     const m = new Map<string, number>();
@@ -126,26 +160,35 @@ export default function PhotosTab() {
   if (!project) return null;
 
   async function addFiles(files: FileList | File[] | null, justTaken = false) {
-    const list = [...(files ?? [])].filter((f) => f.type.startsWith("image/"));
-    if (!list.length) return;
+    const all = [...(files ?? [])];
+    const list = all.filter((f) => f.type.startsWith("image/") || f.type.startsWith("video/") || !!videoMime(f.type, f.name));
+    if (!list.length) {
+      if (all.length) toast(t("Only photos and MP4 / MOV videos can be added here."), "error");
+      return;
+    }
     // Location: each photo's own GPS when it has it; for photos taken just now, the device's location (if allowed).
     const pos = withGps ? await currentPosition() : null;
     const author = getAuthor(email);
     let n = 0;
+    let videos = 0;
     for (const [k, f] of list.entries()) {
-      setBusy(t("Adding photo {n} of {total}…", { n: k + 1, total: list.length }));
+      const asVideo = !f.type.startsWith("image/");
+      setBusy(asVideo ? t("Adding video {n} of {total}…", { n: k + 1, total: list.length }) : t("Adding photo {n} of {total}…", { n: k + 1, total: list.length }));
       try {
         const recent = justTaken || Date.now() - f.lastModified < 5 * 60_000;
         const linked = device ? { extra: { markerId: device.m.id, sheetId: device.m.sheetId, room: device.m.room || null } } : {};
-        const photo = await importPhoto(f, { projectId: project!.id, author, position: recent ? pos : null, ...linked });
+        const opts = { projectId: project!.id, author, position: recent ? pos : null, ...linked };
+        const photo = asVideo ? await importVideo(f, opts) : await importPhoto(f, opts);
         await saveRow("photos", photo);
-        n++;
+        if (asVideo) videos++;
+        else n++;
       } catch (e) {
-        toast(`${f.name}: ${(e as Error).message}`, "error");
+        toast(`${f.name}: ${e instanceof VideoRefused ? t(e.message) : (e as Error).message}`, "error");
       }
     }
     setBusy(null);
     if (n) toast(t.tn("{n} photo added", "{n} photos added", n), "success");
+    if (videos) toast(t.tn("{n} video added. It uploads in the background.", "{n} videos added. They upload in the background.", videos), "success");
     // First geotagged photo puts the job on the map.
     const st = useEditor.getState();
     const gps = st.photos.find((p) => !p.deleted && p.lat != null && p.lng != null);
@@ -191,7 +234,8 @@ export default function PhotosTab() {
               <span className="max-sm:hidden"> · {t("each one keeps who took it, when and where. Drop photos anywhere on this page.")}</span>
             </p>
           </div>
-          <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => void addFiles(e.target.files).then(() => (e.target.value = ""))} />
+          <input ref={fileRef} type="file" accept={MEDIA_ACCEPT} multiple className="hidden" data-testid="photo-file-input" onChange={(e) => void addFiles(e.target.files).then(() => (e.target.value = ""))} />
+          <input ref={videoRef} type="file" accept="video/*" capture="environment" className="hidden" data-testid="video-capture-input" onChange={(e) => void addFiles(e.target.files, true).then(() => (e.target.value = ""))} />
           <input ref={camRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void addFiles(e.target.files, true).then(() => (e.target.value = ""))} />
           <label className="tap flex cursor-pointer items-center gap-2 text-sm text-slate-600" title={t("Add the device's location to photos taken now (photos with their own GPS keep it)")}>
             <input
@@ -226,7 +270,10 @@ export default function PhotosTab() {
           <button className="btn" onClick={() => camRef.current?.click()} disabled={!!busy} {...tourAnchor("photos-take")}>
             <Camera /> {t("Take photo")}
           </button>
-          <button className="btn btn-brand" onClick={() => fileRef.current?.click()} disabled={!!busy}>
+          <button className="btn" onClick={() => videoRef.current?.click()} disabled={!!busy} title={t("Record up to 2 minutes, e.g. the pre-wire before drywall")}>
+            <Video /> {t("Record video")}
+          </button>
+          <button className="btn btn-brand" onClick={() => fileRef.current?.click()} disabled={!!busy} title={t("Photos, and videos up to 2 minutes and 50 MB")}>
             <ImagePlus /> {busy ?? t("Add photos")}
           </button>
         </div>
@@ -404,6 +451,9 @@ export default function PhotosTab() {
               <button className="btn" onClick={() => camRef.current?.click()}>
                 <Camera /> {t("Take photo")}
               </button>
+              <button className="btn" onClick={() => videoRef.current?.click()}>
+                <Video /> {t("Record video")}
+              </button>
               <button className="btn btn-brand" onClick={() => fileRef.current?.click()}>
                 <ImagePlus /> {t("Add photos")}
               </button>
@@ -425,7 +475,7 @@ export default function PhotosTab() {
               </div>
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
                 {g.photos.map((p) => (
-                  <Thumb key={p.id} photo={p} comments={counts.get(p.id) ?? 0} selected={sel.includes(p.id)} selecting={selecting} onOpen={() => setOpenId(p.id)} onToggle={() => toggleSel(p.id)} />
+                  <Thumb key={p.id} photo={p} comments={counts.get(p.id) ?? 0} selected={sel.includes(p.id)} selecting={selecting} uploading={uploadingVideos.has(mediaFileId(p))} onOpen={() => setOpenId(p.id)} onToggle={() => toggleSel(p.id)} />
                 ))}
               </div>
             </section>

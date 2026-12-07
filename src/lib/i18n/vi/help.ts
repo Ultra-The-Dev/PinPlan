@@ -308,6 +308,9 @@ const dict: Dictionary = {
   // Add by count
   "Or add them by count": "Hoặc thêm theo số lượng",
   "Too many to pin one by one? Tap By count (on a phone: More › Add by count), pick Door or Window, type how many and a room if you like. One pin marked ×12 counts as 12 everywhere, alarm sensors included. Change the number later in the device's Count.": "Quá nhiều để ghim từng cái? Chạm Theo số lượng (trên điện thoại: Thêm › Thêm theo số lượng), chọn Cửa đi hoặc Cửa sổ, nhập số lượng và phòng nếu muốn. Một ghim có ×12 được tính là 12 ở mọi nơi, kể cả cảm biến báo động. Sau này có thể đổi số trong mục Số lượng của thiết bị.",
+  // Crew guide: job videos
+  "Videos of the cabling": "Video phần đi dây",
+  "Pre-wire done? Photos › Record video (up to 2 minutes) and walk the cabling before the walls close. Tag it Pre-wire and link it to its device, like a photo. It uploads in the background and plays in the viewer and on photo report links.": "Đi dây xong? Ảnh › Quay video (tối đa 2 phút) và quay dọc theo dây cáp trước khi đóng tường. Gắn thẻ Pre-wire và liên kết với thiết bị, như một tấm ảnh. Video tải lên trong nền và phát trong trình xem cũng như trên liên kết báo cáo ảnh.",
 };
 
 export default dict;

@@ -310,6 +310,34 @@ struct SupabaseClient {
         r.timeoutInterval = 180
         return try await send(r)
     }
+
+    /// Upload a big file (a job video, up to 50 MB) straight from disk to the plans bucket.
+    func uploadFile(path: String, fileURL: URL, token: String, contentType: String) async throws {
+        var r = request("/storage/v1/object/plans/\(path)", method: "POST", token: token)
+        r.setValue(contentType, forHTTPHeaderField: "Content-Type")
+        r.setValue("true", forHTTPHeaderField: "x-upsert")
+        r.timeoutInterval = 900
+        let result: (Data, URLResponse) = try await URLSession.shared.upload(for: r, fromFile: fileURL)
+        let status: Int = (result.1 as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else {
+            let j = try? JSONSerialization.jsonObject(with: result.0) as? [String: Any]
+            let msg: String = ((j?["message"] ?? j?["error"]) as? String) ?? String(localized: "Cloud server returned \(status)")
+            throw Failure(message: msg, status: status)
+        }
+    }
+
+    /// A short-lived address of a file in the plans bucket (a job video plays from it without downloading it all).
+    func signedURL(path: String, seconds: Int, token: String) async throws -> URL {
+        var r = request("/storage/v1/object/sign/plans/\(path)", method: "POST", token: token)
+        r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        r.httpBody = try JSONSerialization.data(withJSONObject: ["expiresIn": seconds])
+        let data: Data = try await send(r)
+        let j = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        guard let signed = j?["signedURL"] as? String else { throw Failure(message: String(localized: "This video isn't in the cloud yet."), status: 404) }
+        let full: String = signed.hasPrefix("http") ? signed : base.absoluteString + "/storage/v1" + signed
+        guard let url = URL(string: full) else { throw Failure(message: String(localized: "This video isn't in the cloud yet."), status: 404) }
+        return url
+    }
 }
 
 /// Keeps this device's jobs, catalog and products in step with the cloud account — the same data the web app syncs.
@@ -438,7 +466,7 @@ final class CloudSync {
 
     /// Only files missing from the ledger are checked on disk, so this stays cheap once a job is uploaded.
     private func backlog(_ b: ProjectBundle, store: Store) -> UploadBacklog {
-        ledger.uploadBacklog(b) { id, isDocument in isDocument ? store.hasFile(id) : store.hasImage(id) }
+        ledger.uploadBacklog(b) { id, isDocument in isDocument ? store.hasFile(id) : (store.hasImage(id) || store.hasVideo(id)) }
     }
 
     // MARK: setup
@@ -895,6 +923,12 @@ final class CloudSync {
         for id in withdraw { try? await client.patch("proposals", filter: "id=eq.\(id)", values: ["status": "revoked", "updated_at": isoNow()], token: tok) }
     }
 
+    /// A job video's clip from the cloud, to play (valid for an hour). Throws when signed out, offline or not uploaded.
+    func videoURL(path: String) async throws -> URL {
+        guard let client else { throw SupabaseClient.Failure(message: String(localized: "Sign in to cloud sync first.")) }
+        return try await client.signedURL(path: path, seconds: 3600, token: try await token())
+    }
+
     /// Upload a file anyone with the link can open (under this account's folder) and return its address.
     func uploadPublic(path: String, data: Data, contentType: String) async throws -> String {
         guard let client, let uid = session?.userId else { throw SupabaseClient.Failure(message: String(localized: "Sign in to cloud sync first.")) }
@@ -1194,6 +1228,18 @@ final class CloudSync {
                 }
             }
             refreshUploadBacklog(b, store: app.store)   // the "waiting to upload" count goes down job by job
+        }
+        // Job videos last (up to 50 MB each), so they never hold back the photos and plans above. Sent from the file
+        // on disk; never downloaded by the sync (they play from the cloud).
+        for b in app.projects where uploads {
+            let pid = b.project.id
+            for p in b.livePhotos where p.isVideo {
+                guard let vid = p.videoId, !ledger.uploadedImages.contains(vid), app.store.hasVideo(vid) else { continue }
+                let fileURL: URL = app.store.videoURL(vid)
+                let mime: String = p.videoMime ?? VideoRules.exportMime
+                try await attempt(vid) { try await client.uploadFile(path: "\(pid)/\(vid)", fileURL: fileURL, token: token, contentType: StorageTypes.plansUploadType(mime)) }
+            }
+            refreshUploadBacklog(b, store: app.store)
         }
         // Downloads: check for the file without reading it (this runs every minute), and cap each run so a big
         // first sync doesn't hold the loop for ages — the rest come on the next runs. Only files that actually arrive

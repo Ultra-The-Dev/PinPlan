@@ -90,6 +90,8 @@ public enum SyncMap {
             ("lat", "lat"), ("lng", "lng"), ("caption", "caption"), ("tags", "tags"), ("annotations", "annotations"),
             ("markerId", "marker_id"), ("sheetId", "sheet_id"), ("room", "room"), ("beforeId", "before_id"),
             ("checklistId", "checklist_id"), ("checklistItemId", "checklist_item_id"),
+            // Job videos (20261207001000_photo_videos.sql): the image columns hold the poster frame.
+            ("kind", "kind"), ("videoId", "video_id"), ("videoMime", "video_mime"), ("durationSec", "duration_sec"), ("videoBytes", "video_bytes"),
         ]),
         .photoComments: TableSpec(remote: "photo_comments", conflict: "id", columns: child + [("photoId", "photo_id"), ("author", "author"), ("text", "text")]),
         .checklists: TableSpec(remote: "checklists", conflict: "id", columns: child + [("name", "name"), ("items", "items")]),
@@ -503,10 +505,14 @@ public struct SyncLedger: Codable, Sendable, Equatable {
 
     /// Photo / document files of a job that this device holds but hasn't uploaded yet.
     /// `hasLocal` says whether the file exists on this device (files pulled from elsewhere but not downloaded don't count).
+    /// A video counts once, by its clip (`Photo.mediaFileId`; its poster goes up first).
     public func uploadBacklog(_ bundle: ProjectBundle, hasLocal: (_ fileId: String, _ isDocument: Bool) -> Bool) -> UploadBacklog {
         var seen = Set<String>()
         var out = UploadBacklog()
-        for p in bundle.livePhotos where !uploadedImages.contains(p.imageId) && seen.insert(p.imageId).inserted && hasLocal(p.imageId, false) { out.photos += 1 }
+        for p in bundle.livePhotos {
+            let id: String = p.mediaFileId
+            if !uploadedImages.contains(id) && seen.insert(id).inserted && hasLocal(id, false) { out.photos += 1 }
+        }
         for d in bundle.liveDocuments where !uploadedImages.contains(d.fileId) && seen.insert(d.fileId).inserted && hasLocal(d.fileId, true) { out.documents += 1 }
         return out
     }

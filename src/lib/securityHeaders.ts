@@ -21,6 +21,8 @@
 //   plus the NEXT_PUBLIC_WEATHER_URL origin when weather goes to another https host (src/lib/endpoints.ts). Map tiles
 //   (NEXT_PUBLIC_MAP_TILE_URL) are images, already covered by img-src https:.
 // - style/font: inline styles (Konva, react-pdf, Leaflet) and Google Fonts on the client proposal/report pages.
+// - media-src: job videos play from blob: (recorded on this device) or a signed Supabase Storage URL (the app and the
+//   photo report link page, /api/photos/report-video).
 // - object-src/frame-src blob:: generated PDFs and documents open from blob: URLs.
 // - https://challenges.cloudflare.com (script + frame), only when Turnstile is set up: the bot check on sign-up pages.
 // Cross-Origin-Opener-Policy same-origin: a page we open in a new window (or that opens us) can't reach our window
@@ -80,7 +82,7 @@ export function contentSecurityPolicy(env: HeaderEnv): string {
     "font-src": list("'self'", "data:", live && "https://vercel.live https://assets.vercel.com"),
     "connect-src": list("'self'", "blob:", "data:", sb, sbWs, "https://api.open-meteo.com https://archive-api.open-meteo.com", weather, env.dev && "ws: wss:", live && "https://vercel.live wss://ws-us3.pusher.com"),
     "worker-src": "'self' blob:",
-    "media-src": "'self' blob: data:",
+    "media-src": list("'self'", "blob:", "data:", sb),
     "object-src": "'self' blob:",
     "frame-src": list("'self'", "blob:", cf, live && "https://vercel.live"),
     "manifest-src": "'self'",

@@ -3,6 +3,7 @@
 // Same rules as ios/PinPlanCore/Sources/PinPlanCore/PhotoReportLayout.swift.
 import { localDay } from "./fieldDocs";
 import type { Photo, PhotoComment } from "./types";
+import { formatDuration, isVideo } from "./video";
 
 export type ReportGroupBy = "none" | "room" | "day";
 
@@ -175,3 +176,33 @@ export function readSnapshotSections(photoCount: number, raw: unknown): Snapshot
   if (rest.length) out.push({ title: out.some((s) => s.title) ? NO_ROOM : "", cells: rest.map((i) => [i]) });
   return out;
 }
+
+// ---------- videos in reports ----------
+// A job video is printed as its poster frame with a note; on the client link page it plays (the snapshot names the
+// photo id only; the page asks /api/photos/report-video for a signed URL). Client-facing text stays English.
+
+/** What a snapshot photo says about its video: the photo id (never a storage path) and its length. */
+export interface SnapshotVideo {
+  id: string;
+  durationSec: number;
+}
+
+/** The snapshot's video entry for a photo, or undefined for a still photo. */
+export function snapshotVideo(p: Pick<Photo, "id" | "kind" | "videoId" | "durationSec">): SnapshotVideo | undefined {
+  return isVideo(p) ? { id: p.id, durationSec: Math.round(Number(p.durationSec) || 0) } : undefined;
+}
+
+/** A snapshot photo's video entry as the client page reads it (anything malformed: not a video). */
+export function readSnapshotVideo(raw: unknown): SnapshotVideo | null {
+  if (!raw || typeof raw !== "object") return null;
+  const v = raw as { id?: unknown; durationSec?: unknown };
+  if (typeof v.id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(v.id)) return null;
+  const d = Number(v.durationSec);
+  return { id: v.id, durationSec: Number.isFinite(d) && d > 0 ? d : 0 };
+}
+
+/** Badge on a video's picture on the client page: "▶ Video 0:42". */
+export const videoBadge = (durationSec: number | null | undefined) => `▶ Video ${formatDuration(durationSec)}`;
+
+/** The line under a video's still frame in the PDF (the standard PDF font has no ▶ glyph). */
+export const pdfVideoNote = (durationSec: number | null | undefined) => `VIDEO ${formatDuration(durationSec)} · still frame shown; the clip plays on the online photo report`;

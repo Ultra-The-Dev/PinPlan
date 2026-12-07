@@ -4,7 +4,7 @@ import { Copy, Download, Link2, X } from "lucide-react";
 import { useState } from "react";
 import { db } from "@/lib/db";
 import { downloadBlob, slug } from "@/lib/download";
-import { mapSections, reportComments, reportSections, snapshotSections, type ReportGroupBy } from "@/lib/photoReport";
+import { mapSections, reportComments, reportSections, snapshotSections, snapshotVideo, type ReportGroupBy } from "@/lib/photoReport";
 import { newToken } from "@/lib/proposal";
 import { revokePhotoReport } from "@/lib/proposalCloud";
 import { renderPhoto } from "@/lib/photos";
@@ -76,7 +76,8 @@ export default function PhotoReport({ photos, onClose }: { photos: Photo[]; onCl
       const list: ReportPhoto[] = [];
       const byId = new Map<string, ReportPhoto>();
       for (const { p, blob } of imgs) {
-        const r: ReportPhoto = { src: await toData(blob), width: p.width, height: p.height, caption: p.caption, meta: meta(p), tags: p.tags ?? [], label: label(p), comments: comments(p) };
+        const v = snapshotVideo(p);
+        const r: ReportPhoto = { src: await toData(blob), width: p.width, height: p.height, caption: p.caption, meta: meta(p), tags: p.tags ?? [], label: label(p), comments: comments(p), ...(v ? { video: { durationSec: v.durationSec } } : {}) };
         list.push(r);
         byId.set(p.id, r);
       }
@@ -111,7 +112,9 @@ export default function PhotoReport({ photos, onClose }: { photos: Photo[]; onCl
         if (error) throw new Error(error.message);
         indexOf.set(p.id, out.length);
         const notesOn = comments(p);
-        out.push({ url: sb.storage.from("proposals").getPublicUrl(path).data.publicUrl, width: p.width, height: p.height, caption: p.caption ?? "", meta: meta(p), tags: p.tags ?? [], label: label(p) ?? "", ...(notesOn.length ? { comments: notesOn } : {}) });
+        // A video: the poster is uploaded like a photo; the clip stays private and plays through the link's server route.
+        const video = snapshotVideo(p);
+        out.push({ url: sb.storage.from("proposals").getPublicUrl(path).data.publicUrl, width: p.width, height: p.height, caption: p.caption ?? "", meta: meta(p), tags: p.tags ?? [], label: label(p) ?? "", ...(notesOn.length ? { comments: notesOn } : {}), ...(video ? { video } : {}) });
       }
       setBusy(t("Publishing…"));
       const b = settings!.business;

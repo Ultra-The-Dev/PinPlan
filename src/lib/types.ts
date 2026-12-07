@@ -377,6 +377,15 @@ export interface Photo {
   /** Checklist item this photo was taken for. */
   checklistId?: string | null;
   checklistItemId?: string | null;
+  /** "video": a clip (src/lib/video.ts). Absent/null/"photo": a still photo. A video's `imageId`/`width`/`height` are its
+   *  poster frame (made on the recording device), so every grid, report and older app build still shows a picture. */
+  kind?: "photo" | "video" | null;
+  /** Video: key into the local `images` table (and cloud storage at <project>/<videoId>) for the clip itself. */
+  videoId?: string | null;
+  /** Video: the clip's type (video/mp4, video/quicktime), length in seconds and size in bytes. */
+  videoMime?: string | null;
+  durationSec?: number | null;
+  videoBytes?: number | null;
   createdAt: string;
   updatedAt: string;
   deleted?: boolean;

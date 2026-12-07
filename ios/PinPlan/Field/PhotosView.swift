@@ -1,5 +1,6 @@
 import SwiftUI
 import PhotosUI
+import CoreLocation
 import PinPlanCore
 
 /// System camera (one shot at a time).
@@ -38,15 +39,37 @@ struct PhotoAddMenu<LabelView: View>: View {
     @State private var camera = false
     @State private var picked: [PhotosPickerItem] = []
     @State private var library = false
+    @State private var videoCamera = false
+    @State private var videoLibrary = false
+    @State private var pickedVideo: PhotosPickerItem?
+    @State private var addingVideo = false
 
     var body: some View {
         Menu {
             if CameraPicker.isAvailable { Button { camera = true } label: { Label("Take photo", systemImage: "camera") } }
             Button { library = true } label: { Label("Choose from library", systemImage: "photo.on.rectangle") }
+            if VideoCameraPicker.isAvailable { Button { videoCamera = true } label: { Label("Record video", systemImage: "video") } }
+            Button { videoLibrary = true } label: { Label("Choose video", systemImage: "film") }.disabled(addingVideo)
         } label: { label } primaryAction: {
             if CameraPicker.isAvailable { camera = true } else { library = true }
         }
         .photosPicker(isPresented: $library, selection: $picked, maxSelectionCount: 50, matching: .images)
+        .photosPicker(isPresented: $videoLibrary, selection: $pickedVideo, matching: .videos)
+        .fullScreenCover(isPresented: $videoCamera) {
+            VideoCameraPicker { url in addVideo(url, justRecorded: true) }
+                .ignoresSafeArea()
+        }
+        .onChange(of: pickedVideo) { _, item in
+            guard let item else { return }
+            pickedVideo = nil
+            Task { @MainActor in
+                guard let movie = try? await item.loadTransferable(type: PickedMovie.self) else {
+                    model.say(String(localized: "Couldn't open this video."))
+                    return
+                }
+                addVideo(movie.url, justRecorded: false)
+            }
+        }
         .fullScreenCover(isPresented: $camera) {
             CameraPicker { img in
                 Task { @MainActor in
@@ -83,6 +106,29 @@ struct PhotoAddMenu<LabelView: View>: View {
                 model.saveRows(added, in: \.photos)
                 if !added.isEmpty { model.say(String(localized: "\(added.count) photos added")) }
                 onAdded(added)
+            }
+        }
+    }
+}
+
+extension PhotoAddMenu {
+    /// Export (medium quality), make the poster and save the video like a photo; it uploads in the background.
+    func addVideo(_ url: URL, justRecorded: Bool) {
+        addingVideo = true
+        model.say(String(localized: "Saving the video…"))
+        Task { @MainActor in
+            defer { addingVideo = false }
+            let loc: CLLocation? = justRecorded ? await LocationOnce.shared.current() : nil
+            let projectId: String = model.bundle.project.id
+            let author: String = FieldAuthor.name(app)
+            do {
+                var p: Photo = try await VideoImport.make(source: url, projectId: projectId, author: author, location: loc, store: app.store)
+                extra(&p)
+                model.saveRows([p], in: \.photos)
+                model.say(String(localized: "Video added. It uploads in the background."))
+                onAdded([p])
+            } catch {
+                model.say(error.localizedDescription)
             }
         }
     }
@@ -302,6 +348,7 @@ struct PhotosView: View {
             if selecting { if isSel { selected.remove(p.id) } else { selected.insert(p.id) } } else { viewer = PhotoViewerItem(ids: shown.map(\.id), start: p.id) }
         } label: {
             PhotoThumb(photo: p)
+                .overlay { if p.isVideo { VideoBadge(photo: p) } }
                 .overlay(alignment: .bottomLeading) {
                     HStack(spacing: 4) {
                         if !(p.annotations ?? []).isEmpty { Image(systemName: "pencil.tip") }
@@ -320,7 +367,7 @@ struct PhotosView: View {
                 .overlay { if selecting && isSel { RoundedRectangle(cornerRadius: 8).stroke(Color.accentColor, lineWidth: 3) } }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(p.caption ?? String(localized: "Photo"))
+        .accessibilityLabel(tileLabel(p))
         // Long-press (or right-click): the same actions as Select, for one photo.
         .contextMenu {
             if !selecting {
@@ -331,6 +378,14 @@ struct PhotosView: View {
                 Button(role: .destructive) { model.removeRows([p.id], in: \.photos); Haptics.remove() } label: { Label("Delete", systemImage: "trash") }
             }
         }
+    }
+
+    /// VoiceOver: a photo's caption; a video says so and how long it is.
+    private func tileLabel(_ p: Photo) -> String {
+        guard p.isVideo else { return p.caption ?? String(localized: "Photo") }
+        let length: String = VideoRules.formatDuration(p.durationSec)
+        if let c = p.caption, !c.isEmpty { return String(localized: "Video, \(length), \(c)") }
+        return String(localized: "Video, \(length)")
     }
 
     /// Words and icons when they fit; on a phone (or in a long language) icons only, each a full 44 pt target.

@@ -308,6 +308,9 @@ const dict: Dictionary = {
   // Add by count
   "Or add them by count": "Або додайте їх кількістю",
   "Too many to pin one by one? Tap By count (on a phone: More › Add by count), pick Door or Window, type how many and a room if you like. One pin marked ×12 counts as 12 everywhere, alarm sensors included. Change the number later in the device's Count.": "Забагато, щоб ставити по одній? Натисніть «Кількістю» (на телефоні: Ще › Додати кількістю), виберіть Двері або Вікно, введіть кількість і, якщо потрібно, приміщення. Одна мітка з ×12 усюди рахується як 12, разом із датчиками охорони. Число можна змінити згодом у полі «Кількість» пристрою.",
+  // Crew guide: job videos
+  "Videos of the cabling": "Відео проводки",
+  "Pre-wire done? Photos › Record video (up to 2 minutes) and walk the cabling before the walls close. Tag it Pre-wire and link it to its device, like a photo. It uploads in the background and plays in the viewer and on photo report links.": "Кабелі прокладено? Фото › Записати відео (до 2 хвилин) і пройдіть уздовж проводки, поки стіни не закриті. Додайте тег Pre-wire і пов'яжіть відео з пристроєм, як фото. Воно завантажується у фоні й відтворюється в переглядачі та за посиланням на фотозвіт.",
 };
 
 export default dict;

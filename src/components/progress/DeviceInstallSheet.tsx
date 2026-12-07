@@ -14,6 +14,7 @@ import { useTrades } from "@/lib/useTrades";
 import type { InstallStatus, Marker, Photo, Run } from "@/lib/types";
 import PhotoViewer from "../photos/PhotoViewer";
 import { attachPhoto, itemLabel, photoNeeded, resetInstall, saveProofPhoto, saveTest, setInstall, testTarget } from "./actions";
+import { MEDIA_ACCEPT, VideoRefused } from "@/lib/videoImport";
 import type { InstallRef } from "./progressStore";
 import IssueTaskButton from "../tasks/IssueTaskButton";
 
@@ -117,7 +118,7 @@ export function InstallControls({ item, table, big }: { item: Marker | Run; tabl
     try {
       await f();
     } catch (e) {
-      toast(e instanceof Error ? e.message : String(e), "error");
+      toast(e instanceof VideoRefused ? t(e.message) : e instanceof Error ? e.message : String(e), "error");
     } finally {
       setBusy(null);
     }
@@ -125,7 +126,7 @@ export function InstallControls({ item, table, big }: { item: Marker | Run; tabl
   const pickPhoto = (then: (file: File) => Promise<void>) => {
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = "image/*";
+    input.accept = MEDIA_ACCEPT;
     input.setAttribute("capture", "environment");
     input.onchange = () => {
       const f = input.files?.[0];

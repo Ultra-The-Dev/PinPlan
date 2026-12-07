@@ -200,6 +200,7 @@ final class Store: @unchecked Sendable {
         let url = projectURL(bundle.project.id)
         let imageURLs = bundle.storedImageIds.compactMap { imageURL($0) }
         let fileURLs = bundle.storedFileIds.compactMap { path($0, "file", in: imagesDir) }
+            + bundle.storedVideoIds.compactMap { path($0, "mp4", in: imagesDir) }
         // Source PDFs are per import (never shared between jobs), so they go with the job too.
         let pdfURLs = bundle.storedPdfIds.compactMap { path($0, "pdf", in: pdfsDir) }
         queue.async {
@@ -255,6 +256,24 @@ final class Store: @unchecked Sendable {
     func saveFile(_ data: Data, id: String = newId()) {
         guard let url = path(id, "file", in: imagesDir) else { return }
         try? data.write(to: url, options: Self.writeOptions)
+    }
+
+    // MARK: job videos (clips recorded or added here), kept next to the images as .mp4 so AVPlayer can open them
+
+    /// The clip's path; for an unsafe id a path where nothing is ever stored.
+    func videoURL(_ id: String) -> URL { path(id, "mp4", in: imagesDir) ?? nowhere(imagesDir, "mp4") }
+    /// Whether the clip is on this device (without reading it — clips can be 50 MB).
+    func hasVideo(_ id: String) -> Bool { FileManager.default.fileExists(atPath: videoURL(id).path) }
+    /// Move an exported clip into the store under a new id. Nil when it couldn't be moved.
+    func saveVideo(movingFrom url: URL, id: String = newId()) -> String? {
+        guard let dest = path(id, "mp4", in: imagesDir) else { return nil }
+        let fm = FileManager.default
+        try? fm.removeItem(at: dest)
+        do { try fm.moveItem(at: url, to: dest) } catch {
+            do { try fm.copyItem(at: url, to: dest) } catch { return nil }
+        }
+        try? fm.setAttributes(Self.protection, ofItemAtPath: dest.path)
+        return id
     }
 
     // MARK: source PDFs (kept for crisp vector detail when zooming)

@@ -117,7 +117,10 @@ struct PhotoReportSheet: View {
         let logo = await PhotoReportBuilder.logo(app.brandedSettings)
         var byId: [String: PhotoReportBuilder.Item] = [:]
         for (p, img) in imgs {
-            byId[p.id] = PhotoReportBuilder.Item(image: img, caption: p.caption, meta: meta(p), tags: p.tags ?? [], label: label(p), comments: comments(p))
+            var item = PhotoReportBuilder.Item(image: img, caption: p.caption, meta: meta(p), tags: p.tags ?? [], label: label(p), comments: comments(p))
+            // A video prints as its poster frame with a note.
+            if p.isVideo { item.videoSec = p.durationSec ?? 0 }
+            byId[p.id] = item
         }
         let secs: [PhotoReportLayout.Section<PhotoReportBuilder.Item>] = sections.map { s in s.map { byId[$0.id] } }.filter { !$0.cells.isEmpty }
         let data = PhotoReportBuilder.pdf(title: title, notes: notes, project: model.bundle.project, business: app.business, logo: logo,
@@ -140,6 +143,9 @@ struct PhotoReportSheet: View {
                 var entry: [String: Any] = ["url": url, "width": img.size.width, "height": img.size.height, "caption": p.caption ?? "", "meta": meta(p), "tags": p.tags ?? [], "label": label(p) ?? ""]
                 let notesOn = comments(p)
                 if !notesOn.isEmpty { entry["comments"] = notesOn.map { c -> [String: String] in ["author": c.author, "text": c.text, "at": c.at] } }
+                // A video: the poster goes up like a photo; the clip stays private and the link page plays it through
+                // the server (/api/photos/report-video), which only takes the photo id.
+                if let video = VideoRules.snapshotEntry(p) { entry["video"] = video }
                 indexOf[p.id] = list.count
                 list.append(entry)
             }
@@ -170,7 +176,7 @@ struct PhotoReportSheet: View {
 }
 
 enum PhotoReportBuilder {
-    struct Item { let image: UIImage; let caption: String?; let meta: String; let tags: [String]; let label: String?; var comments: [PhotoReportLayout.Comment] = [] }
+    struct Item { let image: UIImage; let caption: String?; let meta: String; let tags: [String]; let label: String?; var comments: [PhotoReportLayout.Comment] = []; var videoSec: Double? = nil }
 
     static func range(_ ordered: [Photo]) -> String {
         let days = [ordered.first, ordered.last].compactMap { $0.flatMap { FieldDocs.date($0.takenAt)?.formatted(date: .abbreviated, time: .omitted) } }
@@ -223,6 +229,7 @@ enum PhotoReportBuilder {
             it.image.draw(in: CGRect(x: box.midX - iw / 2, y: box.midY - ih / 2, width: iw, height: ih))
             var ty: CGFloat = box.maxY + 5
             if let l = it.label { ty += draw(l.uppercased(), CGRect(x: x, y: ty, width: w, height: 12), size: 8, weight: .bold, color: brand) + 1 }
+            if let v = it.videoSec { ty += draw(VideoRules.pdfNote(v), CGRect(x: x, y: ty, width: w, height: 24), size: 8, weight: .bold, color: brand) + 1 }
             if let c = it.caption, !c.isEmpty { ty += draw(c, CGRect(x: x, y: ty, width: w, height: 26), size: 10, weight: .semibold) + 1 }
             ty += draw(it.meta, CGRect(x: x, y: ty, width: w, height: 24), size: 8, color: .gray)
             if !it.tags.isEmpty { ty += draw(it.tags.joined(separator: " · "), CGRect(x: x, y: ty, width: w, height: 12), size: 8, color: .gray) }

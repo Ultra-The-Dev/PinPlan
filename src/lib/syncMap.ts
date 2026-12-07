@@ -208,6 +208,12 @@ export const TABLES: Record<SyncTable, TableSpec> = {
       beforeId: "before_id",
       checklistId: "checklist_id",
       checklistItemId: "checklist_item_id",
+      // Job videos (20261207001000_photo_videos.sql): the image columns hold the poster frame.
+      kind: "kind",
+      videoId: "video_id",
+      videoMime: "video_mime",
+      durationSec: "duration_sec",
+      videoBytes: "video_bytes",
     },
   },
   photoComments: {
@@ -626,11 +632,16 @@ export function dedupeQueue<T extends { seq?: number; table: string; rowId: stri
 
 /** How many of `fileIds` (a job's photo images / document files) still have an image upload queued. Counts each file once. */
 export function pendingUploadCount(items: { table: string; rowId: string }[], fileIds: Iterable<string>): number {
+  return pendingUploadIds(items, fileIds).size;
+}
+
+/** Which of `fileIds` still have an image/file upload queued (e.g. the job videos still uploading). */
+export function pendingUploadIds(items: { table: string; rowId: string }[], fileIds: Iterable<string>): Set<string> {
   const want = new Set(fileIds);
-  if (!want.size) return 0;
   const queued = new Set<string>();
+  if (!want.size) return queued;
   for (const it of items) if (it.table === "images" && want.has(it.rowId)) queued.add(it.rowId);
-  return queued.size;
+  return queued;
 }
 
 /** What a Supabase error says is missing from the cloud schema (a migration that hasn't been run yet), if anything. */

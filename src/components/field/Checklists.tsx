@@ -9,7 +9,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { newId, nowIso, saveChecklistTemplates } from "@/lib/db";
 import { addTemplate, allChecklistTemplates, checklistFromTemplate, checklistProgress, itemComplete, itemPhotos, localDay, taskBucket, teamNames, templateFromChecklist } from "@/lib/fieldDocs";
-import { importPhoto } from "@/lib/photos";
+import { importMedia, MEDIA_ACCEPT, VideoRefused } from "@/lib/videoImport";
 import { useEditor } from "@/lib/store";
 import { newTask, taskFromChecklistItem } from "@/lib/tasks";
 import { useTeam } from "@/lib/team";
@@ -150,11 +150,17 @@ function ChecklistCard({ c, photos, focusItem, onTicked }: { c: Checklist; photo
   async function addPhotos(files: FileList | null) {
     if (!files?.length || !photoFor || !project) return;
     const author = me;
+    let added = 0;
     for (const f of [...files]) {
-      const p = await importPhoto(f, { projectId: project.id, author, extra: { checklistId: c.id, checklistItemId: photoFor, tags: [c.name.split(" ")[0]] } });
-      await saveRow("photos", p);
+      try {
+        const p = await importMedia(f, { projectId: project.id, author, extra: { checklistId: c.id, checklistItemId: photoFor, tags: [c.name.split(" ")[0]] } });
+        await saveRow("photos", p);
+        added++;
+      } catch (e) {
+        toast(`${f.name}: ${e instanceof VideoRefused ? t(e.message) : (e as Error).message}`, "error");
+      }
     }
-    toast(t("Photo added to the checklist"), "success");
+    if (added) toast(t("Photo added to the checklist"), "success");
     setPhotoFor(null);
   }
 
@@ -177,7 +183,7 @@ function ChecklistCard({ c, photos, focusItem, onTicked }: { c: Checklist; photo
       </button>
       {open && (
         <div className="border-t border-slate-100">
-          <input ref={fileRef} type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={(e) => void addPhotos(e.target.files).then(() => (e.target.value = ""))} />
+          <input ref={fileRef} type="file" accept={MEDIA_ACCEPT} capture="environment" multiple className="hidden" onChange={(e) => void addPhotos(e.target.files).then(() => (e.target.value = ""))} />
           <ul className="divide-y divide-slate-100">
             {c.items.map((i) => {
               const ps = itemPhotos(photos, c.id, i.id);

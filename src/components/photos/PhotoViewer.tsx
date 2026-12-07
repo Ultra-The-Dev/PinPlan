@@ -19,6 +19,9 @@ import { useProjectTasks, useTasks } from "../tasks/taskStore";
 import AnnotationSvg from "./AnnotationSvg";
 import Annotator from "./Annotator";
 import { AI_ENABLED } from "@/lib/features";
+import { formatBytes, formatDuration, isVideo, videoFileName, videoPath } from "@/lib/video";
+import { getSupabase, PLANS_BUCKET } from "@/lib/supabase";
+import VideoPlayer from "./VideoPlayer";
 import { fmtDate, useT } from "@/lib/i18n";
 
 const when = (iso: string) => fmtDate(iso, { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
@@ -131,6 +134,7 @@ export default function PhotoViewer({ photos, startId, onClose }: { photos: Phot
   }, [i, id, photos, onClose, marking]);
 
   if (!p) return null;
+  const video = isVideo(p);
   const save = (patch: Partial<Photo>) => saveRow("photos", { ...p, ...patch });
   const addTag = (tg: string) => {
     const tag = tg.trim();
@@ -139,6 +143,22 @@ export default function PhotoViewer({ photos, startId, onClose }: { photos: Phot
   };
   const typeName = (deviceTypeId: string) => catalog.find((d) => d.id === deviceTypeId)?.name ?? "";
   const others = all.filter((x) => x.id !== p.id && !x.deleted);
+
+  /** The original clip: from this device, else downloaded from the cloud. */
+  async function saveVideo(v: Photo) {
+    try {
+      const rec = v.videoId ? await db().images.get(v.videoId) : undefined;
+      if (rec) return downloadBlob(rec.blob, videoFileName(v));
+      const path = videoPath(v);
+      const sb = getSupabase();
+      if (!sb || !path) throw new Error(t("This video is on the device that recorded it."));
+      const { data, error } = await sb.storage.from(PLANS_BUCKET).download(path);
+      if (error || !data) throw new Error(t("This video is still uploading from the device that recorded it. Try again later."));
+      downloadBlob(data, videoFileName(v));
+    } catch (e) {
+      toast(t("Couldn't save the video: {error}", { error: (e as Error).message }), "error");
+    }
+  }
 
   /** AI caption + tags; anything worth flagging is posted as a comment. */
   async function aiCaption() {
@@ -175,7 +195,7 @@ export default function PhotoViewer({ photos, startId, onClose }: { photos: Phot
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-slate-950/95 lg:flex-row" role="dialog" aria-modal="true" aria-label={t("Photo")}>
+    <div className="fixed inset-0 z-50 flex flex-col bg-slate-950/95 lg:flex-row" role="dialog" aria-modal="true" aria-label={video ? t("Video") : t("Photo")}>
       <div className="relative flex min-h-0 flex-1 items-center justify-center p-3 sm:p-6">
         <button ref={closeRef} className="absolute top-3 left-3 z-10 rounded-full bg-black/40 p-2 text-white hover:bg-black/60" onClick={onClose} aria-label={t("Close")}>
           <X className="h-5 w-5" />
@@ -199,6 +219,8 @@ export default function PhotoViewer({ photos, startId, onClose }: { photos: Phot
               </div>
             ))}
           </div>
+        ) : video ? (
+          <VideoPlayer key={p.id} photo={p} className="max-h-full w-full max-w-full" />
         ) : (
           <PhotoImage photo={p} className="max-h-full w-full max-w-full" />
         )}
@@ -209,10 +231,12 @@ export default function PhotoViewer({ photos, startId, onClose }: { photos: Phot
 
       <aside className="max-h-[48vh] w-full shrink-0 space-y-4 overflow-y-auto bg-white p-4 lg:max-h-none lg:w-[360px]">
         <div className="flex flex-wrap gap-2">
+          {!video && (
           <button className="btn btn-sm btn-brand" onClick={() => setMarking(true)}>
             <PenLine /> {t("Mark up")}
           </button>
-          {AI_ENABLED && (
+          )}
+          {AI_ENABLED && !video && (
           <button className="btn btn-sm" disabled={aiBusy} onClick={() => void aiCaption()} title={t("Write a caption and tags with AI")}>
             <Sparkles /> {aiBusy ? t("Looking…") : t("AI caption")}
           </button>
@@ -225,6 +249,7 @@ export default function PhotoViewer({ photos, startId, onClose }: { photos: Phot
           <button
             className="btn btn-sm"
             onClick={async () => {
+              if (video) return void saveVideo(p);
               const rec = await db().images.get(p.imageId);
               if (rec) downloadBlob(await renderPhoto(rec.blob, p.annotations, 4096), `photo-${p.takenAt.slice(0, 10)}.jpg`);
             }}
@@ -234,7 +259,7 @@ export default function PhotoViewer({ photos, startId, onClose }: { photos: Phot
           <button
             className="btn btn-sm btn-ghost text-slate-500 hover:text-red-600"
             onClick={async () => {
-              if (!confirm(t("Delete this photo?"))) return;
+              if (!confirm(video ? t("Delete this video?") : t("Delete this photo?"))) return;
               const next = photos[i + 1] ?? photos[i - 1];
               await removeRows("photos", [p.id]);
               if (next) setId(next.id);
@@ -248,6 +273,12 @@ export default function PhotoViewer({ photos, startId, onClose }: { photos: Phot
         <div className="text-sm text-slate-600">
           <div className="font-medium text-slate-900">{when(p.takenAt)}</div>
           <div>{p.takenBy ? t("by {name}", { name: p.takenBy }) : ""}</div>
+          {video && (
+            <div data-testid="video-details">
+              {t("Video · {duration}", { duration: formatDuration(p.durationSec) })}
+              {p.videoBytes ? ` · ${formatBytes(p.videoBytes)}` : ""}
+            </div>
+          )}
           {p.lat != null && p.lng != null && (
             <a className="mt-0.5 inline-flex items-center gap-1 text-brand-600 hover:underline" href={mapsLink(p.lat, p.lng)} target="_blank" rel="noreferrer">
               <MapPin className="h-3.5 w-3.5" /> {p.lat.toFixed(5)}, {p.lng.toFixed(5)}
@@ -320,7 +351,7 @@ export default function PhotoViewer({ photos, startId, onClose }: { photos: Phot
             <option value="">{t("— not a before/after pair —")}</option>
             {others.map((x) => (
               <option key={x.id} value={x.id}>
-                {fmtDate(x.takenAt)} · {x.caption || x.room || (x.tags ?? []).join(", ") || t("photo")}
+                {fmtDate(x.takenAt)} · {x.caption || x.room || (x.tags ?? []).join(", ") || (isVideo(x) ? t("video") : t("photo"))}
               </option>
             ))}
           </select>

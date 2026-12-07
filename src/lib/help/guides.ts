@@ -206,6 +206,7 @@ export const GUIDES: HelpGuide[] = [
         text: msg("The job's Photos tab › Take photo. Each photo keeps the date and the place, and you can draw on it. Filter finds photos by tag, date or person. No signal? It uploads later."),
         shot: { src: "/help/crew-photos.webp", alt: msg("A job's Photos tab on a phone"), device: "phone" },
       },
+      { title: msg("Videos of the cabling"), text: msg("Pre-wire done? Photos \u203a Record video (up to 2 minutes) and walk the cabling before the walls close. Tag it Pre-wire and link it to its device, like a photo. It uploads in the background and plays in the viewer and on photo report links.") },
       { title: msg("Checklists and forms"), text: msg("Field › Checklists & forms (on a phone: More › Field, or Field in the bar for technicians). A No answer can become a task for someone.") },
       {
         title: msg("Daily log"),

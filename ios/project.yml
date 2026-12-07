@@ -79,7 +79,9 @@ targets:
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
-        INFOPLIST_KEY_NSCameraUsageDescription: "Northpin uses the camera to scan paper plan sets into a job and to take job-site photos that are saved with the job."
+        INFOPLIST_KEY_NSCameraUsageDescription: "Northpin uses the camera to scan paper plan sets into a job and to take job-site photos and videos that are saved with the job."
+        # Job videos record sound (Photos › Record video).
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Northpin uses the microphone to record sound with the job-site videos you take, such as a walk-through of the cabling before drywall."
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Northpin lets you pick plan photos and job-site photos from your library to add them to a job. Only the photos you choose are used."
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Northpin saves where a job-site photo was taken with the photo and shows your jobs on the map. You can turn this off with Stamp location on a job's Photos tab."
         # Job data stays out of the Files app and Finder/iTunes file sharing; export and backup are explicit share actions.

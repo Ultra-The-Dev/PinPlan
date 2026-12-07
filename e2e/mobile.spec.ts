@@ -170,7 +170,7 @@ for (const name of [...PHONES, ...TABLETS]) {
       await check(page, `${job}&tab=photos`, "job photos");
       await fingerSized(page.getByRole("button", { name: "Add photos" }).first(), "Add photos");
       // With photos, phones keep search, dates and tags behind "Filter" so the photos are on the first screen.
-      await page.locator('input[type=file][accept="image/*"][multiple]').setInputFiles({ name: "site.png", mimeType: "image/png", buffer: await pngBytes(page) });
+      await page.getByTestId("photo-file-input").setInputFiles({ name: "site.png", mimeType: "image/png", buffer: await pngBytes(page) });
       await expect(page.getByRole("button", { name: /^(Open photo|Select photo)/ }).first()).toBeVisible({ timeout: 15_000 });
       const search = page.getByRole("searchbox", { name: "Search photos" });
       if (phone) {
