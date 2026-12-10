@@ -1,9 +1,9 @@
 "use client";
 // The line editor: items and section headings, fast to fill in from the keyboard.
 //   Enter → next line (adds one at the end) · ⌘/Ctrl+Enter → new line below · Alt+↑/↓ → move · ⌘/Ctrl+⌫ on an empty line → delete
-import { ArrowDown, ArrowUp, ChevronDown, Heading, Plus, Trash } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, FolderInput, Heading, LayoutList, Plus, Trash } from "lucide-react";
 import { useRef, useState } from "react";
-import { formatDocMoney, lineAmounts, lineId } from "@/lib/documents";
+import { docRows, formatDocMoney, lineAmounts, lineId, moveSection, moveToSection } from "@/lib/documents";
 import { useT } from "@/lib/i18n";
 import type { DocLine, DocTaxRate } from "@/lib/types";
 import { parseAmount } from "./ui";
@@ -50,7 +50,7 @@ function NumCell({ value, onValue, label, className = "", row, col, onKey, money
   );
 }
 
-export default function LineEditor({ lines, onChange, taxes, currency, locale, defaultTaxable, readOnly }: { lines: DocLine[]; onChange: (lines: DocLine[]) => void; taxes: DocTaxRate[]; currency: string; locale: string; defaultTaxable: boolean; readOnly?: boolean }) {
+export default function LineEditor({ lines, onChange, taxes, currency, locale, defaultTaxable, readOnly, subtotals = false, onGroup }: { lines: DocLine[]; onChange: (lines: DocLine[]) => void; taxes: DocTaxRate[]; currency: string; locale: string; defaultTaxable: boolean; readOnly?: boolean; /** Show "<Section> subtotal" rows, as the document will. */ subtotals?: boolean; /** "Group by category": re-sort the lines into category sections. */ onGroup?: () => void }) {
   const t = useT();
   const box = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -68,6 +68,13 @@ export default function LineEditor({ lines, onChange, taxes, currency, locale, d
   };
   const newItem = (): DocLine => ({ id: lineId(), kind: "item", description: "", qty: 1, unit: "each", unitPrice: 0, taxable: defaultTaxable });
   const move = (i: number, d: -1 | 1) => {
+    if ((lines[i]?.kind ?? "item") === "section") {
+      // A heading moves with its lines, past the whole section before or after it.
+      const next = moveSection(lines, i, d);
+      if (next === lines) return;
+      onChange(next);
+      return next.findIndex((l) => l.id === lines[i].id);
+    }
     const j = i + d;
     if (j < 0 || j >= lines.length) return;
     const next = [...lines];
@@ -96,6 +103,12 @@ export default function LineEditor({ lines, onChange, taxes, currency, locale, d
     }
   };
 
+  const indexOf = new Map(lines.map((l, i) => [l.id, i]));
+  const headings = lines.filter((l) => (l.kind ?? "item") === "section");
+  const sectionOf = (i: number): string => {
+    for (let j = i - 1; j >= 0; j--) if ((lines[j].kind ?? "item") === "section") return lines[j].id;
+    return "";
+  };
   const toggle = (id: string) => setOpen((s) => new Set(s.has(id) ? [...s].filter((x) => x !== id) : [...s, id]));
 
   return (
@@ -112,19 +125,28 @@ export default function LineEditor({ lines, onChange, taxes, currency, locale, d
         <span />
       </div>
       {lines.length === 0 && <p className="px-2 py-6 text-center text-slate-500">{t("No lines yet. Add an item or a section heading.")}</p>}
-      {lines.map((l, i) => {
+      {docRows(lines, subtotals).map((r) => {
+        if (r.type === "subtotal")
+          return (
+            <div key={r.id} className="flex items-baseline justify-end gap-4 border-b border-slate-100 px-2 py-1.5 font-semibold @3xl:pr-[104px]">
+              <span className="text-slate-600">{r.title.trim() ? t("{section} subtotal", { section: r.title.trim() }) : t("Subtotal")}</span>
+              <span className="min-w-24 text-right tabular-nums">{money(r.total)}</span>
+            </div>
+          );
+        const l = r.line;
+        const i = indexOf.get(l.id) ?? 0;
         const section = (l.kind ?? "item") === "section";
         const a = lineAmounts(l);
         const item = l.description || t("line");
         const actions = !readOnly && (
           <div className="flex items-center justify-end gap-0.5 text-slate-400">
-            <button type="button" className="btn btn-sm btn-icon btn-ghost" aria-label={t("Move up: {item}", { item })} title={t("Move up (Alt+↑)")} disabled={i === 0} onClick={() => move(i, -1)}>
+            <button type="button" className="btn btn-sm btn-icon btn-ghost" aria-label={t("Move up: {item}", { item })} title={t("Move up (Alt+↑)")} disabled={section ? moveSection(lines, i, -1) === lines : i === 0} onClick={() => move(i, -1)}>
               <ArrowUp />
             </button>
-            <button type="button" className="btn btn-sm btn-icon btn-ghost" aria-label={t("Move down: {item}", { item })} title={t("Move down (Alt+↓)")} disabled={i === lines.length - 1} onClick={() => move(i, 1)}>
+            <button type="button" className="btn btn-sm btn-icon btn-ghost" aria-label={t("Move down: {item}", { item })} title={t("Move down (Alt+↓)")} disabled={section ? moveSection(lines, i, 1) === lines : i === lines.length - 1} onClick={() => move(i, 1)}>
               <ArrowDown />
             </button>
-            <button type="button" className="btn btn-sm btn-icon btn-ghost hover:text-red-600" aria-label={t("Delete: {item}", { item })} title={t("Delete line")} onClick={() => del(i)}>
+            <button type="button" className="btn btn-sm btn-icon btn-ghost hover:text-red-600" aria-label={t("Delete: {item}", { item })} title={section ? t("Delete heading (its lines stay)") : t("Delete line")} onClick={() => del(i)}>
               <Trash />
             </button>
           </div>
@@ -166,6 +188,29 @@ export default function LineEditor({ lines, onChange, taxes, currency, locale, d
                   onChange={(e) => set(i, { description: e.target.value })}
                   onKeyDown={(e) => onKey(e, i, "desc")}
                 />
+                {!readOnly && headings.length > 0 && (
+                  // "Move to section…": the phone's own picker opens on a tap; on a desktop a short list.
+                  <label className="btn btn-sm btn-icon btn-ghost relative shrink-0 text-slate-400" title={t("Move to section…")}>
+                    <FolderInput aria-hidden />
+                    <select
+                      className="absolute inset-0 cursor-pointer opacity-0"
+                      aria-label={t("Move to section: {item}", { item })}
+                      value={sectionOf(i)}
+                      onChange={(e) => {
+                        const next = moveToSection(lines, i, e.target.value || null);
+                        onChange(next);
+                        focus(next.findIndex((x) => x.id === l.id));
+                      }}
+                    >
+                      <option value="">{t("No section (top)")}</option>
+                      {headings.map((h) => (
+                        <option key={h.id} value={h.id}>
+                          {h.description || t("Untitled section")}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
               </div>
               <div className="col-span-2 grid grid-cols-[64px_56px_minmax(0,1fr)_36px_minmax(0,1fr)] items-center gap-1 @3xl:contents">
                 <NumCell label={t("Quantity: {item}", { item })} value={l.qty} onValue={(n) => set(i, { qty: n })} row={i} col="qty" onKey={onKey} />
@@ -267,6 +312,11 @@ export default function LineEditor({ lines, onChange, taxes, currency, locale, d
           <button type="button" className="btn btn-sm" onClick={() => insert(lines.length, { id: lineId(), kind: "section", description: "", qty: 0, unitPrice: 0, taxable: false })}>
             <Heading /> {t("Add section")}
           </button>
+          {onGroup && lines.some((l) => (l.kind ?? "item") === "item") && (
+            <button type="button" className="btn btn-sm" title={t("Sort the lines into Security, Surveillance, Network, Smart home… Pre-wire & cabling and Labor sections")} onClick={onGroup}>
+              <LayoutList /> {t("Group by category")}
+            </button>
+          )}
           <span className="ml-auto hidden text-xs text-slate-400 lg:inline">{t("Enter: next line · ⌘/Ctrl+Enter: insert · Alt+↑↓: move")}</span>
         </div>
       )}

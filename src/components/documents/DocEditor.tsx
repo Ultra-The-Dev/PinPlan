@@ -36,6 +36,8 @@ import { fmtDate, useT } from "@/lib/i18n";
 import { supabaseConfigured } from "@/lib/supabase";
 import { useSyncStatus } from "@/lib/sync";
 import { toast } from "@/lib/toast";
+import { groupLinesByCategory } from "@/lib/docFromEstimate";
+import { useEditor } from "@/lib/store";
 import type { BusinessSettings, DocClient, DocPayment, DocumentSettings, Project, SalesDoc } from "@/lib/types";
 import { EmailDialog, PaymentDialog, type EmailKind } from "./DocDialogs";
 import DocView from "./DocView";
@@ -56,6 +58,9 @@ const blankClient: DocClient = { name: "" };
 
 export default function DocEditor({ doc, payments, allDocs, settings, business, project, projects, onBack, actions }: { doc: SalesDoc; payments: DocPayment[]; allDocs: SalesDoc[]; settings: DocumentSettings; business: BusinessSettings; project: Project; projects?: Project[]; onBack: () => void; actions: EditorActions }) {
   const t = useT();
+  // The job's device types and products, for "Group by category".
+  const catalog = useEditor((s) => s.catalog);
+  const products = useEditor((s) => s.products);
   const [draft, setDraft] = useState<SalesDoc>(doc);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -483,6 +488,17 @@ export default function DocEditor({ doc, payments, allDocs, settings, business, 
               locale={settings.locale}
               defaultTaxable
               readOnly={locked}
+              subtotals={draft.options?.sectionSubtotals === true && (draft.options?.detail ?? settings.detail) !== "sections"}
+              onGroup={() => {
+                const before = draft.lines;
+                const lines = groupLinesByCategory(before, catalog, products);
+                if (lines.map((l) => l.id).join() === before.map((l) => l.id).join()) {
+                  toast(t("Already grouped by category"), "info");
+                  return;
+                }
+                edit({ lines });
+                toast(t("Lines grouped by category"), "success", { action: { label: t("Undo"), onClick: () => edit({ lines: before }) } });
+              }}
             />
           </section>
 
@@ -686,6 +702,18 @@ export default function DocEditor({ doc, payments, allDocs, settings, business, 
                   <option value="compact">{t("Compact")}</option>
                 </select>
               </label>
+              {(draft.options?.detail ?? settings.detail) !== "sections" && (
+                <label className="flex items-end gap-2 pb-2.5 text-sm">
+                  <input
+                    type="checkbox"
+                    className="accent-brand-600"
+                    disabled={locked}
+                    checked={draft.options?.sectionSubtotals === true}
+                    onChange={(e) => edit({ options: { ...draft.options, sectionSubtotals: e.target.checked } })}
+                  />
+                  {t("Show each section's subtotal")}
+                </label>
+              )}
               {isQuote && (
                 <label className="flex items-end gap-2 pb-2.5 text-sm">
                   <input type="checkbox" className="accent-brand-600" disabled={locked} checked={draft.options?.requireSignature ?? settings.signatureOnQuotes} onChange={(e) => edit({ options: { ...draft.options, requireSignature: e.target.checked } })} />

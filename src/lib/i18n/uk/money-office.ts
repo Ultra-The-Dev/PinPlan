@@ -999,6 +999,17 @@ const dict: Dictionary = {
   "Payments are recorded on the invoice automatically, and refunds you make in Stripe show up as refunds.": "Оплати записуються в рахунок автоматично, а повернення, зроблені в Stripe, з’являються як повернення.",
   "Open Stripe dashboard": "Відкрити панель Stripe",
   "Open link": "Відкрити посилання",
+  "Show each section's subtotal": "Показувати підсумок кожного розділу",
+  "{section} subtotal": "{section}: проміжний підсумок",
+  "No section (top)": "Без розділу (угорі)",
+  "Untitled section": "Розділ без назви",
+  "Move to section…": "Перемістити в розділ…",
+  "Move to section: {item}": "Перемістити в розділ: {item}",
+  "Group by category": "Згрупувати за категоріями",
+  "Sort the lines into Security, Surveillance, Network, Smart home… Pre-wire & cabling and Labor sections": "Розкласти рядки за розділами «Охорона», «Відеоспостереження», «Мережа», «Розумний дім»… «Прокладання кабелю» та «Робота»",
+  "Delete heading (its lines stay)": "Видалити заголовок (рядки залишаться)",
+  "Already grouped by category": "Уже згруповано за категоріями",
+  "Lines grouped by category": "Рядки згруповано за категоріями",
 };
 
 export default dict;

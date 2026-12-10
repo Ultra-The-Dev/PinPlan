@@ -46,7 +46,7 @@ the web app, the database and the iPad app (which mirrors it). Code: `src/lib/do
 | `currency` | text | ISO 4217 |
 | `notes`, `terms`, `footer` | text? | shown to the client |
 | `internal_notes` | text? | **never** shown to the client (not in the snapshot) |
-| `options` | jsonb? | `DocOptions` `{detail?: "lines"|"sections", columns?: Partial<DocColumns>, template?: "classic"|"modern"|"compact", plansUrl?, requireSignature?}` |
+| `options` | jsonb? | `DocOptions` `{detail?: "lines"|"sections", columns?: Partial<DocColumns>, template?: "classic"|"modern"|"compact", plansUrl?, requireSignature?, sectionSubtotals?}` |
 | `subtotal`, `discount_total`, `tax_total`, `total`, `amount_paid`, `balance_due` | double | denormalised by the app (`withTotals`) for lists; `amount_paid` includes credit notes |
 | `source` | text | `manual` · `estimate` · `quote` · `invoice` · `duplicate` |
 | `converted_from` | text? | the document this came from (quote → invoice, invoice → credit note, duplicate) |
@@ -60,7 +60,15 @@ the web app, the database and the iPad app (which mirrors it). Code: `src/lib/do
 
 `DocLine`: `{id, kind?: "item"|"section", description, details?, sku?, qty, unit?, unitPrice, discount?: Adjust,
 taxable, taxIds?: string[] (subset of the document's taxes; null = all), optional?: boolean, key?: estimate line key}`.
-A `section` row is a heading; the items after it belong to it.
+A `section` row is a heading; the items after it belong to it. With `options.sectionSubtotals === true` (set on every
+new document; absent on documents saved before it, which keep their look; editor: "Show each section's subtotal") an
+itemized document shows a "<Section> subtotal" row after each section's lines (`docRows`, used by the PDF, the client
+page, the preview and the editor; not in "section totals only" mode, not for an empty section, not when only one
+section has counted lines). The snapshot carries `sectionSubtotals: true` only when on, so older links keep their hash.
+Editor (`LineEditor`): type in a heading to rename it; "Add section"; each line's "Move to section…" picker
+(`moveToSection`); a heading's arrows move the whole section (`moveSection`); deleting a heading keeps its lines; "Group
+by category" (`groupLinesByCategory`, with Undo) re-sorts typed lines by estimate key, catalog name / product SKU or
+words (labor, prewire, cable, camera), keeping renamed headings ("Networking", "Cameras", "Cabling").
 
 ### `sales_document_payments` (Dexie `salesPayments`, type `DocPayment`)
 
@@ -163,7 +171,11 @@ returns `{kind: {next, preview}}` for Settings.
 ## Conversions
 
 - **Estimate → quote** (`quoteFromEstimate`): the job's priced estimate (`projectEstimate`) → lines, grouped by
-  - `category` (Security, Network, Audio… then Cabling, Labor, Infrastructure, Additional items),
+  - `category` (catalog categories in order, with cameras / recorders / camera displays in their own "Surveillance"
+    section after Security (`isSurveillanceDevice`, a document rule: the catalog keeps them under Security); then
+    "Pre-wire & cabling" (cable, the labor to pull it, charges named "prewire"), "Labor" (device labor when labor is priced
+    separately, and charges named "labor"), Infrastructure, Additional items). An approved proposal becomes a quote
+    sectioned the same way (unless it was approved with section prices only). Documents made before keep their headings.
   - `floor` (one section per sheet; each line's quantity split over the floors its markers / LED runs / home runs are
     on, exact integers by largest remainder; feet to 0.01),
   - `room` (`Floor · Room` when there are several floors; LED by floor; cabling in one section),

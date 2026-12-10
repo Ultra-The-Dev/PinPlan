@@ -3,7 +3,7 @@
 // Load with `renderDocPdf` (dynamic import keeps it out of SSR and the first page load).
 import { docBrand } from "@/lib/brandDefaults";
 import { Document, Image, Page, StyleSheet, Text, View, pdf } from "@react-pdf/renderer";
-import { formatDocDate, formatDocMoney, lineAmounts, type DocSnapshot } from "@/lib/documents";
+import { docRows, formatDocDate, formatDocMoney, lineAmounts, subtotalLabel, type DocSnapshot } from "@/lib/documents";
 import type { DocLive } from "./DocView";
 import { fmtPct } from "@/lib/percent";
 import { safeSignature } from "@/lib/signatureImage";
@@ -30,6 +30,7 @@ function styles(compact: boolean) {
     strong: { fontFamily: "Helvetica-Bold" },
     th: { flexDirection: "row", borderBottomWidth: 1.2, paddingBottom: 4, fontFamily: "Helvetica-Bold", fontSize: 7.5, textTransform: "uppercase", letterSpacing: 0.5 },
     section: { flexDirection: "row", justifyContent: "space-between", fontSize: 8, fontFamily: "Helvetica-Bold", textTransform: "uppercase", letterSpacing: 0.8, paddingTop: compact ? 7 : 10, paddingBottom: 3 },
+    subtotal: { flexDirection: "row", justifyContent: "flex-end", fontFamily: "Helvetica-Bold", paddingTop: compact ? 4 : 6, paddingBottom: compact ? 2 : 4 },
     row: { flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: LINE, paddingVertical: compact ? 3.5 : 5.5 },
     cDesc: { flex: 1, paddingRight: 6 },
     cSku: { width: 58, color: MUTED },
@@ -39,6 +40,7 @@ function styles(compact: boolean) {
     cDisc: { width: 44, textAlign: "right", color: MUTED },
     cTax: { width: 22, textAlign: "center", color: MUTED },
     cTotal: { width: 70, textAlign: "right" },
+    cSubAmt: { width: 90, textAlign: "right" },
     details: { color: MUTED, fontSize: 7.8 * f, marginTop: 1.5 },
     totals: { marginTop: 12, alignSelf: "flex-end", width: 230 },
     totalRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 2.2 },
@@ -173,16 +175,24 @@ export function DocPdfDocument({ snap, live, payLink, signature }: DocPdfProps) 
 
         <View>
         {head}
-        {counted.map((l) =>
-          (l.kind ?? "item") === "section" ? (
+        {docRows(counted, !!snap.sectionSubtotals && !sections).map((r) => {
+          if (r.type === "subtotal")
+            return (
+              <View key={r.id} style={s.subtotal} wrap={false}>
+                <Text>{subtotalLabel(r.title)}</Text>
+                <Text style={s.cSubAmt}>{money(r.total)}</Text>
+              </View>
+            );
+          const l = r.line;
+          return (l.kind ?? "item") === "section" ? (
             <View key={l.id} style={s.section} wrap={false}>
               <Text style={{ color: brand }}>{l.description}</Text>
               {sections ? <Text>{money(sectionTotal.get(l.id) ?? 0)}</Text> : null}
             </View>
           ) : (
             row(l)
-          ),
-        )}
+          );
+        })}
         </View>
 
         <View style={s.totals} wrap={false}>

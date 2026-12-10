@@ -978,6 +978,17 @@ const moneyOffice: Dictionary = {
   "Payments are recorded on the invoice automatically, and refunds you make in Stripe show up as refunds.": "Os pagamentos são registrados na fatura automaticamente, e os reembolsos feitos no Stripe aparecem como reembolsos.",
   "Open Stripe dashboard": "Abrir painel do Stripe",
   "Open link": "Abrir link",
+  "Show each section's subtotal": "Mostrar o subtotal de cada seção",
+  "{section} subtotal": "Subtotal de {section}",
+  "No section (top)": "Sem seção (no topo)",
+  "Untitled section": "Seção sem título",
+  "Move to section…": "Mover para a seção…",
+  "Move to section: {item}": "Mover para a seção: {item}",
+  "Group by category": "Agrupar por categoria",
+  "Sort the lines into Security, Surveillance, Network, Smart home… Pre-wire & cabling and Labor sections": "Organizar as linhas nas seções Segurança, Vigilância, Rede, Casa inteligente… Pré-cabeamento e Mão de obra",
+  "Delete heading (its lines stay)": "Excluir título (as linhas ficam)",
+  "Already grouped by category": "Já agrupado por categoria",
+  "Lines grouped by category": "Linhas agrupadas por categoria",
 };
 
 export default moneyOffice;

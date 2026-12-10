@@ -977,6 +977,17 @@ const dict: Dictionary = {
   "Payments are recorded on the invoice automatically, and refunds you make in Stripe show up as refunds.": "Los pagos se registran en la factura automáticamente, y los reembolsos que hagas en Stripe aparecen como reembolsos.",
   "Open Stripe dashboard": "Abrir panel de Stripe",
   "Open link": "Abrir enlace",
+  "Show each section's subtotal": "Mostrar el subtotal de cada sección",
+  "{section} subtotal": "Subtotal de {section}",
+  "No section (top)": "Sin sección (arriba)",
+  "Untitled section": "Sección sin título",
+  "Move to section…": "Mover a la sección…",
+  "Move to section: {item}": "Mover a la sección: {item}",
+  "Group by category": "Agrupar por categoría",
+  "Sort the lines into Security, Surveillance, Network, Smart home… Pre-wire & cabling and Labor sections": "Ordenar las líneas en secciones Seguridad, Vigilancia, Red, Hogar inteligente… Precableado y Mano de obra",
+  "Delete heading (its lines stay)": "Eliminar encabezado (sus líneas se quedan)",
+  "Already grouped by category": "Ya está agrupado por categoría",
+  "Lines grouped by category": "Líneas agrupadas por categoría",
 };
 
 export default dict;

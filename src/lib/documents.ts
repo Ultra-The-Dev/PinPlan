@@ -248,6 +248,101 @@ export function documentTotals(doc: TotalsInput): DocTotals {
   return { subtotal, discountTotal, feeTotal, taxLines, taxTotal, grossTotal, deductionTotal, total, deposit, optionalTotal, sections: sections.filter((s) => s.id !== null || s.total !== 0), lineNet };
 }
 
+/** One row of a document's line list as shown: a line (heading or item), or a section's subtotal after its lines. */
+export type DocRow<L extends DocLine = DocLine> = { type: "line"; line: L } | { type: "subtotal"; id: string; title: string; total: number };
+
+/**
+ * The rows to show, with a "<Section> subtotal" row after each titled section's lines when `subtotals` is on. A
+ * subtotal is the section's counted lines after line discounts (optional lines left out), as in
+ * documentTotals().sections, so the subtotals plus any lines above the first heading add up to the Subtotal. No
+ * subtotal rows when fewer than two groups have counted lines (it would only repeat the Subtotal), and none for an
+ * empty section.
+ */
+export function docRows<L extends DocLine>(lines: L[], subtotals: boolean): DocRow<L>[] {
+  const rows: DocRow<L>[] = lines.map((line) => ({ type: "line", line }));
+  if (!subtotals) return rows;
+  interface Group {
+    head: L | null;
+    total: number;
+    counted: boolean;
+    /** Index of the group's last line. */
+    last: number;
+  }
+  const groups: Group[] = [];
+  let g: Group | null = null;
+  lines.forEach((l, i) => {
+    if (!isItem(l)) {
+      g = { head: l, total: 0, counted: false, last: i };
+      groups.push(g);
+      return;
+    }
+    if (!g) {
+      g = { head: null, total: 0, counted: false, last: i };
+      groups.push(g);
+    }
+    g.last = i;
+    if (l.optional) return;
+    g.counted = true;
+    g.total = money(g.total + lineAmounts(l).net);
+  });
+  if (groups.filter((x) => x.counted).length < 2) return rows;
+  const after = new Map(groups.filter((x) => x.head && x.counted).map((x) => [x.last, x]));
+  const out: DocRow<L>[] = [];
+  rows.forEach((r, i) => {
+    out.push(r);
+    const x = after.get(i);
+    if (x?.head) out.push({ type: "subtotal", id: `${x.head.id}:subtotal`, title: x.head.description, total: x.total });
+  });
+  return out;
+}
+
+/** [start, end) of the block a heading starts: the heading and the lines under it, up to the next heading. */
+function blockAt(lines: DocLine[], start: number): [number, number] {
+  let end = start + 1;
+  while (end < lines.length && isItem(lines[end])) end++;
+  return [start, end];
+}
+
+/**
+ * Move a section heading up or down together with its lines, past the whole section before or after it (lines above
+ * the first heading count as one block). Returns the lines unchanged at either end.
+ */
+export function moveSection(lines: DocLine[], index: number, dir: -1 | 1): DocLine[] {
+  if (!lines[index] || isItem(lines[index])) return lines;
+  const [s, e] = blockAt(lines, index);
+  if (dir < 0) {
+    if (s === 0) return lines;
+    let ps = s - 1;
+    while (ps > 0 && isItem(lines[ps])) ps--;
+    // Lines above the first heading stay on top: a section never moves above them.
+    if (isItem(lines[ps])) return lines;
+    return [...lines.slice(0, ps), ...lines.slice(s, e), ...lines.slice(ps, s), ...lines.slice(e)];
+  }
+  if (e >= lines.length) return lines;
+  const [, ne] = blockAt(lines, e);
+  return [...lines.slice(0, s), ...lines.slice(e, ne), ...lines.slice(s, e), ...lines.slice(ne)];
+}
+
+/** Move an item to the end of another section (`sectionId` null: to the lines above the first heading). */
+export function moveToSection(lines: DocLine[], index: number, sectionId: string | null): DocLine[] {
+  const line = lines[index];
+  if (!line || !isItem(line)) return lines;
+  const rest = lines.filter((_, i) => i !== index);
+  let at: number;
+  if (sectionId == null) {
+    at = rest.findIndex((l) => !isItem(l));
+    if (at < 0) at = rest.length;
+  } else {
+    const h = rest.findIndex((l) => l.id === sectionId && !isItem(l));
+    if (h < 0) return lines;
+    at = blockAt(rest, h)[1];
+  }
+  return [...rest.slice(0, at), line, ...rest.slice(at)];
+}
+
+/** The client-facing label of a section's subtotal row (documents stay in English). */
+export const subtotalLabel = (title: string) => (title.trim() ? `${title.trim()} subtotal` : "Subtotal");
+
 /** A % of, or a fixed amount up to, `of`: never negative and never more than `of` (0 when `of` is 0 or less, so a
  *  discount on a document with nothing counted yet can't make its total negative). */
 export function adjustAmount(a: Adjust | null | undefined, of: number): number {
@@ -534,7 +629,7 @@ export function newDocument(input: { id: string; kind: DocKind; project: Project
     terms: k.terms,
     footer: k.footer,
     internalNotes: "",
-    options: kind === "quote" ? { requireSignature: s.signatureOnQuotes } : {},
+    options: kind === "quote" ? { requireSignature: s.signatureOnQuotes, sectionSubtotals: true } : { sectionSubtotals: true },
     subtotal: 0,
     discountTotal: 0,
     taxTotal: 0,
@@ -715,7 +810,8 @@ function invoiceFromQuoteOnly(quote: SalesDoc, how: InvoiceMode, input: { id: st
     notes: s.kinds.invoice.notes,
     terms: s.kinds.invoice.terms || quote.terms || "",
     footer: s.kinds.invoice.footer,
-    options: { ...(withoutBilling(quote.options) ?? {}), requireSignature: false },
+    // A new invoice shows each section's subtotal unless the quote turned it off (quotes from before the option: on).
+    options: { ...(withoutBilling(quote.options) ?? {}), requireSignature: false, sectionSubtotals: quote.options?.sectionSubtotals ?? true },
     invoiceType: "standard",
     billedPct: null,
   };
@@ -1044,6 +1140,8 @@ export interface DocSnapshot {
   lines: (DocLine & { net: number })[];
   sections: SectionTotal[];
   detail: "lines" | "sections";
+  /** Present (true) only when the document shows section subtotals, so links published before keep their hash. */
+  sectionSubtotals?: true;
   columns: DocColumns;
   template: DocTemplate;
   discount: Adjust | null;
@@ -1083,6 +1181,7 @@ export function buildDocSnapshot(doc: SalesDoc, input: { settings: DocumentSetti
     lines: doc.lines.map((l) => ({ ...l, net: t.lineNet[l.id] ?? 0 })),
     sections: t.sections,
     detail: doc.options?.detail ?? s.detail,
+    ...(doc.options?.sectionSubtotals === true ? { sectionSubtotals: true as const } : {}),
     columns: docColumns(doc, s),
     template: doc.options?.template ?? s.template,
     discount: doc.discount ?? null,

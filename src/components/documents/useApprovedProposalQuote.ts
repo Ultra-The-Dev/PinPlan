@@ -18,6 +18,8 @@ export function useApprovedProposalQuote(docs: SalesDoc[] | null, ds: DocumentSe
   const project = useEditor((s) => s.project);
   const updateProject = useEditor((s) => s.updateProject);
   const upsertEstimateLine = useEditor((s) => s.upsertEstimateLine);
+  const catalog = useEditor((s) => s.catalog);
+  const products = useEditor((s) => s.products);
   const { signedIn } = useSyncStatus();
   const [accepted, setAccepted] = useState<ProposalRow | null>(null);
 
@@ -69,7 +71,8 @@ export function useApprovedProposalQuote(docs: SalesDoc[] | null, ds: DocumentSe
       const id = proposalQuoteId(accepted.id);
       if (await db().salesDocs.get(id)) return; // made on this device already (the list catches up)
       const base = newDocument({ id, kind: "quote", project, settings: ds, now: nowIso(), day: today() });
-      await saveDoc(quoteFromProposal(base, accepted));
+      // Sectioned by category (Security, Surveillance, …) once the job's catalog is loaded.
+      await saveDoc(quoteFromProposal(base, accepted, catalog.length ? { types: catalog, products } : undefined));
     })().catch((e) => toast(t("Couldn't save the approved quote: {error}", { error: (e as Error).message }), "error"));
-  }, [accepted, project, docs, ds]);
+  }, [accepted, project, docs, ds, catalog, products]);
 }

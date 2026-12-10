@@ -1000,6 +1000,17 @@ const moneyOffice: Dictionary = {
   "Payments are recorded on the invoice automatically, and refunds you make in Stripe show up as refunds.": "Оплаты записываются в счёт автоматически, а возвраты, сделанные в Stripe, появляются как возвраты.",
   "Open Stripe dashboard": "Открыть панель Stripe",
   "Open link": "Открыть ссылку",
+  "Show each section's subtotal": "Показывать итог каждого раздела",
+  "{section} subtotal": "{section}: промежуточный итог",
+  "No section (top)": "Без раздела (вверху)",
+  "Untitled section": "Раздел без названия",
+  "Move to section…": "Переместить в раздел…",
+  "Move to section: {item}": "Переместить в раздел: {item}",
+  "Group by category": "Сгруппировать по категориям",
+  "Sort the lines into Security, Surveillance, Network, Smart home… Pre-wire & cabling and Labor sections": "Разложить строки по разделам «Охрана», «Видеонаблюдение», «Сеть», «Умный дом»… «Прокладка кабеля» и «Работа»",
+  "Delete heading (its lines stay)": "Удалить заголовок (строки останутся)",
+  "Already grouped by category": "Уже сгруппировано по категориям",
+  "Lines grouped by category": "Строки сгруппированы по категориям",
 };
 
 export default moneyOffice;

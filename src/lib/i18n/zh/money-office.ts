@@ -855,6 +855,17 @@ const moneyOffice: Dictionary = {
   "Payments are recorded on the invoice automatically, and refunds you make in Stripe show up as refunds.": "付款会自动记录到发票上，您在 Stripe 中办理的退款会显示为退款。",
   "Open Stripe dashboard": "打开 Stripe 控制台",
   "Open link": "打开链接",
+  "Show each section's subtotal": "显示每个分项的小计",
+  "{section} subtotal": "{section}小计",
+  "No section (top)": "无分项（顶部）",
+  "Untitled section": "未命名分项",
+  "Move to section…": "移到分项…",
+  "Move to section: {item}": "移到分项：{item}",
+  "Group by category": "按类别分组",
+  "Sort the lines into Security, Surveillance, Network, Smart home… Pre-wire & cabling and Labor sections": "将各行归入安防、监控、网络、智能家居……预布线和人工等分项",
+  "Delete heading (its lines stay)": "删除标题（其下各行保留）",
+  "Already grouped by category": "已按类别分组",
+  "Lines grouped by category": "已按类别分组各行",
 };
 
 export default moneyOffice;

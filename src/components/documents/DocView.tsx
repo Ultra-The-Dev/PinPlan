@@ -1,7 +1,7 @@
 // A quote / invoice / credit note as the client sees it (the client link, and the live preview in the editor).
 // Renders a DocSnapshot in one of three looks: classic, modern, compact. No browser APIs: safe to prerender.
 import { clientTheme } from "@/lib/clientTheme";
-import { formatDocDate, formatDocMoney, lineAmounts, type DocSnapshot } from "@/lib/documents";
+import { docRows, formatDocDate, formatDocMoney, lineAmounts, subtotalLabel, type DocSnapshot } from "@/lib/documents";
 import { fmtPct } from "@/lib/percent";
 
 export interface DocLive {
@@ -178,8 +178,16 @@ export default function DocView({
           <span>Description</span>
           {showPriceCols && c.lineTotal ? <span>Amount</span> : sections ? <span>Amount</span> : null}
         </div>
-        {counted.map((l) =>
-          (l.kind ?? "item") === "section" ? (
+        {docRows(counted, !!snap.sectionSubtotals && !sections).map((r) => {
+          if (r.type === "subtotal")
+            return (
+              <div key={r.id} data-testid="section-subtotal" className={`flex items-baseline justify-end gap-4 font-semibold ${compact ? "pt-1.5" : "pt-2.5"}`}>
+                <span>{subtotalLabel(r.title)}</span>
+                <span className="min-w-24 text-right tabular-nums">{money(r.total)}</span>
+              </div>
+            );
+          const l = r.line;
+          return (l.kind ?? "item") === "section" ? (
             <div key={l.id} className={`flex items-baseline justify-between gap-3 ${compact ? "pt-3 pb-1" : "pt-5 pb-1.5"}`}>
               <div className="text-sm font-bold" style={{ color: ink }}>
                 {l.description}
@@ -188,8 +196,8 @@ export default function DocView({
             </div>
           ) : (
             lineRow(l)
-          ),
-        )}
+          );
+        })}
         {sections && sectionTotal.get(null) ? (
           <div className="flex justify-between pt-2 font-semibold">
             <span>Other items</span>

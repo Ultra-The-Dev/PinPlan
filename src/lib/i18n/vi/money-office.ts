@@ -915,6 +915,17 @@ const dict: Dictionary = {
   "Payments are recorded on the invoice automatically, and refunds you make in Stripe show up as refunds.": "Các khoản thanh toán được ghi vào hóa đơn tự động, và khoản hoàn tiền bạn làm trên Stripe hiển thị là hoàn tiền.",
   "Open Stripe dashboard": "Mở bảng điều khiển Stripe",
   "Open link": "Mở liên kết",
+  "Show each section's subtotal": "Hiện tạm tính của từng phần",
+  "{section} subtotal": "Tạm tính {section}",
+  "No section (top)": "Không thuộc phần nào (trên cùng)",
+  "Untitled section": "Phần chưa đặt tên",
+  "Move to section…": "Chuyển sang phần…",
+  "Move to section: {item}": "Chuyển sang phần: {item}",
+  "Group by category": "Nhóm theo danh mục",
+  "Sort the lines into Security, Surveillance, Network, Smart home… Pre-wire & cabling and Labor sections": "Xếp các dòng vào các phần An ninh, Giám sát, Mạng, Nhà thông minh… Đi dây trước và Nhân công",
+  "Delete heading (its lines stay)": "Xóa tiêu đề (các dòng vẫn giữ)",
+  "Already grouped by category": "Đã nhóm theo danh mục",
+  "Lines grouped by category": "Đã nhóm các dòng theo danh mục",
 };
 
 export default dict;

@@ -629,6 +629,9 @@ export interface DocColumns {
 export interface DocOptions {
   /** "sections": prices per section only (line prices hidden). */
   detail?: "lines" | "sections";
+  /** A "<Section> subtotal" row after each section's lines (itemized documents). Only `true` turns it on: documents
+   *  saved before this option existed keep their look (no company-settings fallback). New documents get it on. */
+  sectionSubtotals?: boolean;
   columns?: Partial<DocColumns>;
   template?: DocTemplate;
   /** Link to the marked-up plans PDF shown on the document. */

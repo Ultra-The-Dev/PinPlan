@@ -33,6 +33,55 @@ const OTHER = "Additional items";
 const CABLING = "Cabling & infrastructure";
 const OPT_SUFFIX = / \(optional — marked \?\)$/;
 
+// Section titles of a document grouped by category (client-facing: English).
+/** Cable, the labor to pull it and prewire charges: one section, as low-voltage contractors bill pre-wire. */
+export const PREWIRE_SECTION = "Pre-wire & cabling";
+/** Device install labor (when the company prices labor separately; combined pricing has none). */
+export const LABOR_SECTION = "Labor";
+/** Cameras, recorders and camera displays: their own section, apart from the alarm devices under Security. */
+export const SURVEILLANCE_SECTION = "Surveillance";
+
+/**
+ * Cameras and what records or shows them (the seed's cameras and camera display; a company's own NVR, PTZ or video
+ * doorbell filed under Security, Network or Video). The catalog keeps them in their category.
+ */
+const CAMERA_IDS = new Set(["cam-indoor", "cam-outdoor", "vs"]);
+const CAMERA_WORDS = /\b(cameras?|cams?|nvr|dvr|ptz|cctv|surveillance|video doorbells?|doorbell cam(era)?s?)\b/i;
+const CAMERA_CATEGORIES = new Set(["security", "network", "video"]);
+export function isSurveillanceDevice(d: Pick<DeviceType, "id" | "name" | "category"> & Partial<Pick<DeviceType, "abbrev">>): boolean {
+  if (CAMERA_IDS.has(d.id)) return true;
+  return CAMERA_CATEGORIES.has(d.category) && (CAMERA_WORDS.test(d.name) || CAMERA_WORDS.test(d.abbrev ?? ""));
+}
+
+/** A prewire charge (Quick charges: "Prewire Cat6 to each camera location", "Cat6 pre-wire"…). */
+const PREWIRE_WORDS = /\bpre-?\s?wir(e|ed|ing)\b/i;
+/** A labor charge ("Additional labor", "Labor — trim out"). */
+const LABOR_WORDS = /\blabou?r\b/i;
+
+/**
+ * The section a priced line goes under when a document is grouped by category: the device's catalog category
+ * (cameras → Surveillance), Pre-wire & cabling (cable, cable-pulling labor, prewire charges), Labor (device labor),
+ * Infrastructure, else Additional items.
+ */
+export function categorySection(l: Pick<ComputedLine, "key" | "group" | "description"> & { deviceTypeId?: string }, typeById: Map<string, DeviceType>): string {
+  if (l.group === "wire") return PREWIRE_SECTION;
+  if (l.group === "labor") return cableTypeFromKey(materialKey(l.key)) ? PREWIRE_SECTION : LABOR_SECTION;
+  if (l.group === "infrastructure") return "Infrastructure";
+  if (l.group === "custom") return PREWIRE_WORDS.test(l.description) ? PREWIRE_SECTION : LABOR_WORDS.test(l.description) ? LABOR_SECTION : OTHER;
+  const type = l.deviceTypeId ? typeById.get(l.deviceTypeId) : undefined;
+  if (type && isSurveillanceDevice(type)) return SURVEILLANCE_SECTION;
+  const cat = type?.category ?? (l.group === "lighting" ? "lighting" : undefined);
+  return CATEGORIES.find((c) => c.id === cat)?.name ?? (l.group === "lighting" ? "Lighting" : "Equipment");
+}
+
+/** Order of the category sections: equipment by catalog category (Surveillance after Security), then pre-wire, labor. */
+export function categoryRank(title: string): number {
+  const names = ["Equipment", ...CATEGORIES.flatMap((c) => (c.id === "security" ? [c.name, SURVEILLANCE_SECTION] : [c.name])), PREWIRE_SECTION, LABOR_SECTION];
+  const i = names.indexOf(title);
+  if (title === OTHER) return 1e9;
+  return i < 0 ? 500 : i;
+}
+
 /** Who is behind an estimate line: the markers, LED runs, wire or closets it counts. */
 interface Unit {
   /** Section it belongs to for the chosen grouping. */
@@ -117,14 +166,7 @@ export function quoteLinesFromEstimate(est: Estimate, job: JobData, opts: QuoteB
   }
 
   const sectionFor = (l: ComputedLine): string => {
-    if (opts.grouping === "category") {
-      if (l.group === "wire") return "Cabling";
-      if (l.group === "labor") return "Labor";
-      if (l.group === "infrastructure") return "Infrastructure";
-      if (l.group === "custom") return OTHER;
-      const cat = l.deviceTypeId ? typeById.get(l.deviceTypeId)?.category : l.group === "lighting" ? "lighting" : undefined;
-      return CATEGORIES.find((c) => c.id === cat)?.name ?? (l.group === "lighting" ? "Lighting" : "Equipment");
-    }
+    if (opts.grouping === "category") return categorySection(l, typeById);
     if (l.group === "custom") return OTHER;
     return opts.grouping === "room" && (l.group === "wire" || l.group === "infrastructure") ? CABLING : OTHER;
   };
@@ -133,10 +175,7 @@ export function quoteLinesFromEstimate(est: Estimate, job: JobData, opts: QuoteB
   const rank = (title: string, unit?: Unit): number => {
     if (title === OTHER) return 1e9;
     if (title === CABLING) return 1e9 - 1;
-    if (opts.grouping === "category") {
-      const i = ["Equipment", ...CATEGORIES.map((c) => c.name), "Cabling", "Labor"].indexOf(title);
-      return i < 0 ? 500 : i;
-    }
+    if (opts.grouping === "category") return categoryRank(title);
     if (opts.grouping === "floor") {
       const sid = liveSheets.find((s) => (s.name || "Plan") === title)?.id;
       return sid != null ? (floorOrder.get(sid) ?? 0) : 600;
@@ -284,11 +323,24 @@ export interface ApprovedProposal {
  * deposit %. Status "accepted" (Approved) and locked, with the signer, signature and answer time kept in
  * options.approval. Its total equals what the client approved (proposalTotals).
  */
-export function quoteFromProposal(base: SalesDoc, row: ApprovedProposal): SalesDoc {
+export function quoteFromProposal(base: SalesDoc, row: ApprovedProposal, catalog?: { types: DeviceType[]; products: Product[] }): SalesDoc {
   const snap = row.snapshot;
   const chosen = new Set(row.chosen_options ?? []);
   const order: ProposalLine["group"][] = ["devices", "lighting", "wire", "infrastructure", "labor", "custom"];
-  const groups = new Map<ProposalLine["group"], DocLine[]>();
+  const groups = new Map<string, DocLine[]>();
+  // With the job's catalog, sections by category like a quote from the pricing (Security, Surveillance, …,
+  // Pre-wire & cabling, Labor); without it, one per proposal group (Equipment, Wiring, Labor…).
+  const typeById = new Map((catalog?.types ?? []).map((d) => [d.id, d]));
+  const productType = new Map((catalog?.products ?? []).map((p) => [p.id, p.deviceTypeId]));
+  const typeOf = (key: string): string | undefined => {
+    const k = materialKey(key);
+    if (k.startsWith("prod:") || k.startsWith("optprod:")) return productType.get(k.slice(k.indexOf(":") + 1));
+    if (k.startsWith("dev:") || k.startsWith("opt:")) return k.slice(k.indexOf(":") + 1);
+    return undefined;
+  };
+  // Not when the client approved section prices ("section totals only"): those sections stay as approved.
+  const byCategory = !!catalog && snap.detail !== "sections";
+  const sectionOf = (l: ProposalLine): string => (byCategory ? categorySection({ ...l, deviceTypeId: typeOf(l.key) }, typeById) : (GROUP_LABELS[l.group] ?? "Other"));
   for (const l of snap.lines) {
     if (!(l.unitPrice || l.total)) continue;
     const counted = !l.optional || chosen.has(l.key);
@@ -306,13 +358,17 @@ export function quoteFromProposal(base: SalesDoc, row: ApprovedProposal): SalesD
       optional: !counted,
       key: l.key,
     };
-    groups.set(l.group, [...(groups.get(l.group) ?? []), line]);
+    const title = sectionOf(l);
+    groups.set(title, [...(groups.get(title) ?? []), line]);
   }
   const lines: DocLine[] = [];
-  for (const g of [...order, ...[...groups.keys()].filter((k) => !order.includes(k))]) {
-    const ls = groups.get(g);
+  const titles = byCategory
+    ? [...groups.keys()].sort((a, b) => categoryRank(a) - categoryRank(b) || a.localeCompare(b))
+    : [...order.map((g) => GROUP_LABELS[g] ?? "Other"), ...[...groups.keys()].filter((k) => !order.some((g) => (GROUP_LABELS[g] ?? "Other") === k))];
+  for (const title of titles) {
+    const ls = groups.get(title);
     if (!ls?.length) continue;
-    lines.push({ id: lineId(), kind: "section", description: GROUP_LABELS[g] ?? "Other", qty: 0, unitPrice: 0, taxable: false }, ...ls);
+    lines.push({ id: lineId(), kind: "section", description: title, qty: 0, unitPrice: 0, taxable: false }, ...ls);
   }
   const rate = Number(snap.taxPct) || 0;
   return withTotals({
@@ -358,4 +414,90 @@ export function quoteForProposal<T extends Pick<SalesDoc, "kind" | "deleted" | "
 /** Difference between the document and the estimate it came from (cents from splitting lines over floors). */
 export function estimateDrift(doc: SalesDoc, est: Estimate): number {
   return money(documentTotals({ ...doc, taxes: [], discount: null, fees: [] }).subtotal - est.subtotal);
+}
+
+// ---------------------------------------------------------------- "Group by category" in the document editor
+
+const CABLE_WORDS = /\b(cat ?5e?|cat ?6a?|cat ?7|coax|rg-?6|rg-?59|fib(er|re)|cables?|wire|wiring|home runs?|\d{2}\/\d{1,2})\b/i;
+
+/** Other names people give the category sections (lowercase). */
+const SECTION_ALIASES: Record<string, string[]> = {
+  Network: ["networking", "network", "networks", "data", "wi-fi", "wifi"],
+  [SURVEILLANCE_SECTION]: ["surveillance", "cameras", "camera", "cctv", "video surveillance", "security cameras"],
+  Security: ["security", "alarm", "alarm system", "intrusion"],
+  "Smart home": ["smart home", "smart-home", "automation", "home automation"],
+  [PREWIRE_SECTION]: ["pre-wire & cabling", "pre-wire", "prewire", "pre-wiring", "prewiring", "cabling", "wiring", "cabling & infrastructure", "low voltage wiring"],
+  [LABOR_SECTION]: ["labor", "labour", "installation", "install labor"],
+};
+const ALIAS_OF = new Map(Object.entries(SECTION_ALIASES).flatMap(([title, names]) => names.map((n) => [n, title] as const)));
+/** A heading's category section title when it is another name for one, else the heading as typed. */
+function canonicalSection(title: string): string {
+  const s = title.trim();
+  return ALIAS_OF.get(s.toLowerCase()) ?? CATEGORIES.find((c) => c.name.toLowerCase() === s.toLowerCase())?.name ?? s;
+}
+
+/** The section a document line belongs to by category, or null when nothing says (it stays where it is). */
+function lineCategory(l: DocLine, typeById: Map<string, DeviceType>, productType: Map<string, string>, byName: { id: string; name: string }[], bySku: Map<string, string>): string | null {
+  const key = l.key ?? "";
+  if (key) {
+    const k = materialKey(key);
+    const group: ComputedLine["group"] =
+      key.startsWith("labor:") || key.startsWith("optlabor:") ? "labor" : k.startsWith("wire:") ? "wire" : k.startsWith("closet:") ? "infrastructure" : k.startsWith("custom:") ? "custom" : "devices";
+    let typeId: string | undefined;
+    if (k.startsWith("prod:") || k.startsWith("optprod:")) typeId = productType.get(k.slice(k.indexOf(":") + 1));
+    else if (k.startsWith("dev:") || k.startsWith("opt:")) typeId = k.slice(k.indexOf(":") + 1);
+    return categorySection({ key, group, description: l.description, deviceTypeId: typeId }, typeById);
+  }
+  const d = l.description ?? "";
+  if (PREWIRE_WORDS.test(d)) return PREWIRE_SECTION;
+  if (LABOR_WORDS.test(d)) return CABLE_WORDS.test(d) ? PREWIRE_SECTION : LABOR_SECTION;
+  const low = d.toLowerCase();
+  const skuType = l.sku ? bySku.get(l.sku.trim().toLowerCase()) : undefined;
+  const typeId = skuType ?? byName.find((x) => low.includes(x.name))?.id;
+  if (typeId) return categorySection({ key: `dev:${typeId}`, group: "devices", description: d, deviceTypeId: typeId }, typeById);
+  if (CAMERA_WORDS.test(d)) return SURVEILLANCE_SECTION;
+  if (CABLE_WORDS.test(d)) return PREWIRE_SECTION;
+  return null;
+}
+
+/**
+ * Re-sort a document's lines into category sections (Security, Surveillance, Network, Smart home, …, Pre-wire &
+ * cabling, Labor), for documents typed by hand. A line made from the pricing goes by its estimate key; a typed one by
+ * the catalog device or product SKU it names, or by its words (labor, prewire, cable, camera). A line nothing matches
+ * stays under the heading it was under ("Additional items" when it had none). Headings that already exist are reused;
+ * lines keep their order within a section. Only the order changes, so the totals stay the same.
+ */
+export function groupLinesByCategory(lines: DocLine[], catalog: DeviceType[], products: Product[]): DocLine[] {
+  const typeById = new Map(catalog.map((d) => [d.id, d]));
+  const productType = new Map(products.map((p) => [p.id, p.deviceTypeId]));
+  const bySku = new Map(products.filter((p) => p.sku?.trim()).map((p) => [(p.sku ?? "").trim().toLowerCase(), p.deviceTypeId]));
+  // Names without a trailing "(SH)", lowercase, longest first ("Outdoor camera" before a shorter name inside it);
+  // names under 3 letters say too little.
+  const byName = catalog
+    .filter((d) => !d.archived)
+    .map((d) => ({ id: d.id, name: d.name.replace(/\s*\([^)]*\)\s*$/, "").trim().toLowerCase() }))
+    .filter((d) => d.name.length >= 3)
+    .sort((a, b) => b.name.length - a.name.length);
+  const heads = new Map<string, DocLine>();
+  const groups = new Map<string, { first: number; lines: DocLine[] }>();
+  let current = "";
+  lines.forEach((l, i) => {
+    if ((l.kind ?? "item") === "section") {
+      // A heading renamed to another word for a category ("Networking", "Cameras", "Labour") still is that section.
+      current = canonicalSection(l.description);
+      if (current && !heads.has(current)) heads.set(current, l);
+      return;
+    }
+    const title = lineCategory(l, typeById, productType, byName, bySku) ?? (current || OTHER);
+    const g = groups.get(title) ?? { first: i, lines: [] };
+    g.lines.push(l);
+    groups.set(title, g);
+  });
+  const ordered = [...groups.entries()].sort((a, b) => categoryRank(a[0]) - categoryRank(b[0]) || a[1].first - b[1].first);
+  const out: DocLine[] = [];
+  for (const [title, g] of ordered) {
+    out.push(heads.get(title) ?? { id: lineId(), kind: "section", description: title, qty: 0, unitPrice: 0, taxable: false });
+    out.push(...g.lines);
+  }
+  return out;
 }
