@@ -81,7 +81,10 @@ public enum Catalog {
     /// The alarm items added to the original catalog later, in catalog order.
     public static let alarmSeedIds = ["door-contact", "window-contact", "glass-break", "motion", "siren", "alarm-keypad"]
 
-    /// Client-legend lines for the original catalog's items that have one (the alarm items).
+    /// The outdoor items added to the original catalog later, in catalog order (same as OUTDOOR_SEED_IDS on the web).
+    public static let outdoorSeedIds = ["speaker-outdoor", "landscape-light"]
+
+    /// Client-legend lines for the original catalog's items that have one (the alarm and outdoor items).
     public static let seedDescriptions: [String: String] = [
         "door-contact": "Alarm sensor that trips when the door opens.",
         "window-contact": "Alarm sensor that trips when the window opens.",
@@ -89,6 +92,8 @@ public enum Catalog {
         "motion": "Alarm sensor that sees movement in the room.",
         "siren": "Sounds when the alarm goes off.",
         "alarm-keypad": "Arms and disarms the alarm.",
+        "speaker-outdoor": "Weatherproof speaker for the patio, deck or yard.",
+        "landscape-light": "Low-voltage outdoor light for paths, gardens and the outside of the house.",
     ]
 
     /// Starting catalog from PLAN.md (same ids as the web app). Prices start at 0, except the alarm items added later
@@ -123,6 +128,9 @@ public enum Catalog {
             t("motion", "Motion detector", .security, "MD", "PIR", .triangle, "#e11d48", .each, "22/4 alarm", .wall, .device, n(), price: 35, labor: 55),
             t("siren", "Siren", .security, "SR", "SIR", .star, "#7f1d1d", .each, "22/4 alarm", .wall, .device, n(), price: 25, labor: 55),
             t("alarm-keypad", "Alarm keypad", .security, "AK", "AKP", .square, "#b91c1c", .each, "22/4 alarm", .wall, .device, n(), price: 140, labor: 75),
+            // Outdoor items (after the alarm items, so every sort above stays); prices start at 0 like the originals.
+            t("speaker-outdoor", "Outdoor speaker", .audio, "OSP", "OSPK", .triangle, "#6d28d9", .each, "16/4 speaker", .exterior, .device, n()),
+            t("landscape-light", "Landscape light", .lighting, "LL", "LND", .triangle, "#facc15", .each, "LV per manufacturer", .exterior, .device, n()),
         ]
     }
 

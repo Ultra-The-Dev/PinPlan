@@ -189,13 +189,14 @@ public enum Trades {
         return Additions(types: types, unarchive: unarchive, wirePrices: prices)
     }
 
-    /// Built-in items an older catalog may lack: the alarm items (added to the original catalog later) and Door /
+    /// Built-in items an older catalog may lack: the alarm and outdoor items (added to the original catalog later) and Door /
     /// Window (openings, every trade). Only ids the catalog has no row for, so an archived one never comes back. Dated
     /// 1970 like the seed catalog, so the company's copy on the server always wins. Same as builtInAdditions (web).
     public static func builtInAdditions(catalog: [DeviceType]) -> [DeviceType] {
         let have = Set(catalog.map(\.id))
         var sort = (catalog.map(\.sort).max() ?? -1) + 1
-        let seeds = pack(.lowvoltage).catalog.filter { Catalog.alarmSeedIds.contains($0.type.id) }
+        let later: Set<String> = Set(Catalog.alarmSeedIds + Catalog.outdoorSeedIds)
+        let seeds = pack(.lowvoltage).catalog.filter { later.contains($0.type.id) }
             + Catalog.openingTypeIds.compactMap { id in pack(.general).catalog.first { $0.type.id == id } }
         return seeds.filter { !have.contains($0.type.id) }.map { s in
             var d = s.type

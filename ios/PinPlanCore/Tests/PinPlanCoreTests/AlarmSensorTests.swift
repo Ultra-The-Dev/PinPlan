@@ -188,6 +188,16 @@ final class AlarmSensorTests: XCTestCase {
         XCTAssertTrue(Trades.builtInAdditions(catalog: old + add.map { var d = $0; d.archived = true; return d }).isEmpty)
         XCTAssertEqual(Trades.builtInAdditions(catalog: Catalog.seed()).map(\.id), Catalog.openingTypeIds)
         XCTAssertEqual(Trades.packDescription("door-contact"), "Alarm sensor that trips when the door opens.")
+        // The outdoor items reach older catalogs the same way (same ids, codes and order as the web).
+        let noOutdoor = Catalog.seed().filter { !Catalog.outdoorSeedIds.contains($0.id) }
+        let addOutdoor = Trades.builtInAdditions(catalog: noOutdoor)
+        XCTAssertEqual(addOutdoor.map(\.id), Catalog.outdoorSeedIds + Catalog.openingTypeIds)
+        let osp = addOutdoor.first { $0.id == "speaker-outdoor" }!
+        XCTAssertEqual([osp.name, osp.symbol, osp.defaultWire], ["Outdoor speaker", "OSP", "16/4 speaker"])
+        XCTAssertEqual(osp.category, .audio)
+        let ll = addOutdoor.first { $0.id == "landscape-light" }!
+        XCTAssertEqual([ll.name, ll.symbol, ll.defaultWire], ["Landscape light", "LL", "LV per manufacturer"])
+        XCTAssertEqual(ll.category, .lighting)
     }
 
     func testOpeningsInEveryPalette() {
