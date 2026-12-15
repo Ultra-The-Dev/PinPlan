@@ -1,18 +1,26 @@
 # Claude connector (MCP)
 
 People can add Northpin to Claude (claude.ai or Claude Desktop: **Settings › Connectors › Add custom connector**,
-address `https://northpin.app/api/mcp`). After they sign in and approve, Claude can read their jobs, floors (plan
-images), the catalog, a job's takeoff and priced estimate, and their quotes; it can **add pins** to a floor plan and
-**update** existing pins as the person walks the job and describes it, choose the job's product per device type, and
-create a **draft** quote (with optional alternative products). That's all: it never deletes devices, never issues,
-numbers, sends or emails a document, and never touches payments. Counts still come only from pins on the plans.
+address `https://northpin.app/api/mcp`). After they sign in and approve, Claude can read nearly everything a contractor
+asks about a job: one search across the company, the job's client contact, status and health, floors (plan images),
+every device with its details, wiring and home runs, install progress, tasks, photos (and look at one), checklists,
+daily logs, forms, RFIs, the schedule look-ahead, job files (names only), the catalog and, for the office, the priced
+estimate, quotes, invoices, change orders, a job's billing and the price list. It can **add pins** and **update**
+existing pins as the person walks the job, choose the job's product per device type, **add tasks**, **add a note** to
+the daily log (a new entry), **set a job's status** (office), and create a **draft** quote. That's all: it never deletes
+anything, never issues, numbers, sends or emails a document, and never touches payments. Counts still come only from
+pins on the plans.
 
 Code: `src/lib/server/mcp/` (`http.ts` HTTP + auth + limits, `rpc.ts` JSON-RPC/MCP, `token.ts` token checks, `tools.ts`
-the job / estimate / quote tools, `pins.ts` the plan tools, `context.ts` what they share, `data.ts` database reads and
-writes), routes `src/app/api/mcp/route.ts` and
+the job / estimate / quote tools, `pins.ts` the plan tools, `jobTools.ts` search, job details, pins, wiring, install
+progress and the job's status, `fieldTools.ts` tasks, photos, checklists, logs, forms, RFIs, schedule and files,
+`moneyTools.ts` invoices, documents, billing, change orders, the price list and the company, `format.ts` links and
+paging, `context.ts` what they share, `data.ts` database reads and writes), routes `src/app/api/mcp/route.ts` and
 `src/app/.well-known/oauth-*`, the consent page `src/app/oauth/consent/page.tsx` + `src/components/auth/OAuthConsent.tsx`
 (rules in `src/lib/oauthConsent.ts`), Settings › Claude `src/components/integrations/OAuthGrantsPanel.tsx`.
-Tests: `tests/mcp.test.ts` (with the fake Supabase in `tests/helpers/fakeSupabase.ts`), `tests/oauthConsent.test.ts`,
+Tests: `tests/mcp.test.ts` and `tests/mcpDetails.test.ts` (with the fake Supabase in `tests/helpers/fakeSupabase.ts`, which
+understands the PostgREST operators the tools send: eq, neq, in, not.in, ilike, gt/gte/lt/lte, is, or=(…), order and
+`Prefer: count=exact`), `tests/oauthConsent.test.ts`,
 `e2e/oauthConsent.spec.ts`.
 
 ## How sign-in works
@@ -72,10 +80,46 @@ address, since every Claude user arrives from Anthropic's few addresses), 120 to
 
 `create_draft_quote` also takes `alternatives` (≤ 20: `type`, `product`, `note?`), see "Offering the client options".
 
+Detail tools (round 2). "Job or all" means `job_id?`: one job, or every job the person can see (deleted jobs left
+out). Lists take `limit?` / `offset?` and answer `total` and, when there is more, `next_offset`.
+
+| Tool | Input | What it returns |
+| --- | --- | --- |
+| `search` | `query`, `types?` (jobs, tasks, rfis, quotes, invoices, change_orders), `limit?` ≤ 25 per type | Typed hits with id, job id, title, detail, status, link and a total per type. Jobs: client, address, email, phone, labels (matched in memory over the live jobs). Tasks: title / description / room, or `#12`. RFIs: subject / question / answer, or `RFI-7`. Office: quotes and invoices by number, title, client name / company / email (`client->>…` filters); change orders by title / description or `CO-3`. Technicians: the money types aren't queried |
+| `get_job` (extended) | `job_id` | Adds client contact (office: company and billing address from the latest document's client), site address, labels, notes, location, products per type, closets / racks, and **health** (`jobSummary`, as the Overview card: devices, checklists, tasks, photos, logs; office: estimate total and unpriced lines; the next step with the app's link) to the takeoff |
+| `list_pins` | `job_id`, `floor?`, `type?`, `room?` (words), `tentative?`, `install_status?`, `text?`, paging ≤ 300 | Every live pin on a live floor: floor, label, type / code / category, room, count, tentative, mount, product (pin or job), cables, closet, circuit, install (status, by, at, test), notes, x/y, photo count and a link to its photos; plus the filtered devices counted by type. No prices |
+| `get_wiring` | `job_id`, `floor?`, `include_ports?` | Cable feet and home runs per type (job and per floor, `computeTakeoff`), home runs per closet with cable types, runs and feet (`portSchedule`), LED / stair runs (type, feet, zone, switch); `include_ports` adds the port schedule (≤ 500 rows) |
+| `get_install_progress` | `job_id` | `progressTotals` and `progress` by floor, category and closet (counts per status, % done = tested + verified, cable runs alongside) and `issues` with note, who and when |
+| `list_tasks` / `get_task` | Job or all, `status?[]`, `include_closed?`, `assignee?`, `due?` (overdue, today, week, none), `floor?`, `pin_id?`, `text?`, paging / `task_id` | The app's `filterTasks` + `sortTasks(due)`; open ones by default. Number, title, status, priority (high / medium / low), assignee, due, overdue, floor, room, pin, open checklist items, photos, link. `get_task`: description, checklist, photos with links, comments, history |
+| `list_photos` / `get_photo` | `job_id`, `tag?` / `tags?`, `pin_id?`, `room?`, `kind?`, `since?`, `until?`, `text?`, paging / `photo_id` | Metadata (who, when, caption, tags, room, floor, device, GPS, video length, before photo, comment count, link), newest first; `annotations` aren't read. `get_photo` adds comments and an MCP `image` block of `<job>/<imageId>` from the `plans` bucket (a video's poster frame; never the clip) when ≤ 3 MB and sniffed as JPEG / PNG / WebP / GIF (HEIC and the rest: a note instead) |
+| `list_checklists` / `get_checklist` | `job_id` / `checklist_id` | `checklistProgress`; items with ticked, complete (photo rule), who / when, note, assignee, due, photo count |
+| `list_daily_logs` / `get_daily_log` | `job_id`, `since?`, `until?`, `text?`, paging / `log_id` | Date, title, author, signed, weather, crew, man-hours, delays, safety, text; the full daily report in `get_daily_log` |
+| `list_forms` / `get_form` | `job_id`, `status?` / `form_id` | `formProgress`; answers field by field (tables as rows, calcs worked out, photos and signatures summarized) |
+| `list_rfis` / `get_rfi` | Job or all, `status?`, `overdue?`, paging / `rfi_id` | RFI-007, subject, status, waiting on, due / overdue, recipient, impacts, dates; question, suggestion, answer. `share_token` and `sender` (the frozen logo) are never read |
+| `get_schedule` | Job or all, `weeks?` ≤ 12, `all?`, `today?` | `lookahead` items with `itemStatus`, progress, crew, hours, predecessors, notes; one job: `all` for every item and `schedulePercent` |
+| `list_files` | `job_id`, `text?` | Job files: name, type, size, added, and a link to Field › Files. Contents aren't read |
+| `list_invoices` / `get_invoice` | Job or all, `status?` (as the app shows it, `displayStatus`), `since?`, `text?`, paging / `invoice_id` | Invoices and credit notes: number, type, status, client, dates, days overdue, total, paid, balance, the list's open and overdue balance. `get_invoice`: lines, fees, taxes, deductions, totals, payments (`sales_document_payments`), credit notes against it, `paymentSummary`. Office only |
+| `list_documents` | Job or all, `kind?`, `status?`, `since?`, `text?`, paging | Every quote, invoice and credit note. Office only |
+| `get_job_billing` | `job_id` | `jobBilling` with `contractSummary(0, change orders).approved`, as Money › Invoices: approved quote, approved and pending change orders, contract, billed, paid, unpaid, left to bill, the invoices. Office only |
+| `list_change_orders` / `get_change_order` | Job or all, `status?`, paging / `change_order_id` | CO-003, title, reason, status, `changeOrderTotals`, schedule days, dates, approver; lines at client prices (`sellLines`, cost where marked up). `share_token` and `public_view` are never read. Office only |
+| `list_price_list` | `category?`, `search?` | Device types with unit and labor prices and their products, cable prices per foot and cable products, pricing settings. Office only |
+| `get_company` | — | Company details (`company_settings`; never the logo), trades (`teams.trades`, or the solo `trades` preference), the caller's role, team names and roles (emails for the office), and for the office the invoicing settings (labels, number formats, terms, taxes, deposit, validity; never the payment / bank block) and pricing defaults |
+| `add_task` | `job_id`, `request_id`, `title`, `description?`, `floor?`, `x?`, `y?`, `pin_id?`, `room?`, `assignee?`, `due?`, `priority?`, `category?` | A task built with `newTask` (status open, a "created" history line by the person), numbered `nextTaskNumber` over every task of the job, deleted ones too. `pin_id` takes the device's floor, spot and room. `assignee` must name a team member (whole name, or a first name only one person has; solo accounts take any name) so it reaches their My Tasks. Idempotent per `request_id` |
+| `add_job_note` | `job_id`, `request_id`, `text`, `date?`, `title?` | A **new** `job_logs` row for that day (author = the person's team name, `report` null). Existing logs, signed or not, are never changed: appending would be a read-modify-write on a last-write-wins row and would clear a signature; the app already allows several logs a day. `date` defaults to today in UTC. Idempotent per `request_id` |
+| `set_job_status` | `job_id`, `status` | estimate / approved / installed, one PATCH of `status` + the app's edit stamp, checked after. Office only (the app's picker is open to everyone; the connector keeps it to the office) |
+
+Answers are compact JSON (no indentation) with null fields left out (`compact` in `rpc.ts`; absent means none), the
+same object as `structuredContent`. Every record carries a `link` built with `jobHref` and only the params the app
+reads (`task`, `photo`, `device`, `doc` + `step`, `section`, `form`); change orders, RFIs, logs, checklists, the
+schedule and files link to their list (the app has no per-record param for them). Overdue and look-ahead use today's
+date in UTC unless a date is given. Soft deletes: every read asks `deleted=eq.false` and drops deleted rows again
+after mapping; company-wide lists also leave out rows of deleted jobs (`project_id=not.in.(…)` while there are ≤ 100
+deleted jobs, and in memory against the live jobs either way).
+
 All inputs are JSON Schema with `additionalProperties: false`; bad arguments come back as a tool error the model can
-read. Not read-only: `create_draft_quote` and `add_pins` (`destructiveHint: false`, `idempotentHint: true`),
-`update_pins` and `set_job_product` (`destructiveHint: true`: they change existing values; `idempotentHint: true`). No
-tool accepts a `deleted` field.
+read. Not read-only: `create_draft_quote`, `add_pins`, `add_task` and `add_job_note` (`destructiveHint: false`,
+`idempotentHint: true`), `update_pins`, `set_job_product` and `set_job_status` (`destructiveHint: true`: they change
+existing values; `idempotentHint: true`). No tool accepts a `deleted` field.
 
 ## Walking a job with Claude
 
@@ -172,7 +216,7 @@ and prices from `device_type_prices` / `product_prices`; pricing = defaults ← 
 the defaults apply, as on a fresh device.
 
 Errors are plain tool errors: not found, technician ("Prices, estimates and quotes are handled by the office…"),
-lapsed subscription ("…read-only…"), no access. Writes (draft quotes, pins, the job's products) go through PostgREST
+lapsed subscription ("…read-only…"), no access. Writes (draft quotes, pins, the job's products, tasks, log notes, the status) go through PostgREST
 as the person too, so the same RLS, triggers and lapsed-company lock apply as in the app.
 
 ## Owner setup in Supabase (once)

@@ -704,7 +704,7 @@ const shellSettings: Dictionary = {
   "Access removed.": "Dostęp usunięty.",
   "Copied.": "Skopiowano.",
   "Claude": "Claude",
-  "Ask Claude about your jobs, pricing and quotes, have it place and update devices on your plans as you walk a job, and draft quotes for you to review. In Claude, open Settings › Connectors, choose Add custom connector and paste this address:": "Pytaj Claude o swoje zlecenia, ceny i wyceny, zlecaj mu rozmieszczanie i poprawianie urządzeń na planach podczas obchodu obiektu oraz wersje robocze wycen do sprawdzenia. W Claude otwórz Settings › Connectors, wybierz Add custom connector i wklej ten adres:",
+  "Ask Claude about your jobs, tasks, photos, schedule, pricing, quotes and invoices, have it place and update devices on your plans as you walk a job, add tasks and daily log notes, and draft quotes for you to review. In Claude, open Settings › Connectors, choose Add custom connector and paste this address:": "Pytaj Claude o swoje zlecenia, zadania, zdjęcia, harmonogram, ceny, wyceny i faktury, zlecaj mu rozmieszczanie i poprawianie urządzeń na planach podczas obchodu obiektu, dodawanie zadań i notatek do dziennika budowy oraz wersje robocze wycen do sprawdzenia. W Claude otwórz Settings › Connectors, wybierz Add custom connector i wklej ten adres:",
   "Copy address": "Kopiuj adres",
   "Apps with access to your account": "Aplikacje z dostępem do Twojego konta",
   "None yet.": "Na razie brak.",

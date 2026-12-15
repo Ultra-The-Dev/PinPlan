@@ -110,13 +110,21 @@ describe("JSON-RPC handling", () => {
 
   it("answers ping, lists tools and refuses unknown methods and tools", async () => {
     expect((await rpc("ping")).body.result).toEqual({});
-    const list = (await rpc("tools/list")).body.result!.tools as { name: string; inputSchema: { additionalProperties: boolean }; annotations: { readOnlyHint: boolean } }[];
+    const list = (await rpc("tools/list")).body.result!.tools as { name: string; description: string; inputSchema: { additionalProperties: boolean }; annotations: { readOnlyHint: boolean; destructiveHint: boolean } }[];
     expect(list.map((t) => t.name)).toEqual([
       "list_jobs", "get_job", "get_job_estimate", "list_quotes", "get_quote", "create_draft_quote",
       "list_floors", "list_device_types", "get_floor_plan", "add_pins", "update_pins", "set_job_product",
+      "search", "list_pins", "get_wiring", "get_install_progress", "set_job_status",
+      "list_tasks", "get_task", "add_task", "list_photos", "get_photo", "list_checklists", "get_checklist", "list_daily_logs", "get_daily_log", "add_job_note",
+      "list_forms", "get_form", "list_rfis", "get_rfi", "get_schedule", "list_files",
+      "list_invoices", "get_invoice", "list_documents", "get_job_billing", "list_change_orders", "get_change_order", "list_price_list", "get_company",
     ]);
     for (const t of list) expect(t.inputSchema.additionalProperties).toBe(false);
-    expect(list.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name)).toEqual(["create_draft_quote", "add_pins", "update_pins", "set_job_product"]);
+    expect(list.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name)).toEqual(["create_draft_quote", "add_pins", "update_pins", "set_job_product", "set_job_status", "add_task", "add_job_note"]);
+    // Only the tools that change existing values say so; nothing is destructive beyond that.
+    expect(list.filter((t) => t.annotations.destructiveHint).map((t) => t.name)).toEqual(["update_pins", "set_job_product", "set_job_status"]);
+    // Descriptions say what each tool returns; every list that can be long pages.
+    for (const t of list) expect(t.description.length, t.name).toBeGreaterThan(60);
     // Nothing deletes: no tool takes a "deleted" field anywhere in its input.
     expect(JSON.stringify(list.map((t) => t.inputSchema))).not.toMatch(/"deleted"/);
     expect((await rpc("resources/list")).body.error?.code).toBe(-32601);
@@ -314,9 +322,9 @@ describe("tools", () => {
     const first = await call("create_draft_quote", { job_id: "p1", request_id: "req-1", title: "Phase 1", notes: "Includes permit.", lines: [{ description: "Rack labor", qty: 2, unit_price: 75.5, unit: "hr" }] });
     expect(first.isError).toBeFalsy();
     expect(first.data.created).toBe(true);
-    const q = first.data.quote as unknown as { id: string; status: string; number: null; total: number; link: string; lines: { section?: string; description?: string }[]; sections: { title: string }[] };
+    const q = first.data.quote as unknown as { id: string; status: string; number?: string; total: number; link: string; lines: { section?: string; description?: string }[]; sections: { title: string }[] };
     expect(q.status).toBe("draft");
-    expect(q.number).toBeNull();
+    expect(q.number).toBeUndefined(); // drafts have no number (nulls are left out of answers)
     expect(q.id).toBe(await draftQuoteId(USER, "p1", "req-1"));
     expect(q.link).toBe(`${SITE}/project?id=p1&tab=money&step=quote&doc=${encodeURIComponent(q.id)}`);
     const sections = q.lines.filter((l) => l.section).map((l) => l.section);

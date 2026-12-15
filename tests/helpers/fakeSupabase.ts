@@ -55,22 +55,108 @@ export const claimsFor = (patch: Rec = {}): Rec => ({
   ...patch,
 });
 
-/** PostgREST-style filtering for the handful of operators the connector uses. */
+/** A column's value; `client->>name` reads a key of a JSON column, as PostgREST does. */
+function valueOf(row: Rec, key: string): unknown {
+  const json = key.split("->>");
+  if (json.length === 2) {
+    const o = row[json[0]];
+    return o && typeof o === "object" ? (o as Rec)[json[1]] : undefined;
+  }
+  return row[key];
+}
+
+/** PostgREST-style filtering for the operators the connector uses: eq, neq, in, not.in, ilike, gt, gte, lt, lte, is. */
 function matches(row: Rec, key: string, value: string): boolean {
-  const v = row[key];
-  if (value.startsWith("eq.")) {
-    const want = value.slice(3);
-    if (want === "false" || want === "true") return (v ?? false) === (want === "true");
-    return String(v) === want;
+  const v = valueOf(row, key);
+  if (value.startsWith("not.")) return !matches(row, key, value.slice(4));
+  const op = value.slice(0, value.indexOf("."));
+  const arg = value.slice(op.length + 1);
+  switch (op) {
+    case "eq":
+      if (arg === "false" || arg === "true") return (v ?? false) === (arg === "true");
+      return String(v) === arg;
+    case "neq":
+      return String(v) !== arg;
+    case "in": {
+      const items = [...arg.slice(1, -1).matchAll(/"((?:[^"\\]|\\.)*)"|([^,]+)/g)].map((m) => (m[1] ?? m[2]).replace(/\\(.)/g, "$1"));
+      return items.includes(String(v));
+    }
+    case "ilike": {
+      if (v == null) return false;
+      const re = new RegExp(`^${arg.split("*").map((x) => x.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`, "i");
+      return re.test(String(v));
+    }
+    case "gt":
+    case "gte":
+    case "lt":
+    case "lte": {
+      if (v == null) return false;
+      const a = String(v);
+      const c = typeof v === "number" ? v - Number(arg) : a < arg ? -1 : a > arg ? 1 : 0;
+      return op === "gt" ? c > 0 : op === "gte" ? c >= 0 : op === "lt" ? c < 0 : c <= 0;
+    }
+    case "is":
+      return arg === "null" ? v == null : (v ?? false) === (arg === "true");
+    default:
+      throw new Error(`fake PostgREST: operator ${op} not supported (${key}=${value})`);
   }
-  if (value.startsWith("in.(")) {
-    const items = [...value.slice(4, -1).matchAll(/"((?:[^"\\]|\\.)*)"|([^,]+)/g)].map((m) => (m[1] ?? m[2]).replace(/\\(.)/g, "$1"));
-    return items.includes(String(v));
+}
+
+/** or=(a.ilike.*x*,b.eq.1): any of the conditions. */
+function matchesOr(row: Rec, expr: string): boolean {
+  const inner = expr.replace(/^\(/, "").replace(/\)$/, "");
+  const parts: string[] = [];
+  let depth = 0;
+  let cur = "";
+  for (const ch of inner) {
+    if (ch === "(") depth++;
+    if (ch === ")") depth--;
+    if (ch === "," && depth === 0) {
+      parts.push(cur);
+      cur = "";
+    } else cur += ch;
   }
-  return true;
+  if (cur) parts.push(cur);
+  return parts.some((p) => {
+    const m = /^(.+?)\.((?:not\.)?(?:eq|neq|in|ilike|gt|gte|lt|lte|is)\..*)$/.exec(p);
+    if (!m) throw new Error(`fake PostgREST: can't read or condition ${p}`);
+    return matches(row, m[1], m[2]);
+  });
+}
+
+/** order=a.desc,b.asc */
+function ordered(rows: Rec[], order: string | null): Rec[] {
+  if (!order) return rows;
+  const keys = order.split(",").map((k) => {
+    const [col, dir] = k.split(".");
+    return { col, desc: dir === "desc" };
+  });
+  return [...rows].sort((a, b) => {
+    for (const { col, desc } of keys) {
+      const x = a[col] ?? null;
+      const y = b[col] ?? null;
+      if (x === y) continue;
+      if (x === null) return 1;
+      if (y === null) return -1;
+      const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y));
+      if (c) return desc ? -c : c;
+    }
+    return 0;
+  });
+}
+
+function filtered(rows: Rec[], params: URLSearchParams): Rec[] {
+  let out = rows;
+  for (const [k, v] of params) {
+    if (k === "or") out = out.filter((r) => matchesOr(r, v));
+    else if (!SKIP.has(k)) out = out.filter((r) => matches(r, k, v));
+  }
+  return out;
 }
 
 const SKIP = new Set(["select", "order", "limit", "offset", "or", "on_conflict"]);
+/** NOT NULL columns without a default the fake checks on insert (the real tables refuse an explicit null). */
+const NOT_NULL: Record<string, string[]> = { tasks: ["number", "title", "status", "created_at", "updated_at", "deleted"], job_logs: ["log_date", "body", "created_at", "updated_at", "deleted"] };
 
 export function fakeSupabase(state: FakeState, jwk: JsonWebKey) {
   return async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
@@ -100,8 +186,22 @@ export function fakeSupabase(state: FakeState, jwk: JsonWebKey) {
 
     if (p === "/rest/v1/rpc/my_billing_owner") return Response.json(state.owner);
     const table = p.slice("/rest/v1/".length);
-    if (table === "team_members") return Response.json(state.role ? [{ role: state.role }] : []);
-    const officeOnly = ["device_type_prices", "product_prices", "project_finance", "document_settings", "sales_documents", "estimate_lines"];
+    // The caller's own row says their role (state.role); the team's rows are in tables.team_members when a test sets them.
+    if (table === "team_members" && url.searchParams.get("user_id") === `eq.${USER}`) return Response.json(state.role ? [{ role: state.role }] : []);
+    const officeOnly = ["device_type_prices", "product_prices", "project_finance", "document_settings", "sales_documents", "estimate_lines", "change_orders", "sales_document_payments"];
+    // Inserts that ignore duplicates (on_conflict=id + resolution=ignore-duplicates), for the job tables the tools add to.
+    if (method === "POST" && (table === "tasks" || table === "job_logs")) {
+      if (state.lapsed) return Response.json({ code: "P0001", message: "Northpin subscription inactive" }, { status: 400 });
+      const incoming = JSON.parse(String(init.body)) as Rec | Rec[];
+      const rows = (state.tables[table] ??= []);
+      for (const row of Array.isArray(incoming) ? incoming : [incoming]) {
+        if (!(state.tables.projects ?? []).some((pr) => pr.id === row.project_id)) return Response.json({ code: "42501", message: "new row violates row-level security policy" }, { status: 403 });
+        for (const [k, v] of Object.entries(row)) if (v === null && NOT_NULL[table]?.includes(k)) return Response.json({ code: "23502", message: `null value in column "${k}"` }, { status: 400 });
+        if (rows.some((r) => r.id === row.id)) continue;
+        rows.push({ ...row, synced_at: new Date().toISOString() });
+      }
+      return new Response(null, { status: 201 });
+    }
     if (method === "POST" && table === "sales_documents") {
       if (state.lapsed) return Response.json({ code: "P0001", message: "Northpin subscription inactive" }, { status: 400 });
       if (state.role === "tech") return Response.json({ message: "new row violates row-level security policy" }, { status: 403 });
@@ -128,8 +228,7 @@ export function fakeSupabase(state: FakeState, jwk: JsonWebKey) {
       if (state.lapsed) return Response.json({ code: "P0001", message: "Northpin subscription inactive" }, { status: 400 });
       const patch = JSON.parse(String(init.body)) as Rec;
       const now = state.now ?? new Date().toISOString();
-      let hits = state.tables[table] ?? [];
-      for (const [k, v] of url.searchParams) if (!SKIP.has(k)) hits = hits.filter((r) => matches(r, k, v));
+      const hits = filtered(state.tables[table] ?? [], url.searchParams);
       const out: Rec[] = [];
       for (const row of hits) {
         // stale_write_guard: an older stamp keeps the stored row and stamps it just after.
@@ -142,11 +241,14 @@ export function fakeSupabase(state: FakeState, jwk: JsonWebKey) {
     }
     if (method !== "GET") return Response.json({ message: "unsupported" }, { status: 405 });
     if (state.role === "tech" && officeOnly.includes(table)) return Response.json([]);
-    let rows = state.tables[table] ?? [];
-    for (const [k, v] of url.searchParams) if (!SKIP.has(k)) rows = rows.filter((r) => matches(r, k, v));
+    const rows = ordered(filtered(state.tables[table] ?? [], url.searchParams), url.searchParams.get("order"));
     const offset = Number(url.searchParams.get("offset") ?? 0);
     const limit = Number(url.searchParams.get("limit") ?? 1000);
-    return Response.json(rows.slice(offset, offset + Math.min(limit, 1000)));
+    const page = rows.slice(offset, offset + Math.min(limit, 1000));
+    // Content-Range as PostgREST sends it (the total only when asked for with Prefer: count=exact).
+    const counted = /count=exact/.test(headers.get("prefer") ?? "");
+    const range = `${page.length ? `${offset}-${offset + page.length - 1}` : "*"}/${counted ? rows.length : "*"}`;
+    return Response.json(page, { headers: { "content-range": range } });
   };
 }
 

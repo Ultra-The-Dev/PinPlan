@@ -10,11 +10,14 @@ export const LATEST_PROTOCOL_VERSION = PROTOCOL_VERSIONS[0];
 export const SERVER_INFO = { name: "northpin", title: "Northpin", version: "1.0.0" };
 
 export const SERVER_INSTRUCTIONS =
-  "Northpin is a floor-plan takeoff and estimating app for low-voltage and electrical contractors. Device counts come only from devices (pins) placed on the job's plans (one plan sheet per floor). " +
-  "These tools read jobs, plans, the catalog, the priced estimate and quotes; add pins and update existing ones (never delete them); choose the job's product per device type; and create draft quotes. " +
-  "Walking a job: list_floors → get_floor_plan (look at the image, pick x/y as fractions of its width and height from the top-left corner) → add_pins (or leave out x/y: the pins go in a staging row along the top edge for the person to drag into place) → update_pins → set_job_product → get_job_estimate → create_draft_quote. " +
-  "Use list_device_types for the company's device types (letter codes such as C, W) and the products available for each. LED strips are drawn as runs in the app, not pins. " +
-  "Drafts have no number and are not sent: the office reviews, finalizes and sends them in the Northpin app.";
+  "Northpin is a floor-plan takeoff, estimating and field app for low-voltage and electrical contractors. A job has plans (one sheet per floor) with devices (pins) placed on them; counts come only from those pins. " +
+  "Finding things: search (jobs by client, address, email, phone or label; tasks; RFIs; for the office quotes, invoices and change orders by number or client) or list_jobs, then get_job (client contact, status, products, closets, job health with the next step, takeoff per floor). " +
+  "Plans and devices: list_floors, get_floor_plan (the plan image and its pins), list_pins (every device with room, product, cables, closet, install status; filter by floor, type or room), get_wiring (home runs per closet, cable feet, LED runs), get_install_progress, list_device_types. " +
+  "Field: list_tasks / get_task, list_photos / get_photo (get_photo shows the picture), list_checklists / get_checklist, list_daily_logs / get_daily_log, list_forms / get_form, list_rfis / get_rfi, get_schedule (look-ahead), list_files. " +
+  "Office only (owner and admins): get_job_estimate, list_quotes / get_quote, list_invoices / get_invoice, list_documents, get_job_billing, list_change_orders / get_change_order, list_price_list; get_company is for everyone (invoicing settings for the office). " +
+  "Changes: add_pins (x/y as fractions of the plan image from the top-left, or none for a staging row) and update_pins (never deletes), set_job_product, add_task, add_job_note (a new daily log entry), set_job_status (office), create_draft_quote (a draft the office reviews and sends). Writes take a request_id so a retry doesn't make a second copy. " +
+  "Walking a job: list_floors → get_floor_plan → add_pins → update_pins → set_job_product → get_job_estimate → create_draft_quote. LED strips are drawn as runs in the app, not pins. " +
+  "Lists page with limit/offset: answers carry total and, when there is more, next_offset. Absent fields mean none. Every record has a link into the Northpin app. Nothing is ever deleted, sent, emailed or paid from here.";
 
 export type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 
@@ -52,7 +55,20 @@ export interface Tool<C> {
 }
 
 export const toolError = (text: string): ToolResult => ({ isError: true, content: [{ type: "text", text }] });
-export const toolOk = (data: Record<string, unknown>): ToolResult => ({ content: [{ type: "text", text: JSON.stringify(data, null, 2) }], structuredContent: data });
+/** `v` without null / undefined object fields (nested too): answers stay small, and absent means "none". */
+export function compact<T>(v: T): T {
+  if (Array.isArray(v)) return v.map(compact) as T;
+  if (!v || typeof v !== "object") return v;
+  const out: Record<string, unknown> = {};
+  for (const [k, x] of Object.entries(v)) if (x !== null && x !== undefined) out[k] = compact(x);
+  return out as T;
+}
+
+/** A tool's answer: compact JSON text (no indentation) and the same object as structured content. */
+export const toolOk = (data: Record<string, unknown>): ToolResult => {
+  const c = compact(data);
+  return { content: [{ type: "text", text: JSON.stringify(c) }], structuredContent: c };
+};
 
 // ---------------------------------------------------------------- argument checking (the subset of JSON Schema used here)
 

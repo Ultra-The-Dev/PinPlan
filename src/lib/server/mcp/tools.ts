@@ -3,7 +3,7 @@
 // newDocument + quoteFromEstimate for a draft quote ("New quote from job pricing"), documentTotals for quote totals.
 // The plan tools (floors, the catalog, adding and updating pins, the job's products) are in pins.ts.
 // What the tools never do: issue, number, send or email a document, delete devices, touch payments.
-import { closetMeta, seedCatalog } from "@/lib/catalog";
+import { closetMeta } from "@/lib/catalog";
 import { quoteFromEstimate, type QuoteBuildOptions } from "@/lib/docFromEstimate";
 import { documentTotals, lineId, newDocument, today, withTotals } from "@/lib/documents";
 import { money, projectEstimate } from "@/lib/estimate";
@@ -11,6 +11,9 @@ import { toRemote } from "@/lib/syncMap";
 import { computeTakeoff, type TakeoffBucket } from "@/lib/takeoff";
 import type { DeviceType, DocGrouping, DocLine, Project, SalesDoc } from "@/lib/types";
 import { companyOf, jobOrFail, requireOffice, stableId, type McpContext } from "./context";
+import { FIELD_TOOLS } from "./fieldTools";
+import { JOB_TOOLS, jobDetails, namesCatalog } from "./jobTools";
+import { MONEY_TOOLS } from "./moneyTools";
 import { alternativeLines, MAX_ALTERNATIVES, OPTIONS_SECTION, PIN_TOOLS, type AlternativeInput } from "./pins";
 import { toolError, toolOk, type JsonSchema, type Tool, type ToolResult } from "./rpc";
 
@@ -197,24 +200,19 @@ export const TOOLS: Tool<McpContext>[] = [
   {
     name: "get_job",
     title: "Get a job",
-    description: "One job's details and its takeoff: devices placed on each floor (plan sheet) by type, tentative (?) devices, cable feet and home runs per cable type, LED feet and closets. Counts come only from devices placed in the app.",
+    description:
+      "Everything about one job: client contact (name, email, phone; for the office also company and billing address from its quotes and invoices), site address, status, labels, notes, location, the product chosen per device type, closets / racks, and job health as the Overview shows it (devices, checklists, open and overdue tasks, photos, daily logs, for the office the estimate total and unpriced lines, and the one next step with a link). Then the takeoff: devices placed on each floor (plan sheet) by type, tentative (?) devices, cable feet and home runs per cable type, LED feet and closets. Counts come only from devices placed in the app.",
     inputSchema: { type: "object", properties: { job_id: jobId }, required: ["job_id"], additionalProperties: false },
     annotations: { title: "Get a job", ...ro },
     async run(args, ctx) {
       const project = await jobOrFail(ctx, String(args.job_id));
-      const owner = await ctx.data.billingOwner();
       // Device names only (no prices); the built-in names if the catalog can't be read.
-      const [plan, cat] = await Promise.all([ctx.data.plan(project.id), owner ? ctx.data.catalog(owner, false).catch(() => null) : Promise.resolve(null)]);
+      const [plan, cat] = await Promise.all([ctx.data.plan(project.id), namesCatalog(ctx)]);
       const takeoff = computeTakeoff(plan);
-      const typeById = new Map((cat?.catalog ?? seedCatalog()).map((d) => [d.id, d]));
+      const typeById = new Map(cat.catalog.map((d) => [d.id, d]));
+      const details = await jobDetails(project, ctx, plan, cat);
       return toolOk({
-        job: {
-          ...jobSummary(project, ctx.site),
-          client_email: project.clientEmail || null,
-          client_phone: project.clientPhone || null,
-          notes: project.notes || null,
-          labels: project.labels ?? [],
-        },
+        ...details,
         floors: takeoff.floors.map((f) => ({ sheet_id: f.sheetId, name: f.name, ...bucketSummary(f, typeById) })),
         total: bucketSummary(takeoff.total, typeById),
       });
@@ -345,6 +343,9 @@ export const TOOLS: Tool<McpContext>[] = [
     run: createDraftQuote,
   },
   ...PIN_TOOLS,
+  ...JOB_TOOLS,
+  ...FIELD_TOOLS,
+  ...MONEY_TOOLS,
 ];
 
 async function createDraftQuote(args: Record<string, unknown>, ctx: McpContext): Promise<ToolResult> {

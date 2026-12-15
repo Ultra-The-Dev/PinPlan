@@ -672,7 +672,7 @@ const dict: Dictionary = {
   "Access removed.": "已移除访问权限。",
   "Copied.": "已复制。",
   "Claude": "Claude",
-  "Ask Claude about your jobs, pricing and quotes, have it place and update devices on your plans as you walk a job, and draft quotes for you to review. In Claude, open Settings › Connectors, choose Add custom connector and paste this address:": "向 Claude 询问您的工程、价格和报价单，在您巡查现场时让它在图纸上放置和更新设备，并起草报价单供您审核。在 Claude 中打开 Settings › Connectors，选择 Add custom connector，然后粘贴此地址：",
+  "Ask Claude about your jobs, tasks, photos, schedule, pricing, quotes and invoices, have it place and update devices on your plans as you walk a job, add tasks and daily log notes, and draft quotes for you to review. In Claude, open Settings › Connectors, choose Add custom connector and paste this address:": "向 Claude 询问您的工程、任务、照片、进度计划、价格、报价单和发票，在您巡查现场时让它在图纸上放置和更新设备，添加任务和施工日志备注，并起草报价单供您审核。在 Claude 中打开 Settings › Connectors，选择 Add custom connector，然后粘贴此地址：",
   "Copy address": "复制地址",
   "Apps with access to your account": "有权访问您账户的应用",
   "None yet.": "暂无。",

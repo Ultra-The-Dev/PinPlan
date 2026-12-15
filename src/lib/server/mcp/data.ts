@@ -9,7 +9,7 @@
 import { DEFAULT_SETTINGS, seedCatalog } from "@/lib/catalog";
 import { normalizeDocSettings } from "@/lib/documents";
 import { applyPricingSection, applyTakeoffSection, sectionValue } from "@/lib/pricingPrefs";
-import { isCompanyCatalogRow, keepLocalPrices, mergePriceRow, priceSelectColumns, priceSpecFor, selectColumns, toLocal } from "@/lib/syncMap";
+import { isCompanyCatalogRow, keepLocalPrices, mergePriceRow, priceSelectColumns, priceSpecFor, selectColumns, TABLES, toLocal } from "@/lib/syncMap";
 import { builtInAdditions } from "@/lib/trades";
 import type { SyncTable } from "@/lib/db";
 import type { Closet, DeviceType, DocumentSettings, EstimateLine, Marker, PricingSettings, Product, Project, Run, SalesDoc, Sheet } from "@/lib/types";
@@ -34,6 +34,28 @@ export function isLapsedError(text: string): boolean {
 const PAGE = 1000;
 /** No job is bigger than this many rows of one kind; past it the answer would be cut, so refuse instead. */
 const MAX_PAGES = 50;
+
+/** A live job, as search and company-wide lists show it. */
+export interface JobRef {
+  id: string;
+  client: string;
+  email: string;
+  phone: string;
+  address: string;
+  status: string;
+  labels: string[];
+  updatedAt: string;
+}
+
+/** The columns a read asks for, without the remote columns in `omit`. */
+export function columnsWithout(table: SyncTable, omit: string[]): string {
+  if (!omit.length) return selectColumns(table);
+  const skip = new Set(omit);
+  return selectColumns(table)
+    .split(",")
+    .filter((c) => !skip.has(c))
+    .join(",");
+}
 
 export interface DataOptions {
   supabaseUrl: string;
@@ -253,8 +275,102 @@ export class McpData {
     return rows.map((r) => toLocal("runs", r) as unknown as Run).filter((r) => !r.deleted);
   }
 
+  // ---------------------------------------------------------------- any job's rows (field docs, money)
+
+  /** Rows of a page of a query plus the total the database counted (`Prefer: count=exact` → Content-Range). */
+  async page(path: string, what: string): Promise<{ rows: Rec[]; total: number | null }> {
+    const r = await this.request(path, { headers: { Prefer: "count=exact" } });
+    if (!r.ok) throw new ToolError(`Couldn't read the ${what} (${r.status}).`);
+    const v = (await r.json()) as unknown;
+    const rows = Array.isArray(v) ? (v as Rec[]) : [];
+    const total = Number((r.headers.get("content-range") ?? "").split("/")[1]);
+    return { rows, total: Number.isFinite(total) ? total : null };
+  }
+
+  /**
+   * A job's rows of one synced table that aren't deleted, every page, mapped to the app's shape. `omit`: remote
+   * columns never read (link secrets, signatures, frozen client views).
+   */
+  async jobRows<T>(table: SyncTable, projectId: string, what: string, omit: string[] = []): Promise<T[]> {
+    const rows = await this.all(`/rest/v1/${TABLES[table].remote}?project_id=eq.${enc(projectId)}&deleted=eq.false&select=${columnsWithout(table, omit)}&order=id.asc`, what);
+    return rows.map((r) => toLocal(table, r) as unknown as T & { deleted?: boolean }).filter((r) => !r.deleted);
+  }
+
+  /** One row of a synced table by id (deleted ones included: the caller decides), with its job id. */
+  async rowById<T>(table: SyncTable, id: string, what: string, omit: string[] = []): Promise<(T & { projectId: string; deleted?: boolean }) | null> {
+    const rows = await this.rows(`/rest/v1/${TABLES[table].remote}?id=eq.${enc(id)}&select=${columnsWithout(table, omit)}&limit=1`, what);
+    return rows[0] ? (toLocal(table, rows[0]) as unknown as T & { projectId: string; deleted?: boolean }) : null;
+  }
+
+  /**
+   * Rows of one synced table across every job the caller can see (RLS), not deleted, not on a deleted job; `filter` is
+   * extra PostgREST conditions. Every page (company-wide lists are filtered and paged by the caller).
+   */
+  async companyRows<T>(table: SyncTable, filter: string, what: string, omit: string[] = []): Promise<T[]> {
+    const gone = await this.deletedJobIds();
+    // A few deleted jobs are left out by the query; a long list would make the address too long, so then only below.
+    const notGone = gone.length && gone.length <= 100 ? `&project_id=not.${inList(gone)}` : "";
+    const rows = await this.all(`/rest/v1/${TABLES[table].remote}?deleted=eq.false${notGone}${filter}&select=${columnsWithout(table, omit)}&order=id.asc`, what);
+    const goneSet = new Set(gone);
+    return rows.map((r) => toLocal(table, r) as unknown as T & { projectId: string; deleted?: boolean }).filter((r) => !r.deleted && !goneSet.has(r.projectId));
+  }
+
+  private gone: Promise<string[]> | null = null;
+  /** Jobs that were deleted (their rows stay readable under RLS, so lists leave them out). Asked once per request. */
+  deletedJobIds(): Promise<string[]> {
+    this.gone ??= this.all(`/rest/v1/projects?deleted=eq.true&select=id&order=id.asc`, "jobs").then((rows) => rows.map((r) => String(r.id)));
+    return this.gone;
+  }
+
+  private jobIndex: Promise<Map<string, JobRef>> | null = null;
+  /** Every live job the caller can see: id → client, address, status, labels (for search and company-wide lists). */
+  jobs(): Promise<Map<string, JobRef>> {
+    this.jobIndex ??= this.all(`/rest/v1/projects?deleted=eq.false&select=id,client_name,client_email,client_phone,address,status,labels,updated_at&order=id.asc`, "jobs").then(
+      (rows) =>
+        new Map(
+          rows.map((r) => [
+            String(r.id),
+            {
+              id: String(r.id),
+              client: typeof r.client_name === "string" ? r.client_name : "",
+              email: typeof r.client_email === "string" ? r.client_email : "",
+              phone: typeof r.client_phone === "string" ? r.client_phone : "",
+              address: typeof r.address === "string" ? r.address : "",
+              status: String(r.status ?? "estimate"),
+              labels: Array.isArray(r.labels) ? r.labels.filter((x): x is string => typeof x === "string") : [],
+              updatedAt: String(r.updated_at ?? ""),
+            },
+          ]),
+        ),
+    );
+    return this.jobIndex;
+  }
+
+  /** The caller's team (name, trades) and its members (names, roles, emails), or null when they work alone. */
+  async team(): Promise<{ name: string; trades: string[]; members: { userId: string; role: string; name: string; email: string | null }[] } | null> {
+    const teams = await this.rows(`/rest/v1/teams?select=id,name,trades&limit=1`, "team");
+    if (!teams[0]) return null;
+    const members = await this.rows(`/rest/v1/team_members?team_id=eq.${enc(String(teams[0].id))}&select=user_id,role,name,email&order=created_at.asc`, "team members");
+    return {
+      name: typeof teams[0].name === "string" ? teams[0].name : "",
+      trades: Array.isArray(teams[0].trades) ? teams[0].trades.filter((x): x is string => typeof x === "string") : [],
+      members: members.map((m) => ({ userId: String(m.user_id), role: String(m.role), name: typeof m.name === "string" ? m.name : "", email: typeof m.email === "string" ? m.email : null })),
+    };
+  }
+
+  /** The company's business details and shared preferences (company_settings: everyone on the team reads it). */
+  async company(): Promise<Rec | null> {
+    const rows = await this.rows(`/rest/v1/company_settings?select=business_name,phone,email,website,address,preferences&limit=1`, "company settings");
+    return rows[0] ?? null;
+  }
+
+  /** A file from the `plans` bucket (plans, photos, poster frames), read as the caller. See planImage. */
+  storedImage(path: string, maxBytes: number) {
+    return this.planImage(path, maxBytes);
+  }
+
   /** Insert rows unless rows with their ids are there already (never overwrites, never brings a deleted row back). */
-  async insertIfAbsent(remote: "markers", rows: Rec[], what: string): Promise<void> {
+  async insertIfAbsent(remote: "markers" | "tasks" | "job_logs", rows: Rec[], what: string): Promise<void> {
     if (!rows.length) return;
     const r = await this.request(`/rest/v1/${remote}?on_conflict=id`, {
       method: "POST",
@@ -290,7 +406,7 @@ export class McpData {
       throw new ToolError("Northpin's file storage didn't answer. Try again in a minute.");
     }
     if (r.status === 400 || r.status === 404) return { kind: "missing" };
-    if (!r.ok) throw new ToolError(`Couldn't read the plan image (${r.status}).`);
+    if (!r.ok) throw new ToolError(`Couldn't read the image (${r.status}).`);
     const declared = Number(r.headers.get("content-length") ?? NaN);
     if (Number.isFinite(declared) && declared > maxBytes) {
       await r.body?.cancel().catch(() => undefined);

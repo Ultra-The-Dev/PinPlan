@@ -672,7 +672,7 @@ const shellSettings: Dictionary = {
   "Access removed.": "Đã gỡ quyền truy cập.",
   "Copied.": "Đã sao chép.",
   "Claude": "Claude",
-  "Ask Claude about your jobs, pricing and quotes, have it place and update devices on your plans as you walk a job, and draft quotes for you to review. In Claude, open Settings › Connectors, choose Add custom connector and paste this address:": "Hỏi Claude về công trình, giá và báo giá của bạn, nhờ nó đặt và cập nhật thiết bị trên bản vẽ khi bạn đi khảo sát công trình, và soạn bản nháp báo giá để bạn xem lại. Trong Claude, mở Settings › Connectors, chọn Add custom connector rồi dán địa chỉ này:",
+  "Ask Claude about your jobs, tasks, photos, schedule, pricing, quotes and invoices, have it place and update devices on your plans as you walk a job, add tasks and daily log notes, and draft quotes for you to review. In Claude, open Settings › Connectors, choose Add custom connector and paste this address:": "Hỏi Claude về công trình, công việc, ảnh, lịch thi công, giá, báo giá và hóa đơn của bạn, nhờ nó đặt và cập nhật thiết bị trên bản vẽ khi bạn đi khảo sát công trình, thêm công việc và ghi chú nhật ký hằng ngày, và soạn bản nháp báo giá để bạn xem lại. Trong Claude, mở Settings › Connectors, chọn Add custom connector rồi dán địa chỉ này:",
   "Copy address": "Sao chép địa chỉ",
   "Apps with access to your account": "Ứng dụng có quyền truy cập tài khoản của bạn",
   "None yet.": "Chưa có.",
