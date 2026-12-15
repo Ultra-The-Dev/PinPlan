@@ -1,0 +1,28 @@
+name: Claude connector check
+
+# Runs the whole Claude sign-in and a few connector calls against production with a throwaway account that is
+# deleted at the end (scripts/mcp-smoke.mjs, docs/mcp-connector.md). Manual only. Needs (production environment):
+# secret SUPABASE_SERVICE_ROLE_KEY; variables NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, PINPLAN_APP_URL.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check
+        env:
+          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SITE_URL: ${{ vars.PINPLAN_APP_URL || 'https://northpin.app' }}
+        run: node scripts/mcp-smoke.mjs
