@@ -151,12 +151,13 @@ export default function OAuthConsent() {
               <ShieldCheck className="h-4 w-4 text-brand-600" /> {t("What it can do")}
             </p>
             <ul className="list-disc space-y-1 pl-5">
-              <li>{t("See your jobs, device counts, pricing and quotes.")}</li>
+              <li>{t("See your jobs, floor plans, device counts, pricing and quotes.")}</li>
+              <li>{t("Add devices to your plans and update them (it never deletes them).")}</li>
               <li>{t("Create draft quotes for you to review.")}</li>
-              <li>{t("It can’t send, issue or delete anything, place devices or record payments.")}</li>
+              <li>{t("It can’t send, issue or delete anything, or record payments.")}</li>
             </ul>
           </div>
-          {d.tech && <p className="rounded-lg bg-warn-50 px-3 py-2.5 text-warn-700 ring-1 ring-warn-200">{t("Prices, estimates and quotes aren’t available to technicians. You can still connect; Claude will only see your jobs and device counts.")}</p>}
+          {d.tech && <p className="rounded-lg bg-warn-50 px-3 py-2.5 text-warn-700 ring-1 ring-warn-200">{t("Prices, estimates and quotes aren’t available to technicians. You can still connect; Claude will see your jobs and plans and can add and update devices.")}</p>}
           <p className="text-slate-600">
             {d.company
               ? t("Signed in as {email} at {company}.", { email: d.email, company: d.company })

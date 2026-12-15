@@ -133,6 +133,10 @@ export const SEED: Seed[] = [
   { id: "motion", name: "Motion detector", category: "security", symbol: "MD", abbrev: "PIR", shape: "triangle", color: "#e11d48", unit: "each", defaultWire: "22/4 alarm", defaultMount: "wall", kind: "device", unitPrice: 35, laborPrice: 55 },
   { id: "siren", name: "Siren", category: "security", symbol: "SR", abbrev: "SIR", shape: "star", color: "#7f1d1d", unit: "each", defaultWire: "22/4 alarm", defaultMount: "wall", kind: "device", unitPrice: 25, laborPrice: 55 },
   { id: "alarm-keypad", name: "Alarm keypad", category: "security", symbol: "AK", abbrev: "AKP", shape: "square", color: "#b91c1c", unit: "each", defaultWire: "22/4 alarm", defaultMount: "wall", kind: "device", unitPrice: 140, laborPrice: 75 },
+  // Outdoor items (docs/mcp-connector.md, "Catalog"). Added after the alarm items so everything above keeps its sort
+  // order; prices start at 0 like the original items. Existing catalogs get them through builtInAdditions.
+  { id: "speaker-outdoor", name: msg("Outdoor speaker"), category: "audio", symbol: "OSP", abbrev: "OSPK", shape: "triangle", color: "#6d28d9", unit: "each", defaultWire: "16/4 speaker", defaultMount: "exterior", kind: "device" },
+  { id: "landscape-light", name: msg("Landscape light"), category: "lighting", symbol: "LL", abbrev: "LND", shape: "triangle", color: "#facc15", unit: "each", defaultWire: "LV per manufacturer", defaultMount: "exterior", kind: "device" },
 ];
 
 /** The generic Door and Window types (the General pack's): "openings", reference counts every trade can place and
@@ -142,7 +146,10 @@ export const OPENING_TYPE_IDS = ["gen-door", "gen-window"];
 /** Ids of the alarm items added to the original catalog later (above), in catalog order. */
 export const ALARM_SEED_IDS = ["door-contact", "window-contact", "glass-break", "motion", "siren", "alarm-keypad"];
 
-/** Client-legend lines for the original catalog's items that have one (the alarm items). */
+/** Ids of the outdoor items added to the original catalog later (above), in catalog order. */
+export const OUTDOOR_SEED_IDS = ["speaker-outdoor", "landscape-light"];
+
+/** Client-legend lines for the original catalog's items that have one (the alarm and outdoor items). */
 export const SEED_DESCRIPTIONS: Record<string, string> = {
   "door-contact": "Alarm sensor that trips when the door opens.",
   "window-contact": "Alarm sensor that trips when the window opens.",
@@ -150,6 +157,8 @@ export const SEED_DESCRIPTIONS: Record<string, string> = {
   motion: "Alarm sensor that sees movement in the room.",
   siren: "Sounds when the alarm goes off.",
   "alarm-keypad": "Arms and disarms the alarm.",
+  "speaker-outdoor": "Weatherproof speaker for the patio, deck or yard.",
+  "landscape-light": "Low-voltage outdoor light for paths, gardens and the outside of the house.",
 };
 
 export function seedCatalog(): DeviceType[] {

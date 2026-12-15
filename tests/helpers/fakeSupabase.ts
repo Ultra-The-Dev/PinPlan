@@ -1,5 +1,6 @@
 // A small in-memory stand-in for Supabase (Auth JWKS + /user, the OAuth discovery document, and PostgREST reads,
-// the my_billing_owner RPC and inserts into sales_documents) for the Claude connector tests (tests/mcp*.test.ts).
+// the my_billing_owner RPC, inserts into sales_documents and markers (ignore-duplicates), PATCH with the stale-write
+// guard and the lapsed lock, and plan images from storage) for the Claude connector tests (tests/mcp*.test.ts).
 // It signs real ES256 tokens, so the connector's signature check runs for real.
 
 export const SB_URL = "https://proj.supabase.co";
@@ -22,6 +23,10 @@ export interface FakeState {
   lapsed: boolean;
   oauthEnabled: boolean;
   calls: { method: string; url: string; auth: string | null; body?: string }[];
+  /** Objects in storage buckets: "<bucket>/<path>" → bytes. */
+  files: Map<string, Uint8Array>;
+  /** Clock for the stale-write guard's now() (ISO). */
+  now?: string;
 }
 
 export async function makeKeys() {
@@ -83,6 +88,13 @@ export function fakeSupabase(state: FakeState, jwk: JsonWebKey) {
         ? Response.json({ issuer: `${SB_URL}/auth/v1`, authorization_endpoint: `${SB_URL}/auth/v1/oauth/authorize`, scopes_supported: ["openid", "email"] })
         : Response.json({ code: 404, error_code: "feature_disabled", msg: "OAuth server is disabled" }, { status: 404 });
     if (p === "/auth/v1/user") return state.revoked.has(token) ? Response.json({ msg: "session_not_found" }, { status: 403 }) : Response.json({ id: USER });
+    const obj = p.match(/^\/storage\/v1\/object\/authenticated\/([^/]+)\/(.+)$/);
+    if (obj) {
+      if (headers.get("apikey") !== ANON || !auth) return Response.json({ message: "no auth" }, { status: 401 });
+      const bytes = state.files.get(`${obj[1]}/${decodeURIComponent(obj[2])}`);
+      if (!bytes) return Response.json({ statusCode: "404", error: "not_found", message: "Object not found" }, { status: 400 });
+      return new Response(bytes as BodyInit, { status: 200, headers: { "content-type": "application/octet-stream", "content-length": String(bytes.length) } });
+    }
     if (!p.startsWith("/rest/v1/")) return new Response("not found", { status: 404 });
     if (headers.get("apikey") !== ANON) return Response.json({ message: "no apikey" }, { status: 401 });
 
@@ -99,6 +111,35 @@ export function fakeSupabase(state: FakeState, jwk: JsonWebKey) {
       rows.push({ ...row, owner_id: OWNER, number: null, synced_at: new Date().toISOString() });
       return new Response(null, { status: 201 });
     }
+    const jobTables = ["markers", "runs", "projects"];
+    if (method === "POST" && table === "markers") {
+      if (state.lapsed) return Response.json({ code: "P0001", message: "Northpin subscription inactive" }, { status: 400 });
+      const incoming = JSON.parse(String(init.body)) as Rec | Rec[];
+      const rows = (state.tables.markers ??= []);
+      for (const row of Array.isArray(incoming) ? incoming : [incoming]) {
+        if (!(state.tables.projects ?? []).some((pr) => pr.id === row.project_id)) return Response.json({ code: "42501", message: "new row violates row-level security policy" }, { status: 403 });
+        if (row.count != null && (Number(row.count) < 2 || Number(row.count) > 9999)) return Response.json({ code: "23514", message: "markers_count_check" }, { status: 400 });
+        if (rows.some((r) => r.id === row.id)) continue; // resolution=ignore-duplicates
+        rows.push({ ...row, synced_at: new Date().toISOString() });
+      }
+      return new Response(null, { status: 201 });
+    }
+    if (method === "PATCH" && jobTables.includes(table)) {
+      if (state.lapsed) return Response.json({ code: "P0001", message: "Northpin subscription inactive" }, { status: 400 });
+      const patch = JSON.parse(String(init.body)) as Rec;
+      const now = state.now ?? new Date().toISOString();
+      let hits = state.tables[table] ?? [];
+      for (const [k, v] of url.searchParams) if (!SKIP.has(k)) hits = hits.filter((r) => matches(r, k, v));
+      const out: Rec[] = [];
+      for (const row of hits) {
+        // stale_write_guard: an older stamp keeps the stored row and stamps it just after.
+        if (typeof patch.updated_at === "string" && Date.parse(patch.updated_at) < Date.parse(String(row.updated_at))) {
+          row.updated_at = new Date(Math.max(Date.parse(now), Date.parse(String(row.updated_at)) + 1)).toISOString();
+        } else Object.assign(row, patch);
+        out.push({ ...row });
+      }
+      return Response.json(out);
+    }
     if (method !== "GET") return Response.json({ message: "unsupported" }, { status: 405 });
     if (state.role === "tech" && officeOnly.includes(table)) return Response.json([]);
     let rows = state.tables[table] ?? [];
@@ -110,5 +151,5 @@ export function fakeSupabase(state: FakeState, jwk: JsonWebKey) {
 }
 
 export function newState(tables: Record<string, Rec[]> = {}): FakeState {
-  return { tables, role: "owner", owner: OWNER, revoked: new Set(), lapsed: false, oauthEnabled: true, calls: [] };
+  return { tables, role: "owner", owner: OWNER, revoked: new Set(), lapsed: false, oauthEnabled: true, calls: [], files: new Map() };
 }

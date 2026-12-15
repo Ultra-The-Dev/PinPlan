@@ -562,6 +562,9 @@ const dict: Dictionary = {
   "Could not check your team role. Try again in a minute.": "Не вдалося перевірити вашу роль у команді. Спробуйте за хвилину.",
   "Billdu can't be connected on this server right now. Contact support.": "Billdu зараз не можна підключити на цьому сервері. Зверніться до підтримки.",
   "Billdu isn't connected for your company. Add your Billdu API key and secret in Settings → Connected apps → Billdu.": "Billdu не підключено для вашої компанії. Додайте API-ключ і секрет Billdu у розділі Налаштування → Підключені застосунки → Billdu.",
+  // Built-in device types added later (src/lib/catalog.ts SEED). Device type names are shown as stored today.
+  "Outdoor speaker": "Вулична колонка",
+  "Landscape light": "Ландшафтний світильник",
 };
 
 export default dict;

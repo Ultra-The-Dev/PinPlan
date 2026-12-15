@@ -1,7 +1,8 @@
 // The Claude connector's tools (server-only). Reads go through the person's own token (McpData), and everything is
 // worked out with the app's own code: computeTakeoff for counts, projectEstimate for the priced estimate,
 // newDocument + quoteFromEstimate for a draft quote ("New quote from job pricing"), documentTotals for quote totals.
-// What the tools never do: issue, number, send or email a document, place or change devices, touch payments.
+// The plan tools (floors, the catalog, adding and updating pins, the job's products) are in pins.ts.
+// What the tools never do: issue, number, send or email a document, delete devices, touch payments.
 import { closetMeta, seedCatalog } from "@/lib/catalog";
 import { quoteFromEstimate, type QuoteBuildOptions } from "@/lib/docFromEstimate";
 import { documentTotals, lineId, newDocument, today, withTotals } from "@/lib/documents";
@@ -9,17 +10,11 @@ import { money, projectEstimate } from "@/lib/estimate";
 import { toRemote } from "@/lib/syncMap";
 import { computeTakeoff, type TakeoffBucket } from "@/lib/takeoff";
 import type { DeviceType, DocGrouping, DocLine, Project, SalesDoc } from "@/lib/types";
-import { McpData, ToolError } from "./data";
+import { companyOf, jobOrFail, requireOffice, stableId, type McpContext } from "./context";
+import { alternativeLines, MAX_ALTERNATIVES, OPTIONS_SECTION, PIN_TOOLS, type AlternativeInput } from "./pins";
 import { toolError, toolOk, type JsonSchema, type Tool, type ToolResult } from "./rpc";
-import type { McpUser } from "./token";
 
-export interface McpContext {
-  user: McpUser;
-  data: McpData;
-  /** The app's origin, for links back into it. */
-  site: string;
-  now?: () => Date;
-}
+export type { McpContext } from "./context";
 
 const JOB_STATUSES = ["estimate", "approved", "installed"];
 const QUOTE_STATUSES = ["draft", "sent", "viewed", "accepted", "declined", "void"];
@@ -27,28 +22,6 @@ const GROUPINGS: DocGrouping[] = ["category", "floor", "room", "flat"];
 export const MAX_EXTRA_LINES = 50;
 const MAX_QTY = 1_000_000;
 const MAX_PRICE = 10_000_000;
-
-const OFFICE_ONLY = "Prices, estimates and quotes are handled by the office in Northpin, and your role on the team is technician. Ask the owner or an admin.";
-
-/** The role is asked once per request; a technician gets a plain refusal for anything with prices. */
-const roles = new WeakMap<McpContext, Promise<"owner" | "admin" | "tech" | null>>();
-function roleOf(ctx: McpContext) {
-  let r = roles.get(ctx);
-  if (!r) {
-    r = ctx.data.role(ctx.user.id);
-    roles.set(ctx, r);
-  }
-  return r;
-}
-async function requireOffice(ctx: McpContext) {
-  if ((await roleOf(ctx)) === "tech") throw new ToolError(OFFICE_ONLY, "office_only");
-}
-
-async function jobOrFail(ctx: McpContext, jobId: string): Promise<Project> {
-  const p = await ctx.data.project(jobId);
-  if (!p) throw new ToolError(`No job with id "${jobId}" that you can see. Use list_jobs to find the id.`, "not_found");
-  return p;
-}
 
 const enc = encodeURIComponent;
 export const jobLink = (site: string, jobId: string) => `${site}/project?id=${enc(jobId)}`;
@@ -89,8 +62,7 @@ function bucketSummary(b: TakeoffBucket, typeById: Map<string, DeviceType>) {
 async function pricedJob(ctx: McpContext, jobId: string) {
   await requireOffice(ctx);
   const base = await jobOrFail(ctx, jobId);
-  const owner = await ctx.data.billingOwner();
-  if (!owner) throw new ToolError("Your account isn't part of a company yet. Finish setting up Northpin in the app first.", "no_access");
+  const owner = await companyOf(ctx);
   const [project, plan, estimateLines, cat, settings] = await Promise.all([
     ctx.data.withFinance(base),
     ctx.data.plan(jobId),
@@ -157,16 +129,9 @@ function quoteDetail(d: SalesDoc, site: string) {
 
 // ---------------------------------------------------------------- idempotent ids
 
-function b64url(bytes: Uint8Array): string {
-  let s = "";
-  for (const b of bytes) s += String.fromCharCode(b);
-  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
 /** The draft's id: the same for the same person, job and request_id, so a retried call finds the draft it made. */
 export async function draftQuoteId(userId: string, jobId: string, requestId: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`northpin-mcp-quote\n${userId}\n${jobId}\n${requestId}`));
-  return `mcp-${b64url(new Uint8Array(digest)).slice(0, 20)}`;
+  return stableId("northpin-mcp-quote", userId, jobId, requestId);
 }
 
 export const ADDITIONAL_SECTION = "Additional items";
@@ -330,7 +295,7 @@ export const TOOLS: Tool<McpContext>[] = [
     name: "create_draft_quote",
     title: "Create a draft quote",
     description:
-      "Create a DRAFT quote for a job from its current pricing, the same way \"New quote from job pricing\" does in the app (company invoicing settings, sections with subtotals), optionally with extra lines under \"Additional items\". The draft has no number and is not sent: someone in the office reviews, finalizes and sends it in Northpin. Calling again with the same request_id returns the same draft instead of making another. Office only.",
+      "Create a DRAFT quote for a job from its current pricing, the same way \"New quote from job pricing\" does in the app (company invoicing settings, sections with subtotals), optionally with extra lines under \"Additional items\" and alternatives: other products offered as optional lines under \"Options\" (pins marked tentative already come out as optional lines). The draft has no number and is not sent: someone in the office reviews, finalizes and sends it in Northpin. Calling again with the same request_id returns the same draft instead of making another. Office only.",
     inputSchema: {
       type: "object",
       properties: {
@@ -357,6 +322,21 @@ export const TOOLS: Tool<McpContext>[] = [
             additionalProperties: false,
           },
         },
+        alternatives: {
+          type: "array",
+          maxItems: MAX_ALTERNATIVES,
+          description: `Other products to offer the client for a device type (a cheaper model, a different system), at most ${MAX_ALTERNATIVES}. Each becomes an optional line under "${OPTIONS_SECTION}" for the same quantity as the plans, priced like the estimate prices products: listed for the client, not counted in the total.`,
+          items: {
+            type: "object",
+            properties: {
+              type: { type: "string", minLength: 1, maxLength: 100, description: "Device type: id, letter code or name." },
+              product: { type: "string", minLength: 1, maxLength: 200, description: "The other product for that type: id or name (from list_device_types)." },
+              note: { type: "string", maxLength: 300, description: "A short note shown under the option (e.g. \"Lower cost, Wi-Fi 6\")." },
+            },
+            required: ["type", "product"],
+            additionalProperties: false,
+          },
+        },
       },
       required: ["job_id", "request_id"],
       additionalProperties: false,
@@ -364,6 +344,7 @@ export const TOOLS: Tool<McpContext>[] = [
     annotations: { title: "Create a draft quote", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     run: createDraftQuote,
   },
+  ...PIN_TOOLS,
 ];
 
 async function createDraftQuote(args: Record<string, unknown>, ctx: McpContext): Promise<ToolResult> {
@@ -384,7 +365,9 @@ async function createDraftQuote(args: Record<string, unknown>, ctx: McpContext):
   if (existing) return existing;
 
   const extra = (Array.isArray(args.lines) ? args.lines : []) as ExtraLine[];
+  const alternatives = (Array.isArray(args.alternatives) ? args.alternatives : []) as AlternativeInput[];
   const j = await pricedJob(ctx, jobIdArg);
+  const options = alternativeLines(alternatives, { project: j.project, catalog: j.catalog, products: j.products, pricing: j.pricing, takeoff: j.takeoff, laborTaxable: j.settings.documents.laborTaxable });
   if (!j.estimate.lines.length && !extra.length)
     return toolError("This job has nothing priced yet: place devices on its plans in Northpin (or pass extra lines), then try again.");
 
@@ -404,7 +387,7 @@ async function createDraftQuote(args: Record<string, unknown>, ctx: McpContext):
     ...doc,
     title: title || null,
     notes: notes ? [notes, doc.notes].filter(Boolean).join("\n\n") : doc.notes,
-    lines: appendExtraLines(doc.lines, extra),
+    lines: [...appendExtraLines(doc.lines, extra), ...options],
     status: "draft",
     number: null,
     internalNotes: `Drafted from Claude on ${now.toISOString().slice(0, 10)}.`,

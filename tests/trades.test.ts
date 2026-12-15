@@ -1,7 +1,7 @@
 // Trade packs: low voltage must look exactly as before; the other packs must be well-formed; the panel schedule and
 // the trade-aware helpers derive from the plan. Same rules as ios/PinPlanCore/Tests/PinPlanCoreTests/TradeTests.swift.
 import { describe, expect, it } from "vitest";
-import { ALARM_SEED_IDS, CATEGORIES, CLOSET_KINDS, LAYERS, LOW_VOLTAGE_CATEGORIES, WIRE_TYPES, closetMeta, seedCatalog } from "@/lib/catalog";
+import { ALARM_SEED_IDS, CATEGORIES, CLOSET_KINDS, LAYERS, LOW_VOLTAGE_CATEGORIES, OUTDOOR_SEED_IDS, WIRE_TYPES, closetMeta, seedCatalog } from "@/lib/catalog";
 import { buildEstimate } from "@/lib/estimate";
 import { CHECKLIST_TEMPLATES, allChecklistTemplates } from "@/lib/fieldDocs";
 import { buildLegend } from "@/lib/legend";
@@ -72,9 +72,14 @@ describe("low voltage stays exactly as it was", () => {
     const lv = tradePack("lowvoltage");
     expect(lv.catalog.map((s) => s.id)).toEqual(seedCatalog().map((d) => d.id));
     expect(lv.catalog.filter((s) => !ALARM_SEED_IDS.includes(s.id)).every((s) => s.unitPrice === 0 && s.laborPrice === 0)).toBe(true);
-    // The alarm items come after the original 19, so the original sort order is unchanged.
-    expect(lv.catalog.slice(19).map((s) => s.id)).toEqual(ALARM_SEED_IDS);
-    for (const s of lv.catalog.slice(19)) {
+    // The alarm items come after the original 19, then the outdoor items, so the original sort order is unchanged.
+    expect(lv.catalog.slice(19, 25).map((s) => s.id)).toEqual(ALARM_SEED_IDS);
+    expect(lv.catalog.slice(25).map((s) => s.id)).toEqual(OUTDOOR_SEED_IDS);
+    for (const s of lv.catalog.slice(25)) {
+      expect(s.defaultMount, s.id).toBe("exterior");
+      expect(s.description, s.id).toBeTruthy();
+    }
+    for (const s of lv.catalog.slice(19, 25)) {
       expect(s.category).toBe("security");
       expect(s.unitPrice, s.id).toBeGreaterThan(0);
       expect(s.laborPrice, s.id).toBeGreaterThan(0);

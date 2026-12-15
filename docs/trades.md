@@ -69,6 +69,9 @@ The low-voltage catalog's Security section has the intrusion alarm items: Door c
 detector, Motion detector, Siren and Alarm keypad, on the new `22/4 alarm` cable (port prefix `ZN`, 500 ft boxes). They
 are appended after the original 19 items and, unlike them, carry starting prices. `builtInAdditions` adds them and
 Door / Window to catalogs saved earlier, on the device (see docs/find-similar.md, "Alarm sensors from openings").
+After them come **Outdoor speaker** (`OSP`, audio) and **Landscape light** (`LL`, lighting), both exterior and starting
+at $0 (`OUTDOOR_SEED_IDS`, added to older catalogs the same way; docs/mcp-connector.md, "Catalog"). The iPad app's
+catalog doesn't have these two yet.
 
 ## Electrical
 

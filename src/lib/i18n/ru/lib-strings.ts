@@ -556,6 +556,9 @@ const libStrings: Dictionary = {
   "Could not check your team role. Try again in a minute.": "Не удалось проверить вашу роль в команде. Попробуйте через минуту.",
   "Billdu can't be connected on this server right now. Contact support.": "Billdu сейчас нельзя подключить на этом сервере. Обратитесь в поддержку.",
   "Billdu isn't connected for your company. Add your Billdu API key and secret in Settings → Connected apps → Billdu.": "Billdu не подключён для вашей компании. Добавьте API-ключ и секрет Billdu в разделе Настройки → Подключённые приложения → Billdu.",
+  // Built-in device types added later (src/lib/catalog.ts SEED). Device type names are shown as stored today.
+  "Outdoor speaker": "Уличная колонка",
+  "Landscape light": "Ландшафтный светильник",
 };
 
 export default libStrings;

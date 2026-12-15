@@ -217,6 +217,90 @@ export class McpData {
     return { ...(toLocal("salesDocs", rows[0]) as unknown as SalesDoc), ownerId: typeof rows[0].owner_id === "string" ? rows[0].owner_id : undefined };
   }
 
+  // ---------------------------------------------------------------- plans (pins on floors)
+
+  /** The job's floors (plan sheets) that aren't deleted, in the app's order, with where the image is stored. */
+  async liveSheets(projectId: string): Promise<(Sheet & { imagePath: string | null })[]> {
+    const rows = await this.all(`/rest/v1/sheets?project_id=eq.${enc(projectId)}&deleted=eq.false&select=${selectColumns("sheets")}&order=id.asc`, "floors");
+    return rows
+      .map((r) => ({ ...(toLocal("sheets", r) as unknown as Sheet), imagePath: typeof r.image_path === "string" && r.image_path ? r.image_path : null }))
+      .filter((s) => !s.deleted)
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
+  }
+
+  /** The job's devices that aren't deleted (every floor). */
+  async liveMarkers(projectId: string): Promise<Marker[]> {
+    const rows = await this.all(`/rest/v1/markers?project_id=eq.${enc(projectId)}&deleted=eq.false&select=${selectColumns("markers")}&order=id.asc`, "devices");
+    return rows.map((r) => toLocal("markers", r) as unknown as Marker).filter((m) => !m.deleted);
+  }
+
+  /** Devices by id, deleted ones included (the caller decides), whatever job they're on. */
+  async markersByIds(ids: string[]): Promise<Marker[]> {
+    if (!ids.length) return [];
+    const rows = await this.rows(`/rest/v1/markers?id=${inList(ids)}&select=${selectColumns("markers")}`, "devices");
+    return rows.map((r) => toLocal("markers", r) as unknown as Marker);
+  }
+
+  async liveClosets(projectId: string): Promise<Closet[]> {
+    const rows = await this.all(`/rest/v1/closets?project_id=eq.${enc(projectId)}&deleted=eq.false&select=${selectColumns("closets")}&order=id.asc`, "closets");
+    return rows.map((r) => toLocal("closets", r) as unknown as Closet).filter((c) => !c.deleted);
+  }
+
+  /** The home-run lines attached to these devices (wire runs with marker_id). */
+  async homeRuns(projectId: string, markerIds: string[]): Promise<Run[]> {
+    if (!markerIds.length) return [];
+    const rows = await this.rows(`/rest/v1/runs?project_id=eq.${enc(projectId)}&marker_id=${inList(markerIds)}&kind=eq.wire&deleted=eq.false&select=${selectColumns("runs")}`, "home runs");
+    return rows.map((r) => toLocal("runs", r) as unknown as Run).filter((r) => !r.deleted);
+  }
+
+  /** Insert rows unless rows with their ids are there already (never overwrites, never brings a deleted row back). */
+  async insertIfAbsent(remote: "markers", rows: Rec[], what: string): Promise<void> {
+    if (!rows.length) return;
+    const r = await this.request(`/rest/v1/${remote}?on_conflict=id`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Prefer: "resolution=ignore-duplicates,return=minimal" },
+      body: JSON.stringify(rows),
+    });
+    if (r.ok) return;
+    throw await writeError(r, what);
+  }
+
+  /** Change some columns of the rows matching `filter` (PostgREST query, e.g. id=eq.x&project_id=eq.y); the rows as stored after. */
+  async patch(remote: "markers" | "runs" | "projects", filter: string, body: Rec, what: string): Promise<Rec[]> {
+    const r = await this.request(`/rest/v1/${remote}?${filter}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+      body: JSON.stringify(body),
+    });
+    if (!r.ok) throw await writeError(r, what);
+    const v = (await r.json().catch(() => [])) as unknown;
+    return Array.isArray(v) ? (v as Rec[]) : [];
+  }
+
+  /**
+   * A plan image from the `plans` storage bucket, read as the caller (storage RLS: members of the job). `missing` when
+   * it isn't stored (not uploaded yet), `too_big` past maxBytes (checked before and while reading).
+   */
+  async planImage(path: string, maxBytes: number): Promise<{ kind: "ok"; bytes: Uint8Array; mime: string } | { kind: "missing" } | { kind: "too_big"; size: number }> {
+    const url = `${this.o.supabaseUrl}/storage/v1/object/authenticated/plans/${path.split("/").map(enc).join("/")}`;
+    let r: Response;
+    try {
+      r = await this.f(url, { headers: { apikey: this.o.anonKey, Authorization: `Bearer ${this.o.token}`, Accept: "*/*" }, cache: "no-store", signal: AbortSignal.timeout(20_000) });
+    } catch {
+      throw new ToolError("Northpin's file storage didn't answer. Try again in a minute.");
+    }
+    if (r.status === 400 || r.status === 404) return { kind: "missing" };
+    if (!r.ok) throw new ToolError(`Couldn't read the plan image (${r.status}).`);
+    const declared = Number(r.headers.get("content-length") ?? NaN);
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      await r.body?.cancel().catch(() => undefined);
+      return { kind: "too_big", size: declared };
+    }
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    if (bytes.length > maxBytes) return { kind: "too_big", size: bytes.length };
+    return { kind: "ok", bytes, mime: sniffImage(bytes) ?? (r.headers.get("content-type") ?? "").split(";")[0].trim() };
+  }
+
   /** Insert a document unless one with its id is there already (never overwrites: a retry must not undo edits). */
   async insertDocumentIfAbsent(row: Rec): Promise<"inserted" | "exists"> {
     const r = await this.request(`/rest/v1/sales_documents?on_conflict=id`, {
@@ -231,6 +315,23 @@ export class McpData {
     if (r.status === 409) return "exists";
     throw new ToolError(`Couldn't save the quote (${r.status}).`);
   }
+}
+
+/** A refused write as a tool error: the lapsed-company lock, no access (RLS), or the status. */
+async function writeError(r: Response, what: string): Promise<ToolError> {
+  const text = await r.text().catch(() => "");
+  if (isLapsedError(text)) return new ToolError("This company's Northpin subscription has lapsed, so its jobs are read-only. The owner or an admin can restart it in Settings → Billing.", "read_only");
+  if (r.status === 401 || r.status === 403 || /row-level security/i.test(text)) return new ToolError(`You can't change ${what} on this job.`, "no_access");
+  return new ToolError(`Couldn't save the ${what} (${r.status}).`);
+}
+
+/** JPEG / PNG / WebP / GIF from the first bytes (storage may label a plan image application/octet-stream). */
+export function sniffImage(b: Uint8Array): string | null {
+  if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+  if (b.length >= 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
+  if (b.length >= 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return "image/webp";
+  if (b.length >= 4 && b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x38) return "image/gif";
+  return null;
 }
 
 /** Search text safe inside a PostgREST or=(…ilike.*…*) filter: no list or pattern syntax, at most 80 characters. */

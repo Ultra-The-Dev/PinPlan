@@ -552,6 +552,9 @@ const dict: Dictionary = {
   "Could not check your team role. Try again in a minute.": "No se pudo comprobar tu rol en el equipo. Inténtalo de nuevo en un minuto.",
   "Billdu can't be connected on this server right now. Contact support.": "Billdu no se puede conectar en este servidor ahora mismo. Contacta con soporte.",
   "Billdu isn't connected for your company. Add your Billdu API key and secret in Settings → Connected apps → Billdu.": "Billdu no está conectado para tu empresa. Agrega tu clave y secreto de API de Billdu en Configuración → Apps conectadas → Billdu.",
+  // Built-in device types added later (src/lib/catalog.ts SEED). Device type names are shown as stored today.
+  "Outdoor speaker": "Altavoz exterior",
+  "Landscape light": "Luz de paisaje",
 };
 
 export default dict;

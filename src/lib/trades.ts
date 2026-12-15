@@ -5,7 +5,7 @@
 //
 // Categories are one fixed superset shared by the database, the web app and the iPad app (see docs/trades.md); a pack
 // only chooses and renames them. Counts still come only from placed markers and runs (takeoff.ts).
-import { ALARM_SEED_IDS, CATEGORIES, LOW_VOLTAGE_CATEGORIES, OPENING_TYPE_IDS, SEED, SEED_DESCRIPTIONS, WIRE_TYPES, categoryOf, closetMeta, type ClosetKindInfo } from "./catalog";
+import { ALARM_SEED_IDS, CATEGORIES, LOW_VOLTAGE_CATEGORIES, OUTDOOR_SEED_IDS, OPENING_TYPE_IDS, SEED, SEED_DESCRIPTIONS, WIRE_TYPES, categoryOf, closetMeta, type ClosetKindInfo } from "./catalog";
 import { CHECKLIST_TEMPLATES } from "./fieldDocs";
 import { msg } from "./i18n/msg";
 import type { Category, ChecklistTemplate, ClosetKind, DeviceType, Layer, Mount, Shape, TradeId } from "./types";
@@ -701,8 +701,8 @@ export function packAdditions(trade: TradeId, catalog: DeviceType[], wirePrices:
 }
 
 /**
- * Built-in items every catalog should have that older catalogs may lack: the alarm items (added to the original catalog
- * later) and Door / Window (openings, every trade). Only ids the catalog has no row for at all, so an archived or
+ * Built-in items every catalog should have that older catalogs may lack: the alarm items and the outdoor speaker and
+ * landscape light (added to the original catalog later) and Door / Window (openings, every trade). Only ids the catalog has no row for at all, so an archived or
  * deleted one never comes back. Rows are dated 1970 like the seed catalog, so any copy on the server wins over them.
  */
 export function builtInAdditions(catalog: Pick<DeviceType, "id" | "sort">[]): DeviceType[] {
@@ -710,7 +710,7 @@ export function builtInAdditions(catalog: Pick<DeviceType, "id" | "sort">[]): De
   let sort = catalog.reduce((m, x) => Math.max(m, x.sort), -1) + 1;
   const epoch = new Date(0).toISOString();
   const seeds: TradeSeed[] = [
-    ...LOW_VOLTAGE.catalog.filter((s) => ALARM_SEED_IDS.includes(s.id)),
+    ...LOW_VOLTAGE.catalog.filter((s) => ALARM_SEED_IDS.includes(s.id) || OUTDOOR_SEED_IDS.includes(s.id)),
     ...OPENING_TYPE_IDS.map((id) => GENERAL.catalog.find((s) => s.id === id)!),
   ];
   return seeds.filter((s) => !have.has(s.id)).map((s) => seedToDeviceType(s, sort++, epoch));

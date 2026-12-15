@@ -10,7 +10,11 @@ export const LATEST_PROTOCOL_VERSION = PROTOCOL_VERSIONS[0];
 export const SERVER_INFO = { name: "northpin", title: "Northpin", version: "1.0.0" };
 
 export const SERVER_INSTRUCTIONS =
-  "Northpin is a floor-plan takeoff and estimating app for low-voltage and electrical contractors. Device counts come only from devices placed on the plans in the app; these tools read them, the job's priced estimate and its quotes, and can create a draft quote. Drafts have no number and are not sent: the office reviews, finalizes and sends them in the Northpin app.";
+  "Northpin is a floor-plan takeoff and estimating app for low-voltage and electrical contractors. Device counts come only from devices (pins) placed on the job's plans (one plan sheet per floor). " +
+  "These tools read jobs, plans, the catalog, the priced estimate and quotes; add pins and update existing ones (never delete them); choose the job's product per device type; and create draft quotes. " +
+  "Walking a job: list_floors → get_floor_plan (look at the image, pick x/y as fractions of its width and height from the top-left corner) → add_pins (or leave out x/y: the pins go in a staging row along the top edge for the person to drag into place) → update_pins → set_job_product → get_job_estimate → create_draft_quote. " +
+  "Use list_device_types for the company's device types (letter codes such as C, W) and the products available for each. LED strips are drawn as runs in the app, not pins. " +
+  "Drafts have no number and are not sent: the office reviews, finalizes and sends them in the Northpin app.";
 
 export type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 
@@ -30,10 +34,7 @@ export interface JsonSchema {
   default?: Json;
 }
 
-export interface ToolContent {
-  type: "text";
-  text: string;
-}
+export type ToolContent = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
 
 export interface ToolResult {
   content: ToolContent[];

@@ -714,7 +714,7 @@ const shellSettings: Dictionary = {
   "Access removed.": "Доступ отключён.",
   "Copied.": "Скопировано.",
   "Claude": "Claude",
-  "Ask Claude about your jobs, pricing and quotes, and have it draft quotes for you to review. In Claude, open Settings › Connectors, choose Add custom connector and paste this address:": "Спрашивайте Claude о своих объектах, ценах и сметах и поручайте ему черновики смет для проверки. В Claude откройте Settings › Connectors, выберите Add custom connector и вставьте этот адрес:",
+  "Ask Claude about your jobs, pricing and quotes, have it place and update devices on your plans as you walk a job, and draft quotes for you to review. In Claude, open Settings › Connectors, choose Add custom connector and paste this address:": "Спрашивайте Claude о своих объектах, ценах и сметах, поручайте ему ставить и править устройства на планах, пока вы обходите объект, и готовить черновики смет для проверки. В Claude откройте Settings › Connectors, выберите Add custom connector и вставьте этот адрес:",
   "Copy address": "Скопировать адрес",
   "Apps with access to your account": "Приложения с доступом к вашему аккаунту",
   "None yet.": "Пока нет.",

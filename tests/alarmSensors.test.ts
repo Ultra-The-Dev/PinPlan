@@ -205,7 +205,7 @@ describe("catalog: alarm items and openings for everyone", () => {
     const add = builtInAdditions(old);
     expect(add.map((d) => d.id)).toEqual([...ALARM_SEED_IDS, ...OPENING_TYPE_IDS]);
     expect(add.every((d) => d.updatedAt === new Date(0).toISOString())).toBe(true);
-    expect(add.map((d) => d.sort)).toEqual(add.map((_, i) => old.length + i));
+    expect(add.map((d) => d.sort)).toEqual(add.map((_, i) => Math.max(...old.map((d) => d.sort)) + 1 + i));
     expect(add.find((d) => d.id === "door-contact")).toMatchObject({ name: "Door contact", symbol: "DC", category: "security", unitPrice: 8, laborPrice: 45, defaultWire: "22/4 alarm" });
     expect(add.find((d) => d.id === "gen-door")).toMatchObject({ name: "Door", category: "general", unitPrice: 0 });
     // Nothing comes back that the catalog has a row for, archived or not.
