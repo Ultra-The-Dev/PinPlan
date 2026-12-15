@@ -1,0 +1,24 @@
+name: List connected-app registrations
+
+# Read-only: lists the OAuth clients registered with Supabase Auth (e.g. Claude custom connectors, docs/mcp-connector.md)
+# with their name, redirect host and creation time. No secrets or user data are printed. Manual only.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+    steps:
+      - name: List
+        env:
+          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SERVICE: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          curl -sS -m 30 "${SUPABASE_URL%/}/auth/v1/admin/oauth/clients?per_page=100" -H "apikey: $SERVICE" -H "Authorization: Bearer $SERVICE" \
+            | jq -r '(.clients // .) | sort_by(.created_at) | .[] | "\(.created_at)  \(.client_name // "-")  \(.registration_type // "-")  \((.redirect_uris // []) | map(capture("^https?://(?<h>[^/]+)").h) | join(","))"'
