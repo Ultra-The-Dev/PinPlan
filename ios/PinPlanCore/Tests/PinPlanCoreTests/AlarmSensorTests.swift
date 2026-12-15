@@ -178,7 +178,9 @@ final class AlarmSensorTests: XCTestCase {
         let add = Trades.builtInAdditions(catalog: old)
         XCTAssertEqual(add.map(\.id), Catalog.alarmSeedIds + Catalog.openingTypeIds)
         XCTAssertTrue(add.allSatisfy { $0.updatedAt == "1970-01-01T00:00:00.000Z" })
-        XCTAssertEqual(add.map(\.sort), Array(old.count..<(old.count + add.count)))
+        // Sorted after the catalog's last item (the outdoor items keep their seed sorts, after the alarm items).
+        let next: Int = (old.map(\.sort).max() ?? -1) + 1
+        XCTAssertEqual(add.map(\.sort), Array(next..<(next + add.count)))
         let dc = add.first { $0.id == "door-contact" }!
         XCTAssertEqual([dc.name, dc.symbol, dc.defaultWire], ["Door contact", "DC", "22/4 alarm"])
         XCTAssertEqual(dc.category, .security)
