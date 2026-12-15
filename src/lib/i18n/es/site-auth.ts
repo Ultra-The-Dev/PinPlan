@@ -643,6 +643,27 @@ const dict: Dictionary = {
     "Ir a la página de inicio",
   "Send the confirmation email again":
     "Reenviar el correo de confirmación",
+  // Claude connector (docs/mcp-connector.md)
+  "This link is missing its connection request. Start again from Claude.": "A este enlace le falta la solicitud de conexión. Empieza de nuevo desde Claude.",
+  "This connection request has expired or was already used. Start again from Claude.": "Esta solicitud de conexión caducó o ya se usó. Empieza de nuevo desde Claude.",
+  "Northpin only connects to Claude.": "Northpin solo se conecta con Claude.",
+  "Going back to Claude…": "Volviendo a Claude…",
+  "Connect to Claude": "Conectar con Claude",
+  "Connection denied. You can close this page.": "Conexión rechazada. Puedes cerrar esta página.",
+  "An app": "Una aplicación",
+  "Connect {app} to {product}?": "¿Conectar {app} con {product}?",
+  "{app} is asking to use your {product} account. It will return to {host}.": "{app} pide usar tu cuenta de {product}. Después volverás a {host}.",
+  "What it can do": "Lo que podrá hacer",
+  "See your jobs, device counts, pricing and quotes.": "Ver tus obras, cantidades de dispositivos, precios y cotizaciones.",
+  "Create draft quotes for you to review.": "Crear borradores de cotización para que los revises.",
+  "It can’t send, issue or delete anything, place devices or record payments.": "No puede enviar, emitir ni eliminar nada, colocar dispositivos ni registrar pagos.",
+  "Prices, estimates and quotes aren’t available to technicians. You can still connect; Claude will only see your jobs and device counts.": "Los precios, estimaciones y cotizaciones no están disponibles para técnicos. Puedes conectar igualmente; Claude solo verá tus obras y cantidades de dispositivos.",
+  "Signed in as {email} at {company}.": "Sesión iniciada como {email} en {company}.",
+  "Use another account": "Usar otra cuenta",
+  "{product} only connects to Claude. This request goes to {host}, so it can’t be approved.": "{product} solo se conecta con Claude. Esta solicitud va a {host}, así que no se puede aprobar.",
+  "You can remove this connection at any time in Settings › Claude.": "Puedes quitar esta conexión cuando quieras en Configuración › Claude.",
+  "Deny": "Rechazar",
+  "Approve": "Aprobar",
 };
 
 export default dict;

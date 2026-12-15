@@ -691,6 +691,27 @@ const siteAuth: Dictionary = {
     "На головну",
   "Send the confirmation email again":
     "Надіслати лист для підтвердження ще раз",
+  // Claude connector (docs/mcp-connector.md)
+  "This link is missing its connection request. Start again from Claude.": "У посиланні немає запиту на підключення. Почніть знову в Claude.",
+  "This connection request has expired or was already used. Start again from Claude.": "Запит на підключення застарів або вже використаний. Почніть знову в Claude.",
+  "Northpin only connects to Claude.": "Northpin підключається лише до Claude.",
+  "Going back to Claude…": "Повертаємося до Claude…",
+  "Connect to Claude": "Підключення до Claude",
+  "Connection denied. You can close this page.": "Підключення відхилено. Цю сторінку можна закрити.",
+  "An app": "Застосунок",
+  "Connect {app} to {product}?": "Підключити {app} до {product}?",
+  "{app} is asking to use your {product} account. It will return to {host}.": "{app} просить доступ до вашого акаунта {product}. Потім ви повернетеся на {host}.",
+  "What it can do": "Що він зможе",
+  "See your jobs, device counts, pricing and quotes.": "Бачити ваші об'єкти, кількість пристроїв, ціни та кошториси.",
+  "Create draft quotes for you to review.": "Створювати чернетки кошторисів, які ви перевірите.",
+  "It can’t send, issue or delete anything, place devices or record payments.": "Він не може надсилати, виставляти чи видаляти документи, ставити пристрої чи записувати оплати.",
+  "Prices, estimates and quotes aren’t available to technicians. You can still connect; Claude will only see your jobs and device counts.": "Ціни, розрахунки та кошториси недоступні технікам. Підключитися можна, але Claude бачитиме лише ваші об'єкти та кількість пристроїв.",
+  "Signed in as {email} at {company}.": "Ви увійшли як {email} у компанії {company}.",
+  "Use another account": "Увійти в інший акаунт",
+  "{product} only connects to Claude. This request goes to {host}, so it can’t be approved.": "{product} підключається лише до Claude. Цей запит веде на {host}, тому його не можна схвалити.",
+  "You can remove this connection at any time in Settings › Claude.": "Вимкнути доступ можна будь-коли в Налаштування › Claude.",
+  "Deny": "Відхилити",
+  "Approve": "Дозволити",
 };
 
 export default siteAuth;

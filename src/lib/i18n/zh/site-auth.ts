@@ -619,6 +619,27 @@ const dict: Dictionary = {
     "前往首页",
   "Send the confirmation email again":
     "重新发送验证邮件",
+  // Claude connector (docs/mcp-connector.md)
+  "This link is missing its connection request. Start again from Claude.": "此链接缺少连接请求。请从 Claude 重新开始。",
+  "This connection request has expired or was already used. Start again from Claude.": "此连接请求已过期或已被使用。请从 Claude 重新开始。",
+  "Northpin only connects to Claude.": "Northpin 只连接 Claude。",
+  "Going back to Claude…": "正在返回 Claude…",
+  "Connect to Claude": "连接到 Claude",
+  "Connection denied. You can close this page.": "已拒绝连接。您可以关闭此页面。",
+  "An app": "一个应用",
+  "Connect {app} to {product}?": "将 {app} 连接到 {product}？",
+  "{app} is asking to use your {product} account. It will return to {host}.": "{app} 请求使用您的 {product} 账户。之后将返回 {host}。",
+  "What it can do": "它可以做什么",
+  "See your jobs, device counts, pricing and quotes.": "查看您的工程、设备数量、价格和报价单。",
+  "Create draft quotes for you to review.": "创建报价单草稿供您审核。",
+  "It can’t send, issue or delete anything, place devices or record payments.": "它不能发送、开具或删除任何内容，不能放置设备，也不能记录付款。",
+  "Prices, estimates and quotes aren’t available to technicians. You can still connect; Claude will only see your jobs and device counts.": "技术员无法查看价格、估算和报价单单。您仍可连接；Claude 只能看到您的工程和设备数量。",
+  "Signed in as {email} at {company}.": "已登录为 {email}（{company}）。",
+  "Use another account": "使用其他账户",
+  "{product} only connects to Claude. This request goes to {host}, so it can’t be approved.": "{product} 只连接 Claude。此请求将前往 {host}，因此无法批准。",
+  "You can remove this connection at any time in Settings › Claude.": "您可以随时在 设置 › Claude 中移除此连接。",
+  "Deny": "拒绝",
+  "Approve": "批准",
 };
 
 export default dict;

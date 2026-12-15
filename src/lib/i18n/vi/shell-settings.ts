@@ -668,6 +668,16 @@ const shellSettings: Dictionary = {
   "Enter the code to confirm it's you.": "Nhập mã để xác nhận đây là bạn.",
   "Your code": "Mã của bạn",
   "Current password": "Mật khẩu hiện tại",
+  // Claude connector (docs/mcp-connector.md)
+  "Access removed.": "Đã gỡ quyền truy cập.",
+  "Copied.": "Đã sao chép.",
+  "Claude": "Claude",
+  "Ask Claude about your jobs, pricing and quotes, and have it draft quotes for you to review. In Claude, open Settings › Connectors, choose Add custom connector and paste this address:": "Hỏi Claude về công trình, giá và báo giá của bạn, và nhờ nó soạn bản nháp báo giá để bạn xem lại. Trong Claude, mở Settings › Connectors, chọn Add custom connector rồi dán địa chỉ này:",
+  "Copy address": "Sao chép địa chỉ",
+  "Apps with access to your account": "Ứng dụng có quyền truy cập tài khoản của bạn",
+  "None yet.": "Chưa có.",
+  "Allowed {date}": "Cho phép ngày {date}",
+  "Remove access": "Gỡ quyền truy cập",
 };
 
 export default shellSettings;

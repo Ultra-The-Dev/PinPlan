@@ -682,6 +682,16 @@ const dict: Dictionary = {
   "Enter the code to confirm it's you.": "Escribe el código para confirmar que eres tú.",
   "Your code": "Tu código",
   "Current password": "Contraseña actual",
+  // Claude connector (docs/mcp-connector.md)
+  "Access removed.": "Acceso quitado.",
+  "Copied.": "Copiado.",
+  "Claude": "Claude",
+  "Ask Claude about your jobs, pricing and quotes, and have it draft quotes for you to review. In Claude, open Settings › Connectors, choose Add custom connector and paste this address:": "Pregunta a Claude por tus obras, precios y cotizaciones, y pídele borradores de cotización para revisar. En Claude, abre Settings › Connectors, elige Add custom connector y pega esta dirección:",
+  "Copy address": "Copiar dirección",
+  "Apps with access to your account": "Aplicaciones con acceso a tu cuenta",
+  "None yet.": "Ninguna todavía.",
+  "Allowed {date}": "Permitido el {date}",
+  "Remove access": "Quitar acceso",
 };
 
 export default dict;

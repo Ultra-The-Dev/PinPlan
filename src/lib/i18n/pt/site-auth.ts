@@ -643,6 +643,27 @@ const siteAuth: Dictionary = {
     "Ir para a página inicial",
   "Send the confirmation email again":
     "Reenviar o e-mail de confirmação",
+  // Claude connector (docs/mcp-connector.md)
+  "This link is missing its connection request. Start again from Claude.": "Este link não tem o pedido de conexão. Comece de novo pelo Claude.",
+  "This connection request has expired or was already used. Start again from Claude.": "Este pedido de conexão expirou ou já foi usado. Comece de novo pelo Claude.",
+  "Northpin only connects to Claude.": "O Northpin só se conecta ao Claude.",
+  "Going back to Claude…": "Voltando ao Claude…",
+  "Connect to Claude": "Conectar ao Claude",
+  "Connection denied. You can close this page.": "Conexão recusada. Você pode fechar esta página.",
+  "An app": "Um aplicativo",
+  "Connect {app} to {product}?": "Conectar {app} ao {product}?",
+  "{app} is asking to use your {product} account. It will return to {host}.": "{app} está pedindo para usar sua conta do {product}. Depois você volta para {host}.",
+  "What it can do": "O que ele poderá fazer",
+  "See your jobs, device counts, pricing and quotes.": "Ver suas obras, contagens de dispositivos, preços e orçamentos.",
+  "Create draft quotes for you to review.": "Criar rascunhos de orçamento para você revisar.",
+  "It can’t send, issue or delete anything, place devices or record payments.": "Ele não pode enviar, emitir ou excluir nada, posicionar dispositivos nem registrar pagamentos.",
+  "Prices, estimates and quotes aren’t available to technicians. You can still connect; Claude will only see your jobs and device counts.": "Preços, estimativas e orçamentos não estão disponíveis para técnicos. Você pode conectar mesmo assim; o Claude verá só suas obras e contagens de dispositivos.",
+  "Signed in as {email} at {company}.": "Conectado como {email} em {company}.",
+  "Use another account": "Usar outra conta",
+  "{product} only connects to Claude. This request goes to {host}, so it can’t be approved.": "O {product} só se conecta ao Claude. Este pedido vai para {host}, então não pode ser aprovado.",
+  "You can remove this connection at any time in Settings › Claude.": "Você pode remover esta conexão a qualquer momento em Configurações › Claude.",
+  "Deny": "Recusar",
+  "Approve": "Aprovar",
 };
 
 export default siteAuth;

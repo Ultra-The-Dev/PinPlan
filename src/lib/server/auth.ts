@@ -69,6 +69,9 @@ export async function requireUser(request: Request): Promise<AuthResult> {
   if (code && accessCodeAccepted() && sameSecret(code, process.env.PINPLAN_ACCESS_CODE!)) return { ok: true, userId: null };
   const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   if (!token) return deny("Sign in to use this feature.", "sign_in_required");
+  // A token Supabase's OAuth server gave a connected app (Claude, docs/mcp-connector.md) carries client_id. It is for
+  // /api/mcp only: the app's own routes (email, Billdu, payments…) take the person's app sign-in, never a connector's.
+  if (isConnectorToken(token)) return deny("This sign-in is for a connected app and can't be used here.", "sign_in_required");
   try {
     const r = await fetch(`${supabaseUrl()}/auth/v1/user`, { headers: { Authorization: `Bearer ${token}`, apikey: anonKey()! }, cache: "no-store" });
     if (!r.ok) return deny("Your session has expired. Sign in again.", "sign_in_required");
@@ -106,6 +109,11 @@ export async function requireOffice(request: Request): Promise<AuthResult> {
     return { ok: false, response: Response.json({ error: (e as Error).message, code: "role_check_failed" }, { status: 503 }) };
   }
   return auth;
+}
+
+/** A token Supabase's OAuth server issued to a connected app (it carries client_id). Decodes only: use it to refuse. */
+export function isConnectorToken(token: string): boolean {
+  return typeof claimsOf(token)?.client_id === "string";
 }
 
 /** Sign-in methods that prove the person is here now: their password, or a code or link sent to their email. */

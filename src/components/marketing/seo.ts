@@ -38,6 +38,7 @@ export const DISALLOWED_PATHS: string[] = [
   "/join",
   "/login",
   "/map",
+  "/oauth/",
   "/offline",
   "/photos",
   "/products",

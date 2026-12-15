@@ -19,6 +19,7 @@ import { DEFAULT_PHOTO_REQUIRED, isInstallStatus } from "./installProgress";
 import { readLocalOwner } from "./localOwner";
 import { getSupabase } from "./supabase";
 import { useTeam } from "./team";
+import { applyPricingSection, applyTakeoffSection } from "./pricingPrefs";
 import { normalizeTrades, TRADE_PACKS } from "./trades";
 import { TRADES_EVENT, useTradeStore } from "./useTrades";
 import type { AppSettings, PricingSettings } from "./types";
@@ -39,7 +40,6 @@ interface SectionDef {
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const str = (v: unknown, max = 500) => (typeof v === "string" ? v.slice(0, max) : "");
-const num = (v: unknown, fallback: number) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
 const pricingOf = (s: AppSettings): PricingSettings => ({ ...DEFAULT_SETTINGS.pricing, ...s.pricing, wirePrices: { ...DEFAULT_SETTINGS.pricing.wirePrices, ...s.pricing?.wirePrices } });
 const pricingSection = (s: AppSettings) => {
   const p = pricingOf(s);
@@ -47,13 +47,7 @@ const pricingSection = (s: AppSettings) => {
 };
 
 const BRANDING_FIELDS = ["tagline", "brandColor", "accentColor", "serviceArea"] as const;
-const TAKEOFF_FIELDS = ["wireSlackPct", "wireDropFt", "floorHeightFt"] as const;
 
-function wirePricesFrom(v: unknown): Record<string, number> {
-  const out: Record<string, number> = {};
-  for (const [k, p] of Object.entries(obj(v))) if (k && k.length <= 100 && typeof p === "number" && Number.isFinite(p) && p >= 0) out[k] = p;
-  return out;
-}
 
 export const SECTIONS: SectionDef[] = [
   {
@@ -76,13 +70,7 @@ export const SECTIONS: SectionDef[] = [
       const p = pricingOf(s);
       return { wireSlackPct: p.wireSlackPct, wireDropFt: p.wireDropFt, floorHeightFt: p.floorHeightFt };
     },
-    apply: (s, v) => {
-      const o = obj(v);
-      const p = pricingOf(s);
-      const next = { ...p };
-      for (const k of TAKEOFF_FIELDS) next[k] = Math.max(0, num(o[k], p[k]));
-      return { ...s, pricing: next };
-    },
+    apply: (s, v) => ({ ...s, pricing: applyTakeoffSection(pricingOf(s), v) }),
   },
   {
     key: "checklistTemplates",
@@ -112,23 +100,7 @@ export const SECTIONS: SectionDef[] = [
     key: "pricing",
     scope: "office",
     read: (s) => pricingSection(s),
-    apply: (s, v) => {
-      const o = obj(v);
-      const p = pricingOf(s);
-      const currency = str(o.currency, 10).trim();
-      return {
-        ...s,
-        pricing: {
-          ...p,
-          markupPct: num(o.markupPct, p.markupPct),
-          taxPct: num(o.taxPct, p.taxPct),
-          laborMode: o.laborMode === "separate" || o.laborMode === "combined" ? o.laborMode : p.laborMode,
-          wirePrices: "wirePrices" in o ? wirePricesFrom(o.wirePrices) : p.wirePrices,
-          includeTentative: typeof o.includeTentative === "boolean" ? o.includeTentative : p.includeTentative,
-          currency: currency || p.currency,
-        },
-      };
-    },
+    apply: (s, v) => ({ ...s, pricing: applyPricingSection(pricingOf(s), v) }),
     // A trade's starting wire prices (added when a trade is switched on, e.g. a team's trades on a new device) are
     // still a fresh install's prices: they must not seed the company's copy over the office's real ones.
     isDefault: (v) => {

@@ -690,6 +690,27 @@ const siteAuth: Dictionary = {
     "Przejdź na stronę główną",
   "Send the confirmation email again":
     "Wyślij ponownie e-mail z potwierdzeniem",
+  // Claude connector (docs/mcp-connector.md)
+  "This link is missing its connection request. Start again from Claude.": "W tym linku brakuje prośby o połączenie. Zacznij od nowa w Claude.",
+  "This connection request has expired or was already used. Start again from Claude.": "Ta prośba o połączenie wygasła lub została już użyta. Zacznij od nowa w Claude.",
+  "Northpin only connects to Claude.": "Northpin łączy się tylko z Claude.",
+  "Going back to Claude…": "Wracamy do Claude…",
+  "Connect to Claude": "Połącz z Claude",
+  "Connection denied. You can close this page.": "Połączenie odrzucone. Możesz zamknąć tę stronę.",
+  "An app": "Aplikacja",
+  "Connect {app} to {product}?": "Połączyć {app} z {product}?",
+  "{app} is asking to use your {product} account. It will return to {host}.": "{app} prosi o dostęp do Twojego konta {product}. Potem wrócisz na {host}.",
+  "What it can do": "Co będzie mogła robić",
+  "See your jobs, device counts, pricing and quotes.": "Widzieć Twoje zlecenia, liczby urządzeń, ceny i wyceny.",
+  "Create draft quotes for you to review.": "Tworzyć wersje robocze wycen do Twojej akceptacji.",
+  "It can’t send, issue or delete anything, place devices or record payments.": "Nie może wysyłać, wystawiać ani usuwać niczego, rozmieszczać urządzeń ani zapisywać płatności.",
+  "Prices, estimates and quotes aren’t available to technicians. You can still connect; Claude will only see your jobs and device counts.": "Ceny, wyceny i wyceny nie są dostępne dla techników. Możesz się połączyć, ale Claude zobaczy tylko Twoje zlecenia i liczby urządzeń.",
+  "Signed in as {email} at {company}.": "Zalogowano jako {email} w firmie {company}.",
+  "Use another account": "Użyj innego konta",
+  "{product} only connects to Claude. This request goes to {host}, so it can’t be approved.": "{product} łączy się tylko z Claude. Ta prośba prowadzi do {host}, więc nie można jej zatwierdzić.",
+  "You can remove this connection at any time in Settings › Claude.": "To połączenie możesz w każdej chwili usunąć w Ustawienia › Claude.",
+  "Deny": "Odrzuć",
+  "Approve": "Zatwierdź",
 };
 
 export default siteAuth;

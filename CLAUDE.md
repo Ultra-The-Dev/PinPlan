@@ -65,6 +65,10 @@ Full spec: `PLAN.md`. See also `AGENTS.md` (Next.js 16 — read `node_modules/ne
 - **Job videos** (`src/lib/video.ts`, `PinPlanCore/VideoRules.swift`): a video is a `Photo` with `kind: "video"`; the
   image fields hold a poster frame, the clip is `<project>/<videoId>` in the `plans` bucket (≤ 2 min, ≤ 50 MB);
   report links play it through `/api/photos/report-video`.
+- **Claude connector** (`docs/mcp-connector.md`, `src/lib/server/mcp/`): stateless MCP at `/api/mcp`, sign-in through
+  Supabase Auth's OAuth 2.1 server (consent page `/oauth/consent`, Claude redirect hosts only). Tools read jobs, the
+  estimate and quotes and create draft quotes, all with the person's own token (RLS), never the service role.
+  Connector tokens (`client_id` claim) are refused by `requireUser` and the other app routes.
 - **iOS releases** (`docs/testflight.md`): `ios-testflight.yml` uploads internal-only TestFlight builds (bundle ID
   `app.northpin.ios`, build number = run number); the app's update banner reads `/api/ios/latest`.
 - Tailwind v4 with component classes in `src/app/globals.css` (`btn`, `input`, `card`, `tab`, `tbl`, `label`).

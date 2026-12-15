@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { useCaptcha } from "@/lib/captcha";
 import { useT } from "@/lib/i18n";
 import { accountMetadata, markOnboardingStarted, pendingCompany, recordTermsOnSignIn } from "@/lib/onboarding";
+import { LOGIN_NEXT_KEY, readStoredNext, safeReturnPath, storedNext } from "@/lib/oauthConsent";
 import { authErrorMessage, companyFromMetadata } from "@/lib/onboardingLogic";
 import { PRODUCT_NAME } from "@/lib/plans";
 import { getSupabase, supabaseConfigured } from "@/lib/supabase";
@@ -37,14 +38,35 @@ export default function LoginForm() {
   // (Sync may finish a waiting company before this runs, so note it when the page opens.)
   const left = useRef(false);
   const hadPending = useRef(false);
+  // "?next=": where to go back to after signing in (only the Claude connector's consent page; anything else is ignored).
+  // Kept in this browser for 15 minutes too, since a sign-in link or confirmation email opens plain /login in a new tab.
+  const nextParam = params.get("next");
   useEffect(() => {
     hadPending.current = !!pendingCompany();
-  }, []);
+    const keep = storedNext(nextParam);
+    try {
+      if (keep) localStorage.setItem(LOGIN_NEXT_KEY, keep);
+    } catch {
+      /* storage unavailable: the link still carries it */
+    }
+  }, [nextParam]);
   useEffect(() => {
     if (!sync.authReady || !sync.signedIn || left.current) return;
     left.current = true;
     // The first sign-in after a sign-up (the confirmation link) records the terms it agreed to in the database too.
     void recordTermsOnSignIn().catch(() => undefined);
+    let stored: string | null = null;
+    try {
+      stored = readStoredNext(localStorage.getItem(LOGIN_NEXT_KEY));
+      localStorage.removeItem(LOGIN_NEXT_KEY);
+    } catch {
+      /* storage unavailable */
+    }
+    const back = safeReturnPath(nextParam) ?? stored;
+    if (back) {
+      router.replace(back);
+      return;
+    }
     void (async () => {
       // A company waiting for this account: noted on this device, or on the account (signed up on another device).
       // (Accounts from before sign-ups noted the terms also carry a company name but never wait for one: only newer
@@ -57,7 +79,7 @@ export default function LoginForm() {
         router.replace("/start");
       } else router.replace("/jobs");
     })();
-  }, [sync.authReady, sync.signedIn, router]);
+  }, [sync.authReady, sync.signedIn, router, nextParam]);
 
   // A link that failed (expired or already used) comes back with the reason in the URL hash.
   const arrival = useArrivalParams();

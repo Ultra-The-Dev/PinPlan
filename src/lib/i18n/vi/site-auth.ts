@@ -619,6 +619,27 @@ const siteAuth: Dictionary = {
     "Về trang chủ",
   "Send the confirmation email again":
     "Gửi lại email xác nhận",
+  // Claude connector (docs/mcp-connector.md)
+  "This link is missing its connection request. Start again from Claude.": "Liên kết này thiếu yêu cầu kết nối. Hãy bắt đầu lại từ Claude.",
+  "This connection request has expired or was already used. Start again from Claude.": "Yêu cầu kết nối này đã hết hạn hoặc đã được dùng. Hãy bắt đầu lại từ Claude.",
+  "Northpin only connects to Claude.": "Northpin chỉ kết nối với Claude.",
+  "Going back to Claude…": "Đang quay lại Claude…",
+  "Connect to Claude": "Kết nối với Claude",
+  "Connection denied. You can close this page.": "Đã từ chối kết nối. Bạn có thể đóng trang này.",
+  "An app": "Một ứng dụng",
+  "Connect {app} to {product}?": "Kết nối {app} với {product}?",
+  "{app} is asking to use your {product} account. It will return to {host}.": "{app} muốn dùng tài khoản {product} của bạn. Sau đó bạn sẽ quay lại {host}.",
+  "What it can do": "Ứng dụng có thể làm gì",
+  "See your jobs, device counts, pricing and quotes.": "Xem công trình, số lượng thiết bị, giá và báo giá của bạn.",
+  "Create draft quotes for you to review.": "Tạo bản nháp báo giá để bạn xem lại.",
+  "It can’t send, issue or delete anything, place devices or record payments.": "Ứng dụng không thể gửi, phát hành hay xóa gì, đặt thiết bị hay ghi nhận thanh toán.",
+  "Prices, estimates and quotes aren’t available to technicians. You can still connect; Claude will only see your jobs and device counts.": "Kỹ thuật viên không xem được giá, dự toán và báo giá. Bạn vẫn có thể kết nối; Claude chỉ thấy công trình và số lượng thiết bị của bạn.",
+  "Signed in as {email} at {company}.": "Đã đăng nhập là {email} tại {company}.",
+  "Use another account": "Dùng tài khoản khác",
+  "{product} only connects to Claude. This request goes to {host}, so it can’t be approved.": "{product} chỉ kết nối với Claude. Yêu cầu này dẫn tới {host}, nên không thể chấp thuận.",
+  "You can remove this connection at any time in Settings › Claude.": "Bạn có thể gỡ kết nối này bất cứ lúc nào trong Cài đặt › Claude.",
+  "Deny": "Từ chối",
+  "Approve": "Chấp thuận",
 };
 
 export default siteAuth;

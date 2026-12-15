@@ -668,6 +668,16 @@ const dict: Dictionary = {
   "Enter the code to confirm it's you.": "请输入验证码以确认是你本人。",
   "Your code": "你的验证码",
   "Current password": "当前密码",
+  // Claude connector (docs/mcp-connector.md)
+  "Access removed.": "已移除访问权限。",
+  "Copied.": "已复制。",
+  "Claude": "Claude",
+  "Ask Claude about your jobs, pricing and quotes, and have it draft quotes for you to review. In Claude, open Settings › Connectors, choose Add custom connector and paste this address:": "向 Claude 询问您的工程、价格和报价单，并让它起草报价单供您审核。在 Claude 中打开 Settings › Connectors，选择 Add custom connector，然后粘贴此地址：",
+  "Copy address": "复制地址",
+  "Apps with access to your account": "有权访问您账户的应用",
+  "None yet.": "暂无。",
+  "Allowed {date}": "于 {date} 授权",
+  "Remove access": "移除访问权限",
 };
 
 export default dict;

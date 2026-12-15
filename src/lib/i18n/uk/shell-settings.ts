@@ -710,6 +710,16 @@ const shellSettings: Dictionary = {
   "Enter the code to confirm it's you.": "Введіть код, щоб підтвердити, що це ви.",
   "Your code": "Ваш код",
   "Current password": "Поточний пароль",
+  // Claude connector (docs/mcp-connector.md)
+  "Access removed.": "Доступ вимкнено.",
+  "Copied.": "Скопійовано.",
+  "Claude": "Claude",
+  "Ask Claude about your jobs, pricing and quotes, and have it draft quotes for you to review. In Claude, open Settings › Connectors, choose Add custom connector and paste this address:": "Питайте Claude про свої об'єкти, ціни та кошториси й доручайте йому чернетки кошторисів для перевірки. У Claude відкрийте Settings › Connectors, виберіть Add custom connector і вставте цю адресу:",
+  "Copy address": "Скопіювати адресу",
+  "Apps with access to your account": "Застосунки з доступом до вашого акаунта",
+  "None yet.": "Поки немає.",
+  "Allowed {date}": "Дозволено {date}",
+  "Remove access": "Вимкнути доступ",
 };
 
 export default shellSettings;

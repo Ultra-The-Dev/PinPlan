@@ -21,7 +21,7 @@ import { accountDeletionPlan } from "@/lib/onboardingLogic";
 import type { TeamRole } from "@/lib/teamLogic";
 import { extraSeats, seatItem, seatTarget, type SubscriptionLike } from "@/lib/billingLogic";
 import { applySubscription, billingConfig, getStripe } from "@/lib/server/billing";
-import { requireFreshAuth } from "@/lib/server/auth";
+import { isConnectorToken, requireFreshAuth } from "@/lib/server/auth";
 import { reportServerError } from "@/lib/server/serverErrors";
 
 const supabaseUrl = () => process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "");
@@ -62,6 +62,8 @@ export async function DELETE(req: Request) {
 
   const token = req.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) return json({ error: "Sign in first.", code: "unauthorized" }, 401);
+  // A connected app's token (docs/mcp-connector.md) can never delete the account.
+  if (isConnectorToken(token)) return json({ error: "Sign in to Northpin itself to delete your account.", code: "unauthorized" }, 401);
 
   // Who is asking (their own token, checked by Supabase Auth).
   let userId: string;

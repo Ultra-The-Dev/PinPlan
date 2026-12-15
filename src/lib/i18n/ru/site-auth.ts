@@ -668,6 +668,27 @@ const siteAuth: Dictionary = {
     "На главную",
   "Send the confirmation email again":
     "Отправить письмо для подтверждения ещё раз",
+  // Claude connector (docs/mcp-connector.md)
+  "This link is missing its connection request. Start again from Claude.": "В ссылке нет запроса на подключение. Начните заново в Claude.",
+  "This connection request has expired or was already used. Start again from Claude.": "Запрос на подключение истёк или уже использован. Начните заново в Claude.",
+  "Northpin only connects to Claude.": "Northpin подключается только к Claude.",
+  "Going back to Claude…": "Возвращаемся в Claude…",
+  "Connect to Claude": "Подключение к Claude",
+  "Connection denied. You can close this page.": "Подключение отклонено. Эту страницу можно закрыть.",
+  "An app": "Приложение",
+  "Connect {app} to {product}?": "Подключить {app} к {product}?",
+  "{app} is asking to use your {product} account. It will return to {host}.": "{app} запрашивает доступ к вашему аккаунту {product}. Затем вы вернётесь на {host}.",
+  "What it can do": "Что оно сможет",
+  "See your jobs, device counts, pricing and quotes.": "Видеть ваши объекты, количество устройств, цены и сметы.",
+  "Create draft quotes for you to review.": "Создавать черновики смет, которые вы проверите.",
+  "It can’t send, issue or delete anything, place devices or record payments.": "Оно не может отправлять, выставлять или удалять документы, ставить устройства или записывать оплаты.",
+  "Prices, estimates and quotes aren’t available to technicians. You can still connect; Claude will only see your jobs and device counts.": "Цены, расчёты и сметы недоступны монтажникам. Подключиться можно, но Claude увидит только ваши объекты и количество устройств.",
+  "Signed in as {email} at {company}.": "Вы вошли как {email} в компании {company}.",
+  "Use another account": "Войти в другой аккаунт",
+  "{product} only connects to Claude. This request goes to {host}, so it can’t be approved.": "{product} подключается только к Claude. Этот запрос ведёт на {host}, поэтому его нельзя одобрить.",
+  "You can remove this connection at any time in Settings › Claude.": "Отключить доступ можно в любой момент в Настройки › Claude.",
+  "Deny": "Отклонить",
+  "Approve": "Разрешить",
 };
 
 export default siteAuth;

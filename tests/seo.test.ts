@@ -54,7 +54,7 @@ describe("robots.txt", () => {
   });
 
   it("keeps crawlers out of the app, the API and client share links", () => {
-    for (const p of ["/api/billdu/sync", "/project?id=1&tab=plan", "/settings", "/catalog", "/admin", "/invoices", "/jobs", "/schedule", "/tasks", "/map", "/photos", "/offline"])
+    for (const p of ["/api/billdu/sync", "/project?id=1&tab=plan", "/settings", "/catalog", "/admin", "/invoices", "/jobs", "/schedule", "/tasks", "/map", "/photos", "/offline", "/oauth/consent?authorization_id=x"])
       expect(blocked(p, disallow), p).toBe(true);
     for (const p of ["/p?t=abc", "/q?t=abc", "/r?t=abc", "/co?t=abc", "/d?t=abc", "/p", "/co"]) expect(blocked(p, disallow), p).toBe(true);
     expect(DISALLOWED_PATHS).not.toContain("/p");

@@ -2,6 +2,8 @@
 // Access: the caller's Supabase session → their email must be in PLATFORM_ADMIN_EMAILS (comma-separated).
 // Data: read with SUPABASE_SERVICE_ROLE_KEY, which bypasses RLS — never send it to the browser.
 
+import { isConnectorToken } from "./auth";
+
 const url = () => process.env.NEXT_PUBLIC_SUPABASE_URL;
 const anonKey = () => process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const serviceKey = () => process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -26,6 +28,7 @@ export async function requirePlatformAdmin(request: Request): Promise<AdminAuth>
     return fail(501, "The admin dashboard is not configured: set SUPABASE_SERVICE_ROLE_KEY and PLATFORM_ADMIN_EMAILS on the server.", "not_configured");
   const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   if (!token) return fail(401, "Sign in to use the admin dashboard.", "sign_in_required");
+  if (isConnectorToken(token)) return fail(401, "Sign in to use the admin dashboard.", "sign_in_required");
   let user: { email?: string; email_confirmed_at?: string | null };
   try {
     const r = await fetch(`${url()}/auth/v1/user`, { headers: { Authorization: `Bearer ${token}`, apikey: anonKey()! }, cache: "no-store" });
