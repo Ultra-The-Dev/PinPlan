@@ -249,6 +249,7 @@ describe("POST /api/notify/proposal-response", () => {
   let notified: string | null;
   let status: string;
   let kind: "proposal" | "review";
+  let bizEmail: string | undefined;
   const row = () => ({
     id: TOKEN,
     owner_id: "owner-1",
@@ -264,7 +265,7 @@ describe("POST /api/notify/proposal-response", () => {
       kind,
       title: "Proposal — 12 Elm St",
       currency: "USD",
-      business: { name: "Acme Low Voltage" },
+      business: { name: "Acme Low Voltage", email: bizEmail },
       client: { name: "Pat Jones", email: "pat@client.com", address: "12 Elm St" },
       lines: [
         { key: "dev:cam", description: "Camera", optional: false },
@@ -280,6 +281,7 @@ describe("POST /api/notify/proposal-response", () => {
     notified = null;
     status = "accepted";
     kind = "proposal";
+    bizEmail = "office@acme.test";
     // A tiny PostgREST: PATCH with response_notified_at=is.null claims only an answered, un-notified row.
     routes[`${SB}/rest/v1/proposals`] = (url, init) => {
       const q = new URL(url).searchParams;
@@ -342,12 +344,27 @@ describe("POST /api/notify/proposal-response", () => {
     expect(copy.subject).toMatch(/^Approved: /);
     expect(copy.text).toContain(`https://app.example.com/p?t=${TOKEN}`);
     expect(copy.text).toContain("$1,234.50");
-    expect(copy.reply_to).toBe("dana@acme.com");
+    expect(copy.reply_to).toBe("office@acme.test");
     expect(sends()[1].headers["idempotency-key"]).toMatch(/^proposal-client-copy\/[0-9a-f]{40}$/);
 
     const again = await POST(req({ token: TOKEN }));
     expect(again.status).toBe(204);
     expect(sends()).toHaveLength(2);
+  });
+
+  it("no client copy without the company's business email, or when the client declined", async () => {
+    const { POST } = await import("@/app/api/notify/proposal-response/route");
+    bizEmail = undefined;
+    expect((await POST(req({ token: TOKEN }))).status).toBe(200);
+    expect(sends()).toHaveLength(1);
+  });
+
+  it("declined: only the office hears", async () => {
+    status = "declined";
+    const { POST } = await import("@/app/api/notify/proposal-response/route");
+    expect((await POST(req({ token: TOKEN }))).status).toBe(200);
+    expect(sends()).toHaveLength(1);
+    expect((sends()[0].body as { to: string[] }).to).toEqual(["dana@acme.com"]);
   });
 
   it("plan review changes: subject, pin count, link to the takeoff tab", async () => {

@@ -130,7 +130,8 @@ export async function POST(req: Request) {
   }
   await logNotification(row.owner_id, to, sent.id);
   // The client's own record: what they approved and the link to their signed copy (the office can reply-to).
-  if (!review && row.status === "accepted" && validEmail(clientEmail)) {
+  const businessEmail = s.business?.email?.trim() ?? "";
+  if (!review && row.status === "accepted" && validEmail(clientEmail) && validEmail(businessEmail)) {
     const totals = proposalTotals(s, row.chosen_options ?? []);
     const copy = clientApprovedCopyEmail({
       companyName: s.business?.name,
@@ -146,8 +147,8 @@ export async function POST(req: Request) {
     const toClient = await sendEmail({
       to: clientEmail,
       ...copy,
-      // Replies go to the company: its business email, else whoever sent the link.
-      replyTo: validEmail(s.business?.email?.trim() ?? "") ? s.business.email.trim() : to,
+      // Replies go to the company's business email; without one no copy is sent (client mail never shows a login).
+      replyTo: businessEmail,
       idempotencyKey: `proposal-client-copy/${createHash("sha256").update(token).digest("hex").slice(0, 40)}`,
       tags: { type: "client_signed_copy" },
     });

@@ -124,7 +124,8 @@ export async function POST(req: Request) {
   }
   await logNotification(link.owner_id, to, sent.id);
   // The client's own record: what they approved and the link to their signed copy (replies go to the company).
-  if (doc.status === "accepted" && validEmail(clientEmail)) {
+  const businessEmail = s.business?.email?.trim() ?? "";
+  if (doc.status === "accepted" && validEmail(clientEmail) && validEmail(businessEmail)) {
     const copy = clientApprovedCopyEmail({
       companyName: s.business?.name,
       name: [s.title || "Quote", doc.number ?? s.number].filter(Boolean).join(" "),
@@ -139,7 +140,8 @@ export async function POST(req: Request) {
     const toClient = await sendEmail({
       to: clientEmail,
       ...copy,
-      replyTo: validEmail(s.business?.email?.trim() ?? "") ? s.business.email.trim() : to,
+      // Replies go to the company's business email; without one no copy is sent (client mail never shows a login).
+      replyTo: businessEmail,
       idempotencyKey: `document-client-copy/${createHash("sha256").update(token).digest("hex").slice(0, 40)}`,
       tags: { type: "client_signed_copy" },
     });

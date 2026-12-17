@@ -257,7 +257,7 @@ RPCs (security definer, `anon` + `authenticated`):
   `AUTO_DEPOSIT_SINCE` with a deposit and no invoices yet gets a draft deposit invoice `deposit-<quoteId>` (never
   sent; the office checks and sends it). It is made once; deleting it does not bring it back.
 - **Emails**: the office email shows "Paying by"; once it is sent, the client gets a signed-copy email
-  (`clientApprovedCopyEmail`) when the snapshot has their email, reply-to the business email.
+  (`clientApprovedCopyEmail`) when the snapshot has their email and the company has a business email (reply-to).
 - Approved quotes show "Send to Billdu", which opens Money › Pricing at the Billdu section.
 
 Office RPCs (`authenticated`): `issue_document(p_id) → number`, `document_numbering()`, `set_document_next_number`.
