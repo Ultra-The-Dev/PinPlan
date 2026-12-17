@@ -562,7 +562,8 @@ export type DocDisplayStatus = DocStatus | "ready" | "overdue" | "expired";
 export type InvoiceType = "standard" | "deposit" | "progress" | "final";
 export type DocSource = "manual" | "estimate" | "quote" | "invoice" | "duplicate";
 export type DocGrouping = "category" | "floor" | "room" | "flat";
-export type DocTemplate = "classic" | "modern" | "compact";
+/** "proposal": quotes only (cover page, a table per section, a summary page); other documents show it as classic. */
+export type DocTemplate = "classic" | "modern" | "compact" | "proposal";
 export type PaymentMethod = "cash" | "check" | "card" | "ach" | "zelle" | "other";
 
 /** A percentage of, or a fixed amount off, something. */

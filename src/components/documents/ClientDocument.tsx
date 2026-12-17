@@ -14,6 +14,7 @@ import SignaturePad from "../SignaturePad";
 import { ChangeTerms, PaidByNote, PayMethodPicker } from "../client/ApproveExtras";
 import { changeTermsOf, type ClientPayMethod } from "@/lib/clientApproval";
 import DocView from "./DocView";
+import { isProposalLook } from "@/lib/proposalLayout";
 import { ClientLoading, ClientNotice, ClientPage, ContactFooter, Cover, Dock, Letterhead, PrintButton, scrollToId, TitleBlock, type TbCell } from "../client/ClientPage";
 
 function notifyResponse(token: string) {
@@ -287,7 +288,7 @@ export default function ClientDocument() {
           }
         />
       </div>
-      <Cover kind={site || s.title} title={heading} sub={s.client.name ? <>For <strong>{s.client.name}</strong>{s.client.company ? `, ${s.client.company}` : ""}</> : null} />
+      <Cover plain={isProposalLook(s)} kind={site || s.title} title={heading} sub={s.client.name ? <>For <strong>{s.client.name}</strong>{s.client.company ? `, ${s.client.company}` : ""}</> : null} />
       <TitleBlock id="cp-next" cells={cells} cols={Math.max(1, cells.filter((c) => !c.key).length)} foot={foot} footTone={footTone} />
 
       <main className="cp-wrap cp-body">

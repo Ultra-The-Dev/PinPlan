@@ -655,6 +655,7 @@ const dict: Dictionary = {
   "Logo and colours come from Your business above. Each document can change these.":
     "El logo y los colores vienen de Tu empresa, más arriba. Cada documento puede cambiarlos.",
   "Modern (colour header)": "Moderno (encabezado a color)",
+  "Proposal (cover page, a table per section; quotes)": "Propuesta (portada, una tabla por sección; presupuestos)",
   "Group pricing lines": "Agrupar líneas de precios",
   "Rooms and device labels under each pricing line": "Cuartos y etiquetas de dispositivos bajo cada línea de precios",
   "Clients sign to approve quotes online": "Los clientes firman para aprobar cotizaciones en línea",

@@ -620,6 +620,7 @@ const dict: Dictionary = {
   "Logo and colours come from Your business above. Each document can change these.":
     "Logo và màu lấy từ mục Doanh nghiệp của bạn ở trên. Mỗi tài liệu có thể đổi riêng.",
   "Modern (colour header)": "Hiện đại (đầu trang có màu)",
+  "Proposal (cover page, a table per section; quotes)": "Đề xuất (trang bìa, mỗi mục một bảng; báo giá)",
   "Group pricing lines": "Nhóm các dòng giá",
   "Rooms and device labels under each pricing line": "Phòng và nhãn thiết bị dưới mỗi dòng giá",
   "Clients sign to approve quotes online": "Khách hàng ký để duyệt báo giá trực tuyến",

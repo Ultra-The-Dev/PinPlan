@@ -713,6 +713,7 @@ export default function DocEditor({ doc, payments, allDocs, settings, business, 
                   <option value="classic">{t("Classic")}</option>
                   <option value="modern">{t("Modern")}</option>
                   <option value="compact">{t("Compact")}</option>
+                  <option value="proposal">{t("Proposal (cover page, a table per section; quotes)")}</option>
                 </select>
               </label>
               {(draft.options?.detail ?? settings.detail) !== "sections" && (

@@ -5,6 +5,8 @@ import { clientTheme } from "@/lib/clientTheme";
 import { docCategoryTotals } from "@/lib/categorySummary";
 import { docRows, formatDocDate, formatDocMoney, lineAmounts, subtotalLabel, type DocSnapshot } from "@/lib/documents";
 import { fmtPct } from "@/lib/percent";
+import { isProposalLook } from "@/lib/proposalLayout";
+import ProposalView from "./ProposalView";
 
 export interface DocLive {
   status?: string;
@@ -35,6 +37,7 @@ export default function DocView({
   className?: string;
   letterhead?: boolean;
 }) {
+  if (isProposalLook(snap)) return <ProposalView snap={snap} live={live} className={className} letterhead={letterhead} />;
   const money = (n: number) => formatDocMoney(n, snap.currency, snap.locale);
   const date = (d: string | null | undefined) => formatDocDate(d, snap.locale);
   const payment = shownPayment(snap.payment, snap.clientPayMethod);

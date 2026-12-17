@@ -168,6 +168,20 @@ body:has(.cp) {
     padding-bottom: 80px;
   }
 }
+.cp-cover.cp-cover-plain {
+  background: #fff;
+  color: var(--cp-ink);
+  border-top: 2px solid var(--cp-band);
+  border-bottom: 1px solid rgb(15 35 64 / 0.14);
+}
+.cp-cover-plain .cp-kind,
+.cp-cover-plain .cp-sub {
+  color: var(--cp-pencil);
+}
+.cp-cover-plain .cp-title,
+.cp-cover-plain .cp-sub strong {
+  color: var(--cp-ink);
+}
 .cp-kind {
   font-size: 0.9375rem;
   font-weight: 600;

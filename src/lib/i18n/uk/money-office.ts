@@ -668,6 +668,7 @@ const dict: Dictionary = {
   "Logo and colours come from Your business above. Each document can change these.":
     "Логотип і кольори беруться з розділу «Ваша компанія» вище. У кожному документі їх можна змінити.",
   "Modern (colour header)": "Сучасний (кольорова шапка)",
+  "Proposal (cover page, a table per section; quotes)": "Пропозиція (титульна сторінка, таблиця на розділ; кошториси)",
   "Group pricing lines": "Групування рядків",
   "Rooms and device labels under each pricing line": "Приміщення й мітки пристроїв під кожним рядком",
   "Clients sign to approve quotes online": "Клієнти підписують кошториси під час затвердження онлайн",

@@ -8,6 +8,8 @@ import { Document, Image, Page, StyleSheet, Text, View, pdf } from "@react-pdf/r
 import { docRows, formatDocDate, formatDocMoney, lineAmounts, subtotalLabel, type DocSnapshot } from "@/lib/documents";
 import type { DocLive } from "./DocView";
 import { fmtPct } from "@/lib/percent";
+import { isProposalLook } from "@/lib/proposalLayout";
+import { ProposalPdfDocument } from "./ProposalPdf";
 import { safeSignature } from "@/lib/signatureImage";
 
 const INK = "#0F2340"; // Blueprint Ink navy (docs/brand.md)
@@ -64,6 +66,7 @@ export interface DocPdfProps {
 }
 
 export function DocPdfDocument({ snap, live, payLink, signature }: DocPdfProps) {
+  if (isProposalLook(snap)) return <ProposalPdfDocument snap={snap} live={live} payLink={payLink} signature={signature} />;
   const compact = snap.template === "compact";
   const modern = snap.template === "modern";
   const s = styles(compact);

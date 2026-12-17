@@ -265,6 +265,7 @@ export default function DocSettingsPanel() {
             <option value="classic">{t("Classic")}</option>
             <option value="modern">{t("Modern (colour header)")}</option>
             <option value="compact">{t("Compact")}</option>
+            <option value="proposal">{t("Proposal (cover page, a table per section; quotes)")}</option>
           </select>
         </label>
         <label className="text-sm">

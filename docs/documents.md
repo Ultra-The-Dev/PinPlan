@@ -244,6 +244,17 @@ RPCs (security definer, `anon` + `authenticated`):
   is saved on accept (`client_payment_method()` normalizes it). Apps retry without it while the database is older
   (`missingNewArgs`, `src/lib/clientApproval.ts`). `respond_proposal` (the `/p` pricing proposal) works the same way.
 
+### Proposal look (quotes)
+
+`DocTemplate` "proposal" (Settings › Documents › Layout, or per quote): quotes only; invoices and credit notes with it
+show the classic look. PDF (`ProposalPdf.tsx`): a cover page (logo with a rule under it, company block on the right,
+the title, job address, a scope line of the section names, Prepared for / Date / Valid until, a Total box with the
+deposit, the notes as "Overview"), then one table per section (Item, Qty, Unit price, Total; details under the item)
+with a "<Section> total" row, then a Summary page (one row per section, subtotal, discount, fees, tax, total,
+deposit), terms, the changes disclaimer, signature and a closing contact line. Footer on every page: company, address,
+phone, website · job address, page. The client link (`ProposalView.tsx`, through `DocView`) shows the same sections and
+summary under a white cover (`Cover plain`) instead of the brand band. Grouping: `src/lib/proposalLayout.ts`.
+
 ### Accept and sign (both `/d` quotes and `/p` proposals)
 
 - The client must pick how they'll pay the deposit (`PayMethodPicker`; Zelle, check, wire / bank transfer, cash; the

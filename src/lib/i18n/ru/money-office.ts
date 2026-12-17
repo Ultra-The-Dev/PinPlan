@@ -669,6 +669,7 @@ const moneyOffice: Dictionary = {
   "Logo and colours come from Your business above. Each document can change these.":
     "Логотип и цвета берутся из раздела «Ваша компания» выше. В каждом документе их можно изменить.",
   "Modern (colour header)": "Современный (цветная шапка)",
+  "Proposal (cover page, a table per section; quotes)": "Предложение (титульная страница, таблица на раздел; сметы)",
   "Group pricing lines": "Группировка строк",
   "Rooms and device labels under each pricing line": "Помещения и метки устройств под каждой строкой",
   "Clients sign to approve quotes online": "Клиенты подписывают сметы при утверждении онлайн",

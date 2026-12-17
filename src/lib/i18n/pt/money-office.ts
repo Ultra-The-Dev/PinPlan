@@ -656,6 +656,7 @@ const moneyOffice: Dictionary = {
   "Logo and colours come from Your business above. Each document can change these.":
     "Logo e cores vêm de “Sua empresa”, acima. Cada documento pode alterá-los.",
   "Modern (colour header)": "Moderno (cabeçalho colorido)",
+  "Proposal (cover page, a table per section; quotes)": "Proposta (capa, uma tabela por seção; orçamentos)",
   "Group pricing lines": "Agrupar linhas de preço",
   "Rooms and device labels under each pricing line": "Cômodos e etiquetas dos dispositivos abaixo de cada linha de preço",
   "Clients sign to approve quotes online": "Clientes assinam para aprovar orçamentos online",

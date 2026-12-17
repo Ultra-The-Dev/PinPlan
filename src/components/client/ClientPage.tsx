@@ -92,9 +92,10 @@ export function PrintButton({ label = "Print" }: { label?: string }) {
 }
 
 /** The cover band: what this is (`kind`), the title, and a line on who it's for. The title block follows it. */
-export function Cover({ kind, title, sub, wide }: { kind: ReactNode; title: ReactNode; sub?: ReactNode; wide?: boolean }) {
+/** `plain`: white with a rule under it instead of the brand band (quotes in the Proposal look). */
+export function Cover({ kind, title, sub, wide, plain }: { kind: ReactNode; title: ReactNode; sub?: ReactNode; wide?: boolean; plain?: boolean }) {
   return (
-    <section className="cp-cover">
+    <section className={`cp-cover${plain ? " cp-cover-plain" : ""}`}>
       <div className={`cp-wrap ${wide ? "cp-wrap-wide" : ""}`}>
         <p className="cp-kind">{kind}</p>
         <h1 className="cp-title">{title}</h1>

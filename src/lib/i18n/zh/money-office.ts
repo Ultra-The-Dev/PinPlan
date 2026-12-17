@@ -577,6 +577,7 @@ const moneyOffice: Dictionary = {
   Look: "外观",
   "Logo and colours come from Your business above. Each document can change these.": "徽标和颜色来自上方的“你的公司”。每份单据都可以单独修改。",
   "Modern (colour header)": "现代（彩色页眉）",
+  "Proposal (cover page, a table per section; quotes)": "提案（封面，每个分区一个表格；报价单）",
   "Group pricing lines": "定价行分组",
   "Rooms and device labels under each pricing line": "在每个定价行下显示房间和设备标签",
   "Clients sign to approve quotes online": "客户在线签名批准报价单",
