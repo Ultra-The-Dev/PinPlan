@@ -222,9 +222,39 @@ export function fakeSupabase(state: FakeState, jwk: JsonWebKey) {
         const number = row.number;
         Object.assign(row, patch);
         if (number != null) row.number = number;
+        // issue_document's trigger: leaving draft gives the next number (Q-0001, INV-0001, CN-0001).
+        else if (row.status !== "draft") {
+          const prefix = row.kind === "invoice" ? "INV" : row.kind === "credit_note" ? "CN" : "Q";
+          const n = (state.tables.sales_documents ?? []).filter((r) => r.kind === row.kind && r.number != null).length + 1;
+          row.number = `${prefix}-${String(n).padStart(4, "0")}`;
+        }
         out.push({ ...row });
       }
       return Response.json(out);
+    }
+    // Payments (office only; the money trigger works out the invoice: 20261125000400_money_integrity.sql) and client links.
+    if (method === "POST" && (table === "sales_document_payments" || table === "document_links")) {
+      if (state.lapsed) return Response.json({ code: "P0001", message: "Northpin subscription inactive" }, { status: 400 });
+      if (state.role === "tech") return Response.json({ code: "42501", message: "new row violates row-level security policy" }, { status: 403 });
+      const row = JSON.parse(String(init.body)) as Rec;
+      const rows = (state.tables[table] ??= []);
+      if (rows.some((r) => r.id === row.id)) return new Response(null, { status: 200 });
+      rows.push({ ...row, ...(table === "document_links" ? { status: "active" } : {}) });
+      if (table === "sales_document_payments") {
+        const inv = (state.tables.sales_documents ?? []).find((d) => d.id === row.document_id);
+        if (inv) {
+          const paid = rows.filter((r) => r.document_id === inv.id && !r.voided && !r.deleted).reduce((a, r) => a + Number(r.amount), 0);
+          inv.amount_paid = Math.round(paid * 100) / 100;
+          inv.balance_due = Math.round((Number(inv.total) - paid) * 100) / 100;
+          inv.status = inv.balance_due <= 0 ? "paid" : paid > 0 ? "partially_paid" : inv.status;
+        }
+      }
+      return new Response(null, { status: 201 });
+    }
+    if (method === "PATCH" && table === "document_links") {
+      const patch = JSON.parse(String(init.body)) as Rec;
+      for (const row of filtered(state.tables.document_links ?? [], url.searchParams)) Object.assign(row, patch);
+      return new Response(null, { status: 204 });
     }
     // estimate_lines: office only; upsert on id (merge-duplicates) with the stale-write guard: an older stamp keeps the
     // stored row and stamps it just after.
