@@ -180,14 +180,36 @@ async function jobPayments(data: McpData, documentId: string): Promise<DocPaymen
   return rows.map((r) => toLocal("salesPayments", r) as unknown as DocPayment);
 }
 
-/** Save the app's change only if nobody saved the document since the app read it (`updated_at` as the stamp). */
-async function patchDoc(ctx: McpContext, doc: SalesDoc, stamp: string | null, now: string): Promise<SalesDoc> {
-  const row = toRemote("salesDocs", { ...doc, updatedAt: now } as unknown as Rec);
-  for (const k of ["id", "owner_id", "number", "number_seq", "created_at", "synced_at", "signer_name", "signature", "client_note", "payment_method", "responded_at", "viewed_at"]) delete row[k];
-  const filter = `id=eq.${enc(doc.id)}` + (stamp ? `&updated_at=eq.${enc(stamp)}` : "");
-  const rows = await ctx.data.patch("sales_documents", filter, row, "document");
+/** The money columns withTotals works out (written with every change to lines, taxes, discount, fees or deposit). */
+const TOTAL_FIELDS = ["subtotal", "discountTotal", "taxTotal", "total", "amountPaid", "balanceDue", "status", "paidAt"] as const;
+
+/**
+ * Write only `fields` of `doc` (never the whole row: a client's answer or a payment that lands in between must not be
+ * overwritten), and only while the row is still at `stamp` (the database's own updated_at, read just before).
+ */
+async function patchDoc(ctx: McpContext, doc: SalesDoc, fields: readonly (keyof SalesDoc)[], stamp: string, now: string): Promise<SalesDoc> {
+  const row: Rec = { updated_at: now };
+  for (const f of new Set(fields)) row[remoteColumn(f)] = doc[f] ?? null;
+  const rows = await ctx.data.patch("sales_documents", `id=eq.${enc(doc.id)}&updated_at=eq.${enc(stamp)}`, row, "document");
   if (!rows.length) throw new ToolError("Someone changed this document while you were editing. Reload it and try again.", "invalid");
   return toLocal("salesDocs", rows[0]) as unknown as SalesDoc;
+}
+
+/** The database column of a SalesDoc field (syncMap's own mapping). */
+export function remoteColumn(field: keyof SalesDoc): string {
+  const marker = "\u0000col";
+  const row = toRemote("salesDocs", { [field]: marker });
+  const col = Object.keys(row).find((k) => row[k] === marker);
+  if (!col) throw new Error(`No column for ${String(field)}`);
+  return col;
+}
+
+/** The app's copy is older than the database's (both are compared as times: apps keep milliseconds only). */
+export function staleStamp(appStamp: string | null | undefined, dbStamp: string): boolean {
+  if (!appStamp) return false;
+  const a = Date.parse(appStamp);
+  const b = Date.parse(dbStamp);
+  return !Number.isFinite(a) || !Number.isFinite(b) || a !== b;
 }
 
 async function insertRow(data: McpData, table: "sales_documents" | "sales_document_payments" | "document_links", row: Rec, what: string): Promise<"inserted" | "exists"> {
@@ -252,9 +274,11 @@ export async function saveDocument(ctx: McpContext, input: { id: string; stamp?:
   const { doc, stamp } = await docOrFail(ctx, input.id);
   const problem = editProblem(doc);
   if (problem) throw new ToolError(problem, "invalid");
+  if (staleStamp(input.stamp, stamp)) throw new ToolError("Someone changed this document while you were editing. Reload it and try again.", "invalid");
   const next = { ...doc, ...patch } as SalesDoc;
   const payments = doc.kind === "invoice" ? await jobPayments(ctx.data, doc.id) : [];
-  const saved = await patchDoc(ctx, withTotals(next, payments), input.stamp ?? stamp, nowOf(ctx).toISOString());
+  const fields = [...(Object.keys(patch) as (keyof SalesDoc)[]), ...TOTAL_FIELDS];
+  const saved = await patchDoc(ctx, withTotals(next, payments), fields, stamp, nowOf(ctx).toISOString());
   return { document: saved };
 }
 
@@ -264,12 +288,13 @@ export async function saveDocument(ctx: McpContext, input: { id: string; stamp?:
  */
 export async function sendDocument(ctx: McpContext, input: { id: string; origin: string }): Promise<AppDocResult> {
   await requireOffice(ctx);
-  let { doc, stamp } = await docOrFail(ctx, input.id);
+  const first = await docOrFail(ctx, input.id);
+  let doc = first.doc;
+  const stamp = first.stamp;
   if (doc.status === "void") throw new ToolError("This document is void.", "invalid");
   const now = nowOf(ctx).toISOString();
   if (doc.status === "draft") {
-    doc = await patchDoc(ctx, withTotals({ ...doc, status: "sent", issueDate: doc.issueDate || today(nowOf(ctx)) }), stamp, now);
-    stamp = doc.updatedAt;
+    doc = await patchDoc(ctx, { ...doc, status: "sent", issueDate: doc.issueDate || today(nowOf(ctx)) }, ["status", "issueDate"], stamp, now);
   }
   const fresh = await docOrFail(ctx, doc.id);
   doc = fresh.doc;
@@ -279,7 +304,7 @@ export async function sendDocument(ctx: McpContext, input: { id: string; origin:
   const token = newToken();
   await insertRow(ctx.data, "document_links", { id: token, document_id: doc.id, project_id: doc.projectId, snapshot }, "client link");
   const old = doc.shareToken;
-  const saved = await patchDoc(ctx, { ...doc, shareToken: token, shareHash: snapshotHash(snapshot), sentAt: doc.sentAt ?? now }, fresh.stamp, nowOf(ctx).toISOString());
+  const saved = await patchDoc(ctx, { ...doc, shareToken: token, shareHash: snapshotHash(snapshot), sentAt: doc.sentAt ?? now }, ["shareToken", "shareHash", "sentAt"], fresh.stamp, nowOf(ctx).toISOString());
   if (old && old !== token) await ctx.data.request(`/rest/v1/document_links?id=eq.${enc(old)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "revoked", updated_at: now }) }).catch(() => undefined);
   return { document: saved, url: documentUrl(input.origin, token) };
 }
@@ -344,7 +369,7 @@ export async function voidDocument(ctx: McpContext, input: { id: string }): Prom
   if (doc.status === "void") return { document: doc };
   if (doc.kind === "invoice" && doc.amountPaid > 0) throw new ToolError("This invoice has payments. Void or refund them first.", "invalid");
   const now = nowOf(ctx).toISOString();
-  const saved = await patchDoc(ctx, { ...doc, status: "void", voidedAt: now }, stamp, now);
+  const saved = await patchDoc(ctx, { ...doc, status: "void", voidedAt: now }, ["status", "voidedAt"], stamp, now);
   if (doc.shareToken) await ctx.data.request(`/rest/v1/document_links?id=eq.${enc(doc.shareToken)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "revoked", updated_at: now }) }).catch(() => undefined);
   return { document: saved };
 }
@@ -354,7 +379,7 @@ export async function deleteDraftAction(ctx: McpContext, input: { id: string }):
   await requireOffice(ctx);
   const { doc, stamp } = await docOrFail(ctx, input.id);
   if (doc.status !== "draft") throw new ToolError("Only drafts can be deleted. Void it instead.", "invalid");
-  await patchDoc(ctx, { ...doc, deleted: true }, stamp, nowOf(ctx).toISOString());
+  await patchDoc(ctx, { ...doc, deleted: true }, ["deleted"], stamp, nowOf(ctx).toISOString());
   return { deleted: true };
 }
 

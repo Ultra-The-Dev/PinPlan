@@ -9,6 +9,8 @@ import {
   createQuote,
   deleteDraftAction,
   editProblem,
+  remoteColumn,
+  staleStamp,
   invoiceFromQuoteAction,
   recordPaymentAction,
   saveDocument,
@@ -188,5 +190,30 @@ describe("app invoices", () => {
   it("technicians can't use any of it", async () => {
     state.role = "tech";
     await fails(createQuote(ctx, { jobId: "p1", requestId: "r" }), /office/);
+  });
+});
+
+describe("writes", () => {
+  it("compare stamps as times: the apps keep milliseconds, the database microseconds", () => {
+    expect(staleStamp("2026-12-17T15:00:00.123Z", "2026-12-17T15:00:00.123456+00:00")).toBe(false);
+    expect(staleStamp("2026-12-17T15:00:00.122Z", "2026-12-17T15:00:00.123456+00:00")).toBe(true);
+    expect(staleStamp(null, "2026-12-17T15:00:00+00:00")).toBe(false);
+    expect(remoteColumn("shareToken")).toBe("share_token");
+    expect(remoteColumn("voidedAt")).toBe("voided_at");
+  });
+
+  it("send, void and delete write only their own columns (a client's answer in between survives)", async () => {
+    const { document: d } = await createBlank(ctx, { jobId: "p1", requestId: "w1", kind: "quote" });
+    await sendDocument(ctx, { id: d.id, origin: SITE });
+    // The client approves before the office voids it from the app.
+    Object.assign(state.tables.sales_documents.find((r) => r.id === d.id)!, { signer_name: "Pat" });
+    await voidDocument(ctx, { id: d.id });
+    const patches = state.calls.filter((c) => c.method === "PATCH" && c.url.includes("/sales_documents")).map((c) => Object.keys(JSON.parse(c.body!)).sort());
+    expect(patches).toEqual([
+      ["issue_date", "status", "updated_at"],
+      ["sent_at", "share_hash", "share_token", "updated_at"],
+      ["status", "updated_at", "voided_at"],
+    ]);
+    expect(state.tables.sales_documents.find((r) => r.id === d.id)!.signer_name).toBe("Pat");
   });
 });

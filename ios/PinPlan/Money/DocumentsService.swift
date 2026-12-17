@@ -35,10 +35,23 @@ enum DocumentsService {
     @discardableResult
     static func run(_ body: [String: Any], model: EditorModel) async throws -> AppDocResult {
         if model.readOnly { throw Failure(message: model.app.cloud.editBlockedMessage ?? String(localized: "Jobs are read-only right now — you can still view and export everything.")) }
-        let r = try await client(model.app).documentAction(body)
+        let api = try client(model.app)
+        // A quote from pricing is built from the cloud's copy of the job: send this device's pins and prices first
+        // (as the web's publishLink syncs before it publishes).
+        if body["action"] as? String == "create_quote" { try await syncFirst(model.app.cloud) }
+        let r = try await api.documentAction(body)
         if let d = r.document { model.applyServerDocument(d) }
         model.app.cloud.kick()
         return r
+    }
+
+    /// Sync now (waiting for a sync already running) and refuse when it failed: the server must see this device's job.
+    static func syncFirst(_ cloud: CloudSync) async throws {
+        for _ in 0..<60 where cloud.syncing { try await Task.sleep(for: .milliseconds(250)) }
+        await cloud.syncNow()
+        if let e = cloud.lastError {
+            throw Failure(message: String(localized: "This job couldn't sync first, so the quote would miss your latest changes. \(e)"))
+        }
     }
 
     /// A fresh id for one tap, so a retry after a dropped connection doesn't make a second document or payment.
