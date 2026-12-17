@@ -251,6 +251,21 @@ export function fakeSupabase(state: FakeState, jwk: JsonWebKey) {
       }
       return Response.json(out, { status: 201 });
     }
+    // project_finance: office only; upsert on project_id (merge-duplicates), the stale-write guard as above.
+    if (method === "POST" && table === "project_finance") {
+      if (state.lapsed) return Response.json({ code: "P0001", message: "Northpin subscription inactive" }, { status: 400 });
+      if (state.role === "tech") return Response.json({ code: "42501", message: "new row violates row-level security policy" }, { status: 403 });
+      const row = JSON.parse(String(init.body)) as Rec;
+      const rows = (state.tables.project_finance ??= []);
+      const old = rows.find((r) => r.project_id === row.project_id);
+      if (!old) {
+        const made = { billdu_docs: [], billdu_client_id: null, ...row };
+        rows.push(made);
+        return Response.json([{ ...made }], { status: 201 });
+      }
+      if (Date.parse(String(row.updated_at)) >= Date.parse(String(old.updated_at))) Object.assign(old, row);
+      return Response.json([{ ...old }], { status: 201 });
+    }
     const jobTables = ["markers", "runs", "projects"];
     if (method === "POST" && table === "markers") {
       if (state.lapsed) return Response.json({ code: "P0001", message: "Northpin subscription inactive" }, { status: 400 });

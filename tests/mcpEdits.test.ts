@@ -386,6 +386,28 @@ describe("set_estimate_prices", () => {
     expect(back.data.total).toBe(appEstimate().total);
   });
 
+  it("switches the job's labor mode (previewed first); lines of the new mode can be changed in the same call", async () => {
+    const before = await call("get_job_estimate", { job_id: "p1" });
+    expect(before.data.labor_mode).toBe("separate");
+    expect(before.data.lines.some((l: Any) => l.key === "labor:cam-indoor")).toBe(true);
+    const preview = await call("set_estimate_prices", { job_id: "p1", labor_mode: "combined", preview: true });
+    expect(preview.data.would_set_labor_mode).toBe("combined");
+    expect(preview.data.after.labor_mode).toBe("combined");
+    expect(preview.data.after.lines.some((l: Any) => l.key === "labor:cam-indoor")).toBe(false);
+    expect(writes()).toHaveLength(0);
+    const r = await call("set_estimate_prices", { job_id: "p1", labor_mode: "combined" });
+    expect(r.isError, r.text).toBeFalsy();
+    expect(r.data.labor_mode).toBe("combined");
+    expect(r.data.total).toBe(preview.data.after.total);
+    expect(state.tables.project_finance.find((f) => f.project_id === "p1")?.pricing).toMatchObject({ laborMode: "combined" });
+    // Back to separate, taking off its labor line in the same call (the key exists only in that mode).
+    const back = await call("set_estimate_prices", { job_id: "p1", labor_mode: "separate", remove: ["labor:cam-indoor"] });
+    expect(back.isError, back.text).toBeFalsy();
+    expect(back.data.labor_mode).toBe("separate");
+    expect(back.data.lines.some((l: Any) => l.key === "labor:cam-indoor")).toBe(false);
+    expect(row("estimate_lines", "p1:labor:cam-indoor")).toMatchObject({ removed: true });
+  });
+
   it("adds labor lines and pins tax per line; tax is charged only on the taxed lines, as the app works it out", async () => {
     const r = await call("set_estimate_prices", {
       job_id: "p1",

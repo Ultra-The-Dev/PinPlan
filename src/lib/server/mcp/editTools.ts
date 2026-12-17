@@ -343,11 +343,22 @@ async function setEstimatePrices(args: Record<string, unknown>, ctx: McpContext)
   const lines = ((Array.isArray(args.lines) ? args.lines : []) as Record<string, unknown>[]).map((l) => Object.fromEntries(Object.entries(l).filter(([, v]) => v !== null)) as unknown as PriceLineInput);
   const adds = (Array.isArray(args.add) ? args.add : []) as AddInput[];
   const removes = (Array.isArray(args.remove) ? args.remove : []) as string[];
-  if (!lines.length && !adds.length && !removes.length) return toolError("Nothing to change: give lines, add or remove.");
+  const laborMode = args.labor_mode === "combined" || args.labor_mode === "separate" ? (args.labor_mode as "combined" | "separate") : undefined;
+  if (!lines.length && !adds.length && !removes.length && !laborMode) return toolError("Nothing to change: give lines, add, remove or labor_mode.");
   const requestId = str(args.request_id)?.trim();
   if (adds.length && !requestId) return toolError("request_id is required when adding lines, so a retry doesn't add them twice.");
 
-  const j = await pricedJob(ctx, jobId);
+  const current = await pricedJob(ctx, jobId);
+  // A new labor mode for this job (as "Adjust pricing" in the app): the lines below are checked and worked out with it.
+  const modeChange = laborMode && laborMode !== current.pricing.laborMode ? laborMode : undefined;
+  const jobPricing = modeChange ? { ...(current.project.pricing ?? {}), laborMode: modeChange } : undefined;
+  const j = jobPricing
+    ? (() => {
+        const project = { ...current.project, pricing: jobPricing };
+        const pricing = { ...current.settings.pricing, ...jobPricing };
+        return { ...current, project, pricing, estimate: projectEstimate({ project, ...current.plan, estimateLines: current.estimateLines }, current.catalog, current.products, pricing, current.takeoff) };
+      })()
+    : current;
   const rows = j.estimateLines;
   // The keys the Pricing step shows or can show: every line the takeoff makes (removed ones too) and the added charges.
   const base = projectEstimate({ project: j.project, ...j.plan, estimateLines: [] }, j.catalog, j.products, j.pricing, j.takeoff);
@@ -426,13 +437,14 @@ async function setEstimatePrices(args: Record<string, unknown>, ctx: McpContext)
     const ids = new Set(write.map((r) => r.id));
     const nextRows = [...rows.filter((r) => !ids.has(r.id)), ...write];
     const next = projectEstimate({ project: j.project, ...j.plan, estimateLines: nextRows }, j.catalog, j.products, j.pricing, j.takeoff);
-    const before = estimateOut(j, ctx.site);
+    const before = estimateOut(current, ctx.site);
     const after = estimateOut({ ...j, estimate: next, estimateLines: nextRows }, ctx.site);
     return toolOk({
       preview: true,
       note: PREVIEW_NOTE,
       would_add: added,
       would_remove: [...removedNow],
+      ...(modeChange ? { would_set_labor_mode: modeChange } : {}),
       already_added: alreadyAdded,
       changed_lines: lineChanges(before.lines, after.lines),
       before: { subtotal: before.subtotal, tax: before.tax, total: before.total, optional_total: before.optional_total },
@@ -441,6 +453,12 @@ async function setEstimatePrices(args: Record<string, unknown>, ctx: McpContext)
   }
 
   const notChanged: string[] = [];
+  if (jobPricing) {
+    const fin = await ctx.data.financeRow(jobId);
+    const stamp = editStampAfter(fin?.updatedAt ?? current.project.updatedAt, now);
+    const kept = await ctx.data.setJobPricing(jobId, { ...(fin?.pricing ?? {}), laborMode: modeChange }, stamp);
+    if (!kept || (kept.pricing as { laborMode?: string } | null)?.laborMode !== modeChange) return toolError("Someone changed this job's pricing in the app at the same moment, so nothing was changed. Read the pricing again and retry.");
+  }
   if (write.length) {
     const sent = write.map((r) => toRemote("estimateLines", r as unknown as Record<string, unknown>));
     const stored = new Map((await ctx.data.upsert("estimate_lines", sent, "pricing")).map((r) => [String(r.id), r]));
@@ -453,7 +471,8 @@ async function setEstimatePrices(args: Record<string, unknown>, ctx: McpContext)
 
   const after = await pricedJob(ctx, jobId);
   const note = [
-    write.length - notChanged.length ? "Pricing updated. Pins and counts are unchanged; quotes already made keep their prices (make a new draft, or edit one with update_draft_quote)." : "Nothing needed changing.",
+    modeChange ? `Labor mode is now ${modeChange === "separate" ? "separate labor lines (labor untaxed unless the company charges tax on labor)" : "combined install prices (labor taxed with the material)"}.` : null,
+    write.length - notChanged.length ? "Pricing updated. Pins and counts are unchanged; quotes already made keep their prices (make a new draft, or edit one with update_draft_quote)." : modeChange ? null : "Nothing needed changing.",
     alreadyAdded.length ? `${alreadyAdded.length} added line(s) were already there from this request_id.` : null,
     notChanged.length ? `Not changed because someone changed them in the app at the same moment: ${notChanged.join(", ")}. Read the pricing again and retry.` : null,
   ].filter(Boolean);
@@ -550,7 +569,7 @@ export const EDIT_TOOLS: Tool<McpContext>[] = [
     name: "set_estimate_prices",
     title: "Change a job's pricing",
     description:
-      `Change the job's Money › Pricing step, as typing over a value there does: per line (key from get_job_estimate, e.g. dev:wap, prod:<id>, wire:Cat6, labor:<type>, custom:<id>) set unit_price, qty, description or unit, taxed or not (taxable), labor or material for added lines, include an optional (?) line in the total (included), or reset it to the takeoff value, or remove any line (takeoff or added; reset brings a takeoff line back); add lines (added charges). Answers with the estimate worked out again, as get_job_estimate does. Pins and counts never change; quotes already made keep their prices. Office only. preview: true shows the changed lines and totals before and after without saving. ${CONFIRM_NOTE}`,
+      `Change the job's Money › Pricing step, as typing over a value there does: per line (key from get_job_estimate, e.g. dev:wap, prod:<id>, wire:Cat6, labor:<type>, custom:<id>) set the job's labor mode (combined or separate); per line set unit_price, qty, description or unit, taxed or not (taxable), labor or material for added lines, include an optional (?) line in the total (included), or reset it to the takeoff value, or remove any line (takeoff or added; reset brings a takeoff line back); add lines (added charges). Answers with the estimate worked out again, as get_job_estimate does. Pins and counts never change; quotes already made keep their prices. Office only. preview: true shows the changed lines and totals before and after without saving. ${CONFIRM_NOTE}`,
     inputSchema: {
       type: "object",
       properties: {
@@ -596,6 +615,11 @@ export const EDIT_TOOLS: Tool<McpContext>[] = [
             required: ["description", "qty", "unit_price"],
             additionalProperties: false,
           },
+        },
+        labor_mode: {
+          type: "string",
+          enum: ["combined", "separate"],
+          description: "This job's labor mode, as Adjust pricing in the app: combined (one installed price per device, labor taxed with the material) or separate (labor as its own lines; labor untaxed unless the company charges tax on labor). Lines in the same call are checked against the new mode, so its labor lines can be removed or changed at once.",
         },
         remove: {
           type: "array",

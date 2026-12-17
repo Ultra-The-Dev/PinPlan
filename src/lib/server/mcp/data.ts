@@ -192,6 +192,25 @@ export class McpData {
   }
 
   /** The job's office-only pricing (project_finance) put on the job, as a device's price pull does. */
+  /** The job's own pricing row (project_finance): its pricing settings and stamp, or null when it has none yet. */
+  async financeRow(projectId: string): Promise<{ pricing: Rec | null; updatedAt: string | null } | null> {
+    const rows = await this.rows(`/rest/v1/project_finance?project_id=eq.${enc(projectId)}&select=pricing,updated_at`, "job pricing");
+    if (!rows[0]) return null;
+    return { pricing: rows[0].pricing && typeof rows[0].pricing === "object" ? (rows[0].pricing as Rec) : null, updatedAt: typeof rows[0].updated_at === "string" ? rows[0].updated_at : null };
+  }
+
+  /** Write the job's pricing settings (as the app's "Adjust pricing" does); only pricing and the stamp are sent. */
+  async setJobPricing(projectId: string, pricing: Rec, updatedAt: string): Promise<Rec | null> {
+    const r = await this.request(`/rest/v1/project_finance?on_conflict=project_id`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=representation" },
+      body: JSON.stringify({ project_id: projectId, pricing, updated_at: updatedAt }),
+    });
+    if (!r.ok) throw await writeError(r, "pricing");
+    const v = (await r.json().catch(() => [])) as unknown;
+    return Array.isArray(v) && v[0] ? (v[0] as Rec) : null;
+  }
+
   async withFinance(project: Project): Promise<Project> {
     const spec = priceSpecFor("projects")!;
     const rows = await this.rows(`/rest/v1/${spec.remote}?project_id=eq.${enc(project.id)}&select=${priceSelectColumns(spec)}`, "job pricing");
