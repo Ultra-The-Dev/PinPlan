@@ -53,6 +53,8 @@ export interface QuoteEdit {
   notes?: string;
   /** value 0: no discount. */
   discount?: { type: "pct" | "fixed"; value: number } | null;
+  /** Deposit asked for on acceptance; value 0: none. */
+  deposit?: { type: "pct" | "fixed"; value: number } | null;
   changes: QuoteChange[];
 }
 
@@ -179,6 +181,7 @@ export function applyQuoteEdit(doc: SalesDoc, edit: QuoteEdit, addIds: string[],
   if (edit.title !== undefined) next.title = edit.title.trim() || null;
   if (edit.notes !== undefined) next.notes = edit.notes.trim() || null;
   if (edit.discount !== undefined) next.discount = edit.discount?.value ? ({ type: edit.discount.type, value: edit.discount.value } as Adjust) : null;
+  if (edit.deposit !== undefined) next.deposit = edit.deposit?.value ? ({ type: edit.deposit.type, value: edit.deposit.value } as Adjust) : null;
   next = withTotals(next);
   return { doc: next, ...out };
 }
@@ -200,7 +203,7 @@ export const addedLineIds = (userId: string, quoteId: string, requestId: string,
   Promise.all(Array.from({ length: n }, (_, i) => stableId("northpin-mcp-quote-line", userId, quoteId, requestId, String(i))));
 
 /** The columns an edit changes, as the app's sync writes them (toRemote), and nothing the server keeps (status, number, links, answers). */
-const EDIT_COLUMNS = ["title", "notes", "discount", "lines", "subtotal", "discount_total", "tax_total", "total", "amount_paid", "balance_due"];
+const EDIT_COLUMNS = ["title", "notes", "discount", "deposit", "lines", "subtotal", "discount_total", "tax_total", "total", "amount_paid", "balance_due"];
 
 function editBody(doc: SalesDoc, updatedAt: string): Record<string, unknown> {
   const all = toRemote("salesDocs", doc as unknown as Record<string, unknown>);
@@ -226,8 +229,8 @@ async function updateDraftQuote(args: Record<string, unknown>, ctx: McpContext):
     (c) => Object.fromEntries(Object.entries(c).flatMap(([k, v]) => (v === null ? (k === "details" ? [[k, ""]] : []) : [[k, v]]))) as unknown as QuoteChange,
   );
   // null means "not given" here too ("" and value 0 clear): a stray null must not wipe the company's standard notes.
-  const edit: QuoteEdit = { changes, title: str(args.title), notes: str(args.notes), discount: args.discount ? (args.discount as QuoteEdit["discount"]) : undefined };
-  if (!changes.length && edit.title === undefined && edit.notes === undefined && edit.discount === undefined) return toolError("Nothing to change: give changes, title, notes or discount.");
+  const edit: QuoteEdit = { changes, title: str(args.title), notes: str(args.notes), discount: args.discount ? (args.discount as QuoteEdit["discount"]) : undefined, deposit: args.deposit ? (args.deposit as QuoteEdit["deposit"]) : undefined };
+  if (!changes.length && edit.title === undefined && edit.notes === undefined && edit.discount === undefined && edit.deposit === undefined) return toolError("Nothing to change: give changes, title, notes, discount or deposit.");
   const adds = changes.filter((c) => c.op === "add").length;
   const requestId = str(args.request_id)?.trim();
   if (adds && !requestId) return toolError("request_id is required when adding lines, so a retry doesn't add them twice.");
@@ -473,7 +476,7 @@ export const EDIT_TOOLS: Tool<McpContext>[] = [
     name: "update_draft_quote",
     title: "Edit a draft quote",
     description:
-      `Change a DRAFT quote (no number, not sent): edit lines (description, details, qty, unit_price, unit, taxable, optional), delete lines, add lines (under a section heading: an existing one by text or line_id, else "Additional items"; a heading that doesn't exist yet is added at the end) and move lines to another section; also the title, the notes for the client and a discount. Lines are named by line_id from get_quote. Section headings are lines too: deleting one keeps its lines (they join the section above). Changes apply in order, all or nothing; totals are worked out again as the app does. Use it to make a draft match a price already given to the client. A finalized, sent or answered quote can't be changed here: make a new draft or, in the app, a change order. Office only. preview: true shows the quote before and after without saving. ${CONFIRM_NOTE}`,
+      `Change a DRAFT quote (no number, not sent): edit lines (description, details, qty, unit_price, unit, taxable, optional), delete lines, add lines (under a section heading: an existing one by text or line_id, else "Additional items"; a heading that doesn't exist yet is added at the end) and move lines to another section; also the title, the notes for the client, a discount and the deposit. Lines are named by line_id from get_quote. Section headings are lines too: deleting one keeps its lines (they join the section above). Changes apply in order, all or nothing; totals are worked out again as the app does. Use it to make a draft match a price already given to the client. A finalized, sent or answered quote can't be changed here: make a new draft or, in the app, a change order. Office only. preview: true shows the quote before and after without saving. ${CONFIRM_NOTE}`,
     inputSchema: {
       type: "object",
       properties: {
@@ -485,6 +488,13 @@ export const EDIT_TOOLS: Tool<McpContext>[] = [
         discount: {
           type: "object",
           description: "Discount on the whole quote before tax: a percentage or a fixed amount (value 0 removes it).",
+          properties: { type: { type: "string", enum: ["pct", "fixed"] }, value: { type: "number", minimum: 0, maximum: MAX_PRICE } },
+          required: ["type", "value"],
+          additionalProperties: false,
+        },
+        deposit: {
+          type: "object",
+          description: "Deposit asked for when the client accepts: a percentage of the total or a fixed amount (value 0 removes it).",
           properties: { type: { type: "string", enum: ["pct", "fixed"] }, value: { type: "number", minimum: 0, maximum: MAX_PRICE } },
           required: ["type", "value"],
           additionalProperties: false,

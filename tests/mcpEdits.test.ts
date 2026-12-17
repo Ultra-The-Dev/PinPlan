@@ -192,7 +192,7 @@ describe("update_draft_quote", () => {
     expect(t.discountTotal).toBe(50);
     expect(r.data.quote.total).toBe(t.total);
     const patch = state.calls.find((c) => c.method === "PATCH" && c.url.includes("sales_documents"))!;
-    expect(Object.keys(JSON.parse(patch.body!)).sort()).toEqual(["amount_paid", "balance_due", "discount", "discount_total", "lines", "notes", "subtotal", "tax_total", "title", "total", "updated_at"]);
+    expect(Object.keys(JSON.parse(patch.body!)).sort()).toEqual(["amount_paid", "balance_due", "deposit", "discount", "discount_total", "lines", "notes", "subtotal", "tax_total", "title", "total", "updated_at"]);
     expect(patch.url).toMatch(/status=eq\.draft/);
     expect(patch.url).toMatch(/updated_at=eq\./);
 
@@ -212,6 +212,13 @@ describe("update_draft_quote", () => {
     const moved = await call("update_draft_quote", { quote_id: q.id, changes: [{ op: "move", line_id: cam.line_id, section: "" }, { op: "delete", line_id: labor.line_id }] });
     expect(moved.data.already_gone).toEqual([labor.line_id]);
     expect(storedDoc(q.id).lines[0].id).toBe(cam.line_id);
+
+    // The deposit: 10% of the total, as the app works it out; value 0 removes it.
+    const dep = await call("update_draft_quote", { quote_id: q.id, deposit: { type: "pct", value: 10 } });
+    expect(storedDoc(q.id).deposit).toEqual({ type: "pct", value: 10 });
+    expect(dep.data.quote.deposit).toBe(documentTotals(storedDoc(q.id)).deposit);
+    await call("update_draft_quote", { quote_id: q.id, deposit: { type: "pct", value: 0 } });
+    expect(storedDoc(q.id).deposit ?? null).toBeNull();
   });
 
   it("refuses finalized or sent quotes, technicians, adds without request_id and bad changes; nothing is written", async () => {
