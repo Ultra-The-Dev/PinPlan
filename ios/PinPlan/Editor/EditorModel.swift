@@ -153,6 +153,16 @@ final class EditorModel {
         multi = multi.filter { id in b.liveMarkers.contains { $0.id == id } }
     }
 
+    /// A quote or invoice the server saved for this job (POST /api/app/documents): kept on this device right away,
+    /// outside undo (sales documents are pull-only; the next sync brings the same row and its payments).
+    func applyServerDocument(_ d: SalesDoc) {
+        var b = bundle
+        if let i = b.salesDocs.firstIndex(where: { $0.id == d.id }) { b.salesDocs[i] = d } else { b.salesDocs.append(d) }
+        guard b != bundle else { return }
+        bundle = b
+        app.store.save(bundle)
+    }
+
     var canUndo: Bool { !past.isEmpty }
     var canRedo: Bool { !future.isEmpty }
     var pricing: PricingSettings { app.pricing.applying(bundle.project.pricing) }

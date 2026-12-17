@@ -311,7 +311,29 @@ subscription makes them read-only like every job table; `issue_document` checks 
 ## iPad / iPhone
 
 The native app pulls `sales_documents` and `sales_document_payments` for people who see prices (never for
-technicians) and shows them read-only under **Job → Quotes & invoices**: number, status (overdue / expired worked out
-the same way as `displayStatus`), total and balance due, with **Open on the web** for everything else. It never
-writes these tables. The estimate's "Invoiced so far" bar adds issued invoices (less credit notes, before tax) to
-Billdu invoices. Code: `ios/PinPlanCore/Sources/PinPlanCore/SalesDocs.swift`, `ios/PinPlan/Money/`.
+technicians) and lists them under **Job → Quotes & invoices** (number, status worked out like `displayStatus`, total,
+balance due). From there the office can also **make and change** them; the app still never writes these tables
+through sync (they stay `SyncMap.pullOnly`). Every change is one call to the server, which runs the web's own code
+as the signed-in person (their token, RLS), so numbers, money, client-link snapshots and their hashes are the same as
+on the web:
+
+- `POST /api/app/documents {action, …}` (office only; `src/lib/server/appDocuments.ts`, tests in
+  `tests/appDocuments.test.ts`): `create_quote {jobId, requestId}` (from the job's pricing, `quoteFromEstimate`),
+  `create_blank {jobId, kind, requestId}`, `save {id, stamp, patch}` (drafts, and finalized documents the client
+  doesn't have yet; only `EDITABLE_FIELDS`; refused when `updated_at` moved since `stamp`), `send {id}` (finalize so
+  the database numbers it, publish a `document_links` row from `buildDocSnapshot`, revoke the old link),
+  `invoice_from_quote {id, requestId, how: deposit|progress {pct} | amount {amount} | full | final}`,
+  `record_payment {id, requestId, amount, date, method, reference?, note?}` (the money trigger works out the
+  invoice), `void {id}`, `delete {id}`. `requestId` makes a retry find what the first try made. Answers
+  `{document, url?, created?}`; the app keeps `document` at once (`EditorModel.applyServerDocument`) and syncs.
+- Emailing the link is the web's `POST /api/documents/email`.
+- App code: `ios/PinPlan/Money/` (`QuotesInvoicesView`, `DocumentDetailView`, `DocumentEditView`,
+  `DocumentSheets`, `DocumentsService`); the pure part (editable fields that keep every line key the web wrote, the
+  change to send, request bodies, which actions to offer) is `ios/PinPlanCore/Sources/PinPlanCore/DocEditing.swift`
+  with `DocEditingTests`. Needs a connection. Credit notes, change orders, several taxes on one document and
+  document settings stay on the web.
+- The company details in an app-published snapshot come from `company_settings` (name, address, phone, email,
+  website, terms, logo). Colours and tagline live on each web device, so the web may offer "Update link" for a link
+  the app published.
+- The estimate's "Invoiced so far" bar adds issued invoices (less credit notes, before tax) to Billdu invoices.
+  Read-only code: `ios/PinPlanCore/Sources/PinPlanCore/SalesDocs.swift`.

@@ -1,12 +1,15 @@
 import SwiftUI
 import PinPlanCore
 
-/// The job's quotes, invoices and credit notes, read-only (they are made and sent on the web, docs/documents.md).
-/// Office only: technicians never see prices. Cloud sync brings them down; nothing here changes them.
+/// The job's quotes, invoices and credit notes (docs/documents.md "iPad / iPhone"). Office only: technicians never
+/// see prices. New ones and every change go through the server (DocumentsService); cloud sync brings the rest down.
 struct QuotesInvoicesView: View {
     @Environment(AppModel.self) private var app
     let model: EditorModel
     @Environment(\.openURL) private var openURL
+    @State private var creating = false
+    @State private var opened: String?
+    @State private var error: String?
 
     var body: some View {
         let docs = model.bundle.liveSalesDocs
@@ -21,13 +24,13 @@ struct QuotesInvoicesView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("No quotes or invoices yet").font(.headline)
                         Text(app.cloud.signedIn
-                             ? "Make quotes and invoices on the web. They show up here after the next sync."
-                             : "Make quotes and invoices on the web, and sign in to cloud sync to see them here.")
+                             ? "Make a quote from this job's pricing, or start a blank quote or invoice."
+                             : "Sign in to cloud sync to make quotes and invoices on this device.")
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 4)
-                    webButton
                 }
+                newSection
             } else {
                 Section {
                     LabeledContent("Invoiced", value: SalesDocs.money(totals.invoiced, currency: currency))
@@ -39,13 +42,18 @@ struct QuotesInvoicesView: View {
                 }
                 Section(sentence: String(localized: "Documents")) {
                     let payments = model.bundle.liveSalesPayments
-                    ForEach(docs) { d in DocRow(doc: d, status: SalesDocs.displayStatus(d, day: day), online: SalesDocs.onlinePaidText(d, payments: payments)) }
+                    ForEach(docs) { d in
+                        NavigationLink { DocumentDetailView(model: model, documentId: d.id) } label: {
+                            DocRow(doc: d, status: SalesDocs.displayStatus(d, day: day), online: SalesDocs.onlinePaidText(d, payments: payments))
+                        }
+                    }
                 }
+                newSection
                 Section {
                     webButton
                 } footer: {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Quotes and invoices are made, finalized, sent and paid on the web — including deposits, the remaining balance and custom amounts. This list is read-only.")
+                        Text("Make, edit, send and get paid here. Credit notes, change orders and document settings are on the web.")
                         // Online payments (docs/payments.md) are connected on the web only.
                         Text("Clients can pay invoices by card from their link once the office connects Stripe on the web: Settings → Quotes & invoices → Online payments.")
                     }
@@ -53,6 +61,39 @@ struct QuotesInvoicesView: View {
             }
         }
         .navigationTitle("Quotes & invoices")
+        .disabled(creating)
+        .overlay { if creating { ProgressView().controlSize(.large) } }
+        .navigationDestination(item: $opened) { id in DocumentDetailView(model: model, documentId: id) }
+        .alert("Couldn't make it", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(error ?? "") }
+    }
+
+    @ViewBuilder private var newSection: some View {
+        if app.cloud.signedIn {
+            Section(sentence: String(localized: "New")) {
+                Button { create(AppDocs.createQuote(jobId: model.bundle.project.id, requestId: DocumentsService.requestId())) } label: {
+                    Label("Quote from this job's pricing", systemImage: "doc.text.magnifyingglass")
+                }
+                Button { create(AppDocs.createBlank(jobId: model.bundle.project.id, kind: .quote, requestId: DocumentsService.requestId())) } label: {
+                    Label("Blank quote", systemImage: "doc.badge.plus")
+                }
+                Button { create(AppDocs.createBlank(jobId: model.bundle.project.id, kind: .invoice, requestId: DocumentsService.requestId())) } label: {
+                    Label("Blank invoice", systemImage: "doc.plaintext")
+                }
+            }
+        }
+    }
+
+    private func create(_ body: [String: Any]) {
+        creating = true
+        Task {
+            defer { creating = false }
+            do {
+                let r = try await DocumentsService.run(body, model: model)
+                opened = r.document?.id
+            } catch { self.error = error.localizedDescription }
+        }
     }
 
     @ViewBuilder private var webButton: some View {

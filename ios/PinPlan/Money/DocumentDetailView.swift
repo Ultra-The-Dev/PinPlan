@@ -1,0 +1,127 @@
+import SwiftUI
+import PinPlanCore
+
+/// One quote or invoice: what it says, what it comes to, and what can be done with it (edit, send, invoice from a
+/// quote, record a payment, void or delete). Every change goes through the server (DocumentsService).
+struct DocumentDetailView: View {
+    let model: EditorModel
+    let documentId: String
+    @Environment(\.openURL) private var openURL
+    @Environment(\.dismiss) private var dismiss
+    @State private var editing = false
+    @State private var sending = false
+    @State private var invoicing = false
+    @State private var paying = false
+    @State private var confirmVoid = false
+    @State private var confirmDelete = false
+    @State private var working = false
+    @State private var error: String?
+
+    private var doc: SalesDoc? { model.bundle.salesDocs.first { $0.id == documentId && $0.deleted != true } }
+
+    var body: some View {
+        Group {
+            if let d = doc { content(d) } else { ContentUnavailableView("Not found", systemImage: "doc", description: Text("This quote or invoice was deleted.")) }
+        }
+        .navigationTitle(doc.map(SalesDocs.name) ?? String(localized: "Quote"))
+        .navigationBarTitleDisplayMode(.inline)
+        .alert("Couldn't do that", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(error ?? "") }
+    }
+
+    @ViewBuilder private func content(_ d: SalesDoc) -> some View {
+        let day = FieldDocs.localDay(isoNow())
+        let status = SalesDocs.displayStatus(d, day: day)
+        let actions = AppDocs.actions(d)
+        SentenceList {
+            Section {
+                LabeledContent("Status") { Text(tr(status.label, context: "Document status")) }
+                if !d.client.name.isEmpty { LabeledContent("Client", value: d.client.name) }
+                if let day = d.issueDate, !day.isEmpty { LabeledContent("Date", value: day) }
+                if d.kind == .quote, let v = d.validUntil, !v.isEmpty { LabeledContent("Valid until", value: v) }
+                if d.kind == .invoice, let v = d.dueDate, !v.isEmpty { LabeledContent("Due", value: v) }
+                if let t = SalesDocs.invoiceTypeText(d) { LabeledContent("Type", value: t) }
+                if let signer = d.signerName, !signer.isEmpty, d.status == .accepted { LabeledContent("Approved by", value: signer) }
+            }
+            Section(sentence: String(localized: "Lines")) {
+                let lines = d.lines.map(DocLineDraft.init(json:))
+                if lines.isEmpty { Text("No lines yet.").foregroundStyle(.secondary) }
+                ForEach(lines) { l in
+                    if l.isSection {
+                        Text(l.description).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    } else {
+                        HStack(alignment: .firstTextBaseline) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(l.description)
+                                Text("\(l.qty.formatted()) × \(SalesDocs.money(l.unitPrice, currency: d.currency))\(l.optional ? " · " + String(localized: "optional") : "")")
+                                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                            }
+                            Spacer()
+                            Text(SalesDocs.money(l.gross, currency: d.currency)).monospacedDigit().foregroundStyle(l.optional ? .secondary : .primary)
+                        }
+                    }
+                }
+            }
+            Section(sentence: String(localized: "Totals")) {
+                LabeledContent("Subtotal", value: SalesDocs.money(d.subtotal, currency: d.currency))
+                if d.discountTotal > 0 { LabeledContent("Discount", value: "−" + SalesDocs.money(d.discountTotal, currency: d.currency)) }
+                if d.taxTotal > 0 { LabeledContent("Tax", value: SalesDocs.money(d.taxTotal, currency: d.currency)) }
+                LabeledContent { Text(SalesDocs.money(d.total, currency: d.currency)).bold().monospacedDigit() } label: { Text("Total").bold() }
+                if d.kind == .invoice, d.status != .draft {
+                    LabeledContent("Paid", value: SalesDocs.money(d.amountPaid, currency: d.currency))
+                    LabeledContent { Text(SalesDocs.money(d.balanceDue, currency: d.currency)).bold().monospacedDigit() } label: { Text("Balance due").bold() }
+                }
+            }
+            if !actions.isEmpty {
+                Section {
+                    ForEach(actions, id: \.self) { a in actionButton(a, d) }
+                } footer: {
+                    if d.status == .draft { Text("Sending finalizes it: it gets its number and can't be deleted after, only voided.") }
+                }
+            }
+            if let token = d.shareToken, let url = URL(string: AppDocs.linkURL(origin: model.app.settings.serverURL, token: token)) {
+                Section {
+                    Button { openURL(url) } label: { Label("Open the client's page", systemImage: "safari") }
+                    ShareLink(item: url) { Label("Share the client link", systemImage: "square.and.arrow.up") }
+                }
+            }
+        }
+        .disabled(working)
+        .overlay { if working { ProgressView().controlSize(.large) } }
+        .sheet(isPresented: $editing) { NavigationStack { DocumentEditView(model: model, original: d) } }
+        .sheet(isPresented: $sending) { NavigationStack { SendDocumentSheet(model: model, documentId: d.id) } }
+        .sheet(isPresented: $invoicing) { NavigationStack { InvoiceFromQuoteSheet(model: model, quote: d) } }
+        .sheet(isPresented: $paying) { NavigationStack { RecordPaymentSheet(model: model, invoice: d) } }
+        .confirmationDialog("Void \(SalesDocs.name(d))?", isPresented: $confirmVoid, titleVisibility: .visible) {
+            Button("Void", role: .destructive) { perform(AppDocs.void(d)) }
+        } message: { Text("Its number stays used and the client's link stops working. This can't be undone.") }
+        .confirmationDialog("Delete this draft?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { perform(AppDocs.delete(d), leave: true) }
+        }
+    }
+
+    @ViewBuilder private func actionButton(_ a: AppDocAction, _ d: SalesDoc) -> some View {
+        switch a {
+        case .edit: Button { editing = true } label: { Label("Edit", systemImage: "pencil") }
+        case .send: Button { sending = true } label: { Label(d.status == .draft ? "Finalize and send" : "Send to client", systemImage: "paperplane") }
+        case .resend: Button { sending = true } label: { Label("Send again", systemImage: "paperplane") }
+        case .makeInvoice: Button { invoicing = true } label: { Label("Make an invoice", systemImage: "doc.badge.plus") }
+        case .recordPayment: Button { paying = true } label: { Label("Record a payment", systemImage: "dollarsign.circle") }
+        case .void: Button(role: .destructive) { confirmVoid = true } label: { Label("Void", systemImage: "xmark.circle") }
+        case .delete: Button(role: .destructive) { confirmDelete = true } label: { Label("Delete draft", systemImage: "trash") }
+        }
+    }
+
+    private func perform(_ body: [String: Any], leave: Bool = false) {
+        working = true
+        Task {
+            defer { working = false }
+            do {
+                let r = try await DocumentsService.run(body, model: model)
+                if r.deleted == true, var gone = doc { gone.deleted = true; model.applyServerDocument(gone) }
+                if leave { dismiss() }
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+}
