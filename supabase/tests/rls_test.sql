@@ -173,6 +173,21 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select pg_temp.check((select length(client_name) = 120 and length(client_note) = 4000 from public.proposals where id = 'tok_bbbbbbbbbbbbbbbbbbbbbb'),
   'the client''s name and note are capped');
 update public.proposals set status = 'revoked' where id = 'tok_bbbbbbbbbbbbbbbbbbbbbb';
+-- Accept and sign: the client says how they'll pay (20261217002000_client_payment_method.sql); the app can't write it.
+insert into public.proposals (id, project_id, snapshot, payment_method) values ('tok_cccccccccccccccccccccc', 'p1', '{"lines": []}', 'cash');
+select pg_temp.check((select payment_method is null from public.proposals where id = 'tok_cccccccccccccccccccccc'), 'a new proposal has no payment method');
+reset role;
+set role anon;
+select set_config('request.jwt.claim.sub', '', false), set_config('request.jwt.claim.role', 'anon', false);
+select pg_temp.check(public.respond_proposal('tok_cccccccccccccccccccccc', true, 'Jane', 'data:image/png;base64,AAA', '[]', null, 'check') ->> 'paymentMethod' = 'check',
+  'accepting a proposal records how the client will pay');
+select pg_temp.check(public.get_proposal('tok_cccccccccccccccccccccc') ->> 'signature' = 'data:image/png;base64,AAA', 'the approved proposal shows the signature');
+reset role;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+update public.proposals set payment_method = 'cash' where id = 'tok_cccccccccccccccccccccc';
+select pg_temp.check((select payment_method = 'check' from public.proposals where id = 'tok_cccccccccccccccccccccc'), 'the installer cannot change the client''s payment method');
+update public.proposals set status = 'revoked' where id = 'tok_cccccccccccccccccccccc';
 select pg_temp.check((select status = 'revoked' and client_name is not null from public.proposals where id = 'tok_bbbbbbbbbbbbbbbbbbbbbb'), 'an answered proposal can still be withdrawn');
 
 -- Field documentation: team members see job photos; outsiders don't; photo reports open only by link.

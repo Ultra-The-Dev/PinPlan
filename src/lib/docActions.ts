@@ -2,6 +2,7 @@
 // Saving quotes / invoices / credit notes and payments on this device (they sync like the rest of the job), issuing
 // them (the cloud gives the number), publishing client links, and the live lists the screens read.
 import { useCallback, useEffect, useState } from "react";
+import { missingNewArgs } from "./clientApproval";
 import { db, getAllDocs, getProjectDocs, newId, nowIso, put, remove } from "./db";
 import { buildDocSnapshot, documentUrl, formatDocNumber, snapshotHash, today, withTotals, type DocSnapshot } from "./documents";
 import { msg, t } from "./i18n";
@@ -288,6 +289,9 @@ export interface PublicDoc {
   validUntil: string | null;
   respondedAt: string | null;
   signerName: string | null;
+  /** Approved quotes: the client's signature (PNG data URL) and how they said they'd pay. Missing before 20261217002000. */
+  signature?: string | null;
+  paymentMethod?: string | null;
   clientNote: string | null;
   paidAt: string | null;
   expired: boolean;
@@ -327,8 +331,11 @@ export async function confirmOnlinePayment(token: string, session: string): Prom
   }
 }
 
-export async function respondToDoc(token: string, r: { accept: boolean; name: string; signature: string | null; note: string }): Promise<PublicDoc> {
-  const { data, error } = await cloud().rpc("respond_document", { p_token: token, p_accept: r.accept, p_name: r.name, p_signature: r.signature, p_note: r.note });
+export async function respondToDoc(token: string, r: { accept: boolean; name: string; signature: string | null; note: string; paymentMethod?: string | null }): Promise<PublicDoc> {
+  const args = { p_token: token, p_accept: r.accept, p_name: r.name, p_signature: r.signature, p_note: r.note };
+  let { data, error } = await cloud().rpc("respond_document", { ...args, p_payment_method: r.paymentMethod ?? null });
+  // A server still without the payment-method argument: answer without it rather than fail.
+  if (error && missingNewArgs(error.message)) ({ data, error } = await cloud().rpc("respond_document", args));
   if (error) throw new Error(error.message);
   return data as PublicDoc;
 }

@@ -328,6 +328,7 @@ export interface ApprovedProposal {
   accepted_total: number | null;
   client_note: string | null;
   responded_at: string | null;
+  payment_method?: string | null;
 }
 
 /**
@@ -414,6 +415,7 @@ export function quoteFromProposal(base: SalesDoc, row: ApprovedProposal, catalog
         chosenOptions: [...chosen],
         clientNote: row.client_note,
         total: row.accepted_total,
+        ...(row.payment_method ? { paymentMethod: row.payment_method } : {}),
       },
     },
   });

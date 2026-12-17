@@ -1,6 +1,7 @@
 // Transactional email templates. Pure functions → { subject, html, text }: no network, no browser APIs, so they're
 // easy to test and render. HTML is table-based with inline styles (Gmail, Outlook, iOS Mail), declares light + dark
 // colour schemes, and every piece of user content goes through esc(). Links are only ever http(s).
+import { clientPayLabel } from "./clientApproval";
 import { parseClientNote } from "./proposal";
 import { PRODUCT_NAME } from "./plans";
 import { formatCode, ROLE_INFO } from "./teamLogic";
@@ -394,6 +395,8 @@ export interface ProposalResponseEmail {
   /** client_note as stored (a plan review may pack pinned comments into it). */
   note?: string | null;
   respondedAt?: string | null;
+  /** How the client said they'd pay (clientApproval.ts). */
+  paymentMethod?: string | null;
   jobUrl: string;
 }
 
@@ -431,6 +434,7 @@ export function proposalResponseEmail(o: ProposalResponseEmail): EmailContent {
   ];
   if (!review && accepted) {
     if (typeof o.total === "number" && Number.isFinite(o.total)) rows.push(["Accepted total", money(o.total, o.currency || "USD")]);
+    if (clientPayLabel(o.paymentMethod)) rows.push(["Paying by", clientPayLabel(o.paymentMethod)!]);
     rows.push(["Options chosen", (o.acceptedOptions ?? []).length ? (o.acceptedOptions ?? []).map((x) => line(x, 120)).join("\n") : "None"]);
   }
   if (review && !accepted) rows.push(["Pins on the plan", String(pins.length)]);
@@ -440,7 +444,7 @@ export function proposalResponseEmail(o: ProposalResponseEmail): EmailContent {
       ? "Next: send them the priced proposal for this layout."
       : "Open the job to see their pins on the plan, update it and send a new version."
     : accepted
-      ? "Open the job to see the signed proposal, then schedule the work and send the deposit invoice."
+      ? "Open the job to see the signed proposal and the deposit invoice drafted for you, then schedule the work."
       : "Open the job to see their answer.";
 
   const out: Block[] = [blocks.heading(heading), blocks.para(...intro), blocks.details(rows)];
@@ -702,6 +706,7 @@ export interface DocumentResponseEmail {
   currency?: string;
   note?: string | null;
   respondedAt?: string | null;
+  paymentMethod?: string | null;
   url: string;
   companyName?: string | null;
 }
@@ -721,10 +726,11 @@ export function documentResponseEmail(o: DocumentResponseEmail): EmailContent {
       [accepted ? "Signed by" : "Answered by", line(o.signerName, 80)],
       ["Total", typeof o.total === "number" ? money(o.total, o.currency || "USD") : ""],
       [accepted ? "Accepted on" : "Answered on", fmtDate(o.respondedAt)],
+      ...(accepted && clientPayLabel(o.paymentMethod) ? [["Paying by", clientPayLabel(o.paymentMethod)!] as [string, string]] : []),
     ]),
   ];
   if (o.note?.trim()) out.push(blocks.quote("Note from the client", o.note.trim().slice(0, 4000)));
-  out.push(blocks.para(accepted ? "Next: create the deposit invoice from the quote and schedule the work." : "Open the job to see their answer."), blocks.button(`Open in ${PRODUCT_NAME}`, o.url));
+  out.push(blocks.para(accepted ? "Next: check the deposit invoice drafted for you (when the quote has a deposit), send it, and schedule the work." : "Open the job to see their answer."), blocks.button(`Open in ${PRODUCT_NAME}`, o.url));
   return layout({
     subject: `${accepted ? "Accepted" : "Declined"}: ${name} — ${job}`,
     preheader: `${who} ${accepted ? "accepted" : "declined"} ${name}.`,
@@ -884,4 +890,50 @@ export function authEmailTemplates(): Record<string, { subject: string; html: st
       blocks.small("The code works once and expires soon. If you didn't ask for it, change your password."),
     ]),
   };
+}
+
+// ---------------------------------------------------------------- to the client: your signed copy
+
+export interface ClientApprovedCopyEmail {
+  companyName?: string | null;
+  /** "Quote Q-0012" or the proposal title. */
+  name: string;
+  signerName?: string | null;
+  total?: number | null;
+  currency?: string;
+  deposit?: number | null;
+  paymentMethod?: string | null;
+  respondedAt?: string | null;
+  /** The link they signed on: it shows the approved copy and downloads it as a signed PDF. */
+  url: string;
+}
+
+/** To the client, right after they approve and sign: a record of what they approved and where their signed copy is. */
+export function clientApprovedCopyEmail(o: ClientApprovedCopyEmail): EmailContent {
+  const company = line(o.companyName) || "the company";
+  const name = line(o.name, 120) || "Quote";
+  const cur = o.currency || "USD";
+  const rows: [string, string][] = [
+    ["Approved", name],
+    ["Signed by", line(o.signerName, 80)],
+    ["Date", fmtDate(o.respondedAt)],
+    ["Total", typeof o.total === "number" && Number.isFinite(o.total) ? money(o.total, cur) : ""],
+  ];
+  if (typeof o.deposit === "number" && o.deposit > 0) rows.push(["Deposit due", money(o.deposit, cur)]);
+  if (clientPayLabel(o.paymentMethod) && o.paymentMethod !== "unsure") rows.push(["Paying by", clientPayLabel(o.paymentMethod)!]);
+  const out: Block[] = [
+    blocks.heading("Thank you for approving"),
+    blocks.para("This confirms you approved and signed ", { b: name }, ` from ${company}.`),
+    blocks.details(rows),
+    blocks.para(`${company} will be in touch to schedule the work${typeof o.deposit === "number" && o.deposit > 0 ? " and send the deposit invoice" : ""}.`),
+    blocks.button("View or download your signed copy", o.url),
+    blocks.small("Questions? Just reply to this email."),
+  ];
+  return layout({
+    subject: `Approved: ${name} — ${company}`,
+    preheader: `Your signed copy of ${name}.`,
+    company: line(o.companyName),
+    blocks: out,
+    footer: `Sent on behalf of ${company} with ${PRODUCT_NAME}.`,
+  });
 }

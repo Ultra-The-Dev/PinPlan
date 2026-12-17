@@ -11,6 +11,7 @@ import { normalizeDocSettings } from "@/lib/documents";
 import { useEditor } from "@/lib/store";
 import { isMoneyStep, MONEY_STEPS, type MoneyStep } from "@/lib/tabRoutes";
 import { useApprovedProposalQuote } from "../documents/useApprovedProposalQuote";
+import { useAutoDepositInvoice } from "../documents/useAutoDepositInvoice";
 import { useJobNav } from "../nav/useJobNav";
 import { tourAnchor } from "@/lib/tour/anchors";
 
@@ -43,6 +44,7 @@ export default function MoneyTab({ step: asked }: { step?: string | null }) {
   const ds = useMemo(() => liveDocSettings ?? normalizeDocSettings(settings?.documents, settings?.pricing.currency), [liveDocSettings, settings]);
   const { docs } = useJobDocs(project?.id);
   useApprovedProposalQuote(docs, ds);
+  useAutoDepositInvoice(docs, ds);
   return (
     <div className="flex h-full flex-col">
       <nav className="flex shrink-0 gap-1 overflow-x-auto border-b border-slate-200 bg-white px-3 sm:justify-center sm:px-6" aria-label={t("Money steps")}>

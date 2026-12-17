@@ -685,6 +685,93 @@ body:has(.cp) {
   background: var(--cp-brand-tint);
   border-color: var(--cp-action-edge);
 }
+/* Accept and sign: how the client will pay (radio cards) and the change disclaimer above the signature. */
+.cp-paygrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.cp-paychoice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--cp-rule);
+  border-radius: 4px;
+  cursor: pointer;
+  background: #fff;
+}
+.cp-paychoice input {
+  margin-top: 3px;
+  accent-color: var(--cp-action);
+}
+.cp-paychoice[data-on="true"] {
+  background: var(--cp-brand-tint);
+  border-color: var(--cp-action-edge);
+}
+.cp-paychoice strong {
+  display: block;
+  font-size: 0.9375rem;
+}
+.cp-paychoice small {
+  display: block;
+  color: var(--cp-pencil);
+  font-size: 0.8125rem;
+}
+.cp-disclaimer {
+  margin-block: 20px;
+  padding: 14px 16px;
+  border-left: 3px solid var(--cp-warn-rule);
+  background: var(--cp-warn-bg);
+  color: var(--cp-text);
+  font-size: 0.9375rem;
+  white-space: pre-line;
+}
+.cp-disclaimer strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--cp-ink);
+}
+/* At a glance: the price in a few numbers, before the lines. */
+.cp-glance {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  margin-top: 16px;
+  background: var(--cp-hair);
+  border: 1px solid var(--cp-hair);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.cp-glance > div {
+  flex: 1 1 130px;
+  background: #fff;
+  padding: 12px 14px;
+}
+.cp-glance dt {
+  font-size: 0.8125rem;
+  color: var(--cp-pencil);
+}
+.cp-glance dd {
+  margin-top: 2px;
+  font-size: 1.125rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.cp-glance .cp-glance-key {
+  background: var(--cp-brand-tint);
+}
+.cp-part + .cp-part {
+  margin-top: 28px;
+}
+.cp-part-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 4px;
+}
 .cp-actions {
   margin-top: 20px;
   display: flex;

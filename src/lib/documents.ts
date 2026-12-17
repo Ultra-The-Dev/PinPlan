@@ -1,6 +1,7 @@
 // Quotes, invoices and credit notes: totals, statuses, numbering, A/R aging, CSV and the client snapshot.
 // Pure (no browser, database or network) so the web app, the server and tests share it; the iPad app mirrors it
 // (see docs/documents.md). Money is rounded to cents half away from zero, like the estimate (`money`).
+import { clientPayMethodOf, DEFAULT_CHANGE_TERMS } from "./clientApproval";
 import { msg, t } from "./i18n";
 import { money } from "./estimate";
 import type {
@@ -811,7 +812,13 @@ function invoiceFromQuoteOnly(quote: SalesDoc, how: InvoiceMode, input: { id: st
     terms: s.kinds.invoice.terms || quote.terms || "",
     footer: s.kinds.invoice.footer,
     // A new invoice shows each section's subtotal unless the quote turned it off (quotes from before the option: on).
-    options: { ...(withoutBilling(quote.options) ?? {}), requireSignature: false, sectionSubtotals: quote.options?.sectionSubtotals ?? true },
+    options: {
+      ...(withoutBilling(quote.options) ?? {}),
+      requireSignature: false,
+      sectionSubtotals: quote.options?.sectionSubtotals ?? true,
+      // How the client said they'd pay when approving: the invoice shows them those payment details first.
+      ...(clientPayMethodOf(quote) ? { clientPayMethod: clientPayMethodOf(quote) } : {}),
+    },
     invoiceType: "standard",
     billedPct: null,
   };
@@ -1155,6 +1162,11 @@ export interface DocSnapshot {
   payment: DocumentSettings["payment"];
   plansUrl: string | null;
   requireSignature: boolean;
+  /** Quotes: the change-order disclaimer shown above the signature, and whether the client picks how they'll pay. */
+  changeTerms?: string;
+  askPaymentMethod?: boolean;
+  /** Invoices: how the client said they'd pay (clientApproval.ts). */
+  clientPayMethod?: string;
   invoiceType: SalesDoc["invoiceType"];
   createdAt: string;
 }
@@ -1195,6 +1207,8 @@ export function buildDocSnapshot(doc: SalesDoc, input: { settings: DocumentSetti
     payment: doc.kind === "invoice" ? s.payment : { instructions: "", bank: "", zelle: "", checkPayable: "", payUrl: "" },
     plansUrl: doc.options?.plansUrl ?? null,
     requireSignature: doc.kind === "quote" && (doc.options?.requireSignature ?? s.signatureOnQuotes),
+    ...(doc.kind === "quote" ? { changeTerms: s.changeTerms ?? DEFAULT_CHANGE_TERMS, askPaymentMethod: s.askPaymentMethod !== false } : {}),
+    ...(doc.kind === "invoice" && clientPayMethodOf(doc) ? { clientPayMethod: clientPayMethodOf(doc)! } : {}),
     invoiceType: doc.invoiceType ?? null,
     createdAt: input.now,
   };
@@ -1202,7 +1216,8 @@ export function buildDocSnapshot(doc: SalesDoc, input: { settings: DocumentSetti
 
 /** A fingerprint of what the client sees, to tell when a published link is out of date. */
 export function snapshotHash(snap: DocSnapshot): string {
-  const { createdAt: _c, number: _n, ...rest } = snap;
+  // The disclaimer and the payment question aren't part of the document itself: changing them doesn't make links out of date.
+  const { createdAt: _c, number: _n, changeTerms: _t, askPaymentMethod: _a, ...rest } = snap;
   const str = JSON.stringify(rest);
   let h = 2166136261;
   for (let i = 0; i < str.length; i++) {

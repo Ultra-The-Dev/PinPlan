@@ -2,8 +2,8 @@
 // quote from its link. The server emails whoever published the link, once. Anyone holding the link can call it, so it
 // says nothing: 200 when an email went out, 204 when there was nothing to send, never any details.
 import { createHash } from "node:crypto";
-import type { DocSnapshot } from "@/lib/documents";
-import { documentResponseEmail } from "@/lib/emailTemplates";
+import { documentUrl, type DocSnapshot } from "@/lib/documents";
+import { clientApprovedCopyEmail, documentResponseEmail } from "@/lib/emailTemplates";
 import { logNotification } from "@/lib/server/sendGuard";
 import { appOrigin, clientIpKey, emailConfigured, rateLimiter, sendEmail, validEmail } from "@/lib/server/email";
 import { readJsonLimited } from "@/lib/server/readBody";
@@ -32,6 +32,7 @@ interface DocRow {
   signer_name: string | null;
   client_note: string | null;
   responded_at: string | null;
+  payment_method?: string | null;
 }
 
 export async function POST(req: Request) {
@@ -79,7 +80,11 @@ export async function POST(req: Request) {
   let doc: DocRow | undefined;
   let to: string | null = null;
   try {
-    const d = await serviceFetch(`/rest/v1/sales_documents?id=eq.${encodeURIComponent(link.document_id)}&select=status,number,total,currency,signer_name,client_note,responded_at`);
+    const read = (select: string) => serviceFetch(`/rest/v1/sales_documents?id=eq.${encodeURIComponent(link.document_id)}&select=${select}`);
+    const cols = "status,number,total,currency,signer_name,client_note,responded_at";
+    // payment_method arrived with 20261217002000_client_payment_method.sql: a database without it still notifies.
+    let d = await read(`${cols},payment_method`);
+    if (d.status === 400) d = await read(cols);
     doc = d.ok ? ((await d.json()) as DocRow[])[0] : undefined;
     to = (await getAuthUser(link.owner_id))?.email ?? null;
   } catch {
@@ -100,6 +105,7 @@ export async function POST(req: Request) {
     currency: doc.currency,
     note: doc.client_note,
     respondedAt: doc.responded_at,
+    paymentMethod: doc.payment_method,
     // Client links are quotes: open it on the Money tab's Quote step.
     url: `${origin}${jobHref(link.project_id, "money", { step: "quote", doc: link.document_id })}`,
     companyName: s.business?.name,
@@ -117,5 +123,27 @@ export async function POST(req: Request) {
     return Response.json({ ok: false }, { status: 502 });
   }
   await logNotification(link.owner_id, to, sent.id);
+  // The client's own record: what they approved and the link to their signed copy (replies go to the company).
+  if (doc.status === "accepted" && validEmail(clientEmail)) {
+    const copy = clientApprovedCopyEmail({
+      companyName: s.business?.name,
+      name: [s.title || "Quote", doc.number ?? s.number].filter(Boolean).join(" "),
+      signerName: doc.signer_name,
+      total: doc.total,
+      currency: doc.currency,
+      deposit: s.totals?.deposit ?? null,
+      paymentMethod: doc.payment_method,
+      respondedAt: doc.responded_at,
+      url: documentUrl(origin, token),
+    });
+    const toClient = await sendEmail({
+      to: clientEmail,
+      ...copy,
+      replyTo: validEmail(s.business?.email?.trim() ?? "") ? s.business.email.trim() : to,
+      idempotencyKey: `document-client-copy/${createHash("sha256").update(token).digest("hex").slice(0, 40)}`,
+      tags: { type: "client_signed_copy" },
+    });
+    if (toClient.ok) await logNotification(link.owner_id, clientEmail, toClient.id);
+  }
   return Response.json({ ok: true });
 }

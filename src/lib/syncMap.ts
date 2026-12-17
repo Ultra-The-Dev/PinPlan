@@ -285,6 +285,7 @@ export const TABLES: Record<SyncTable, TableSpec> = {
       respondedAt: "responded_at",
       signerName: "signer_name",
       signature: "signature",
+      paymentMethod: "payment_method",
       clientNote: "client_note",
       paidAt: "paid_at",
       voidedAt: "voided_at",

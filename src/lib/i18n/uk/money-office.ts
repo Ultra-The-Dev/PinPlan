@@ -1020,6 +1020,14 @@ const dict: Dictionary = {
   "Charge sales tax on labor": "Нараховувати податок з продажу на роботу",
   "Sales tax applies to the line": "До рядка застосовується податок з продажу",
   "Two lines, taxed and untaxed: {pct}% of {subtotal} = {amount} before tax.": "Два рядки, з податком і без: {pct}% від {subtotal} = {amount} без податку.",
+  "Paying by: {method}": "Спосіб оплати: {method}",
+  "Ask how they'll pay when they approve (Zelle, cash, wire, check)": "Питати під час затвердження, як клієнт платитиме (Zelle, готівка, переказ, чек)",
+  "Changes disclaimer (shown above the client's signature)": "Застереження про зміни (над підписом клієнта)",
+  "Clients see it in English. Leave it empty to show none.": "Клієнти бачать його англійською. Залиште порожнім, щоб не показувати.",
+  "Use the standard wording": "Повернути стандартний текст",
+  "The client approved — a deposit invoice is drafted for you to check and send": "Клієнт затвердив — чернетка рахунку на аванс готова, перевірте й надішліть",
+  "Wire / bank transfer": "Банківський переказ",
+  "Not sure yet": "Ще не вирішив",
 };
 
 export default dict;

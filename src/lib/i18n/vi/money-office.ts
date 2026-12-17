@@ -936,6 +936,14 @@ const dict: Dictionary = {
   "Charge sales tax on labor": "Tính thuế bán hàng cho nhân công",
   "Sales tax applies to the line": "Thuế bán hàng áp dụng cho dòng này",
   "Two lines, taxed and untaxed: {pct}% of {subtotal} = {amount} before tax.": "Hai dòng, chịu thuế và không chịu thuế: {pct}% của {subtotal} = {amount} trước thuế.",
+  "Paying by: {method}": "Thanh toán bằng: {method}",
+  "Ask how they'll pay when they approve (Zelle, cash, wire, check)": "Hỏi khách sẽ thanh toán thế nào khi duyệt (Zelle, tiền mặt, chuyển khoản, séc)",
+  "Changes disclaimer (shown above the client's signature)": "Lưu ý về thay đổi (phía trên chữ ký của khách)",
+  "Clients see it in English. Leave it empty to show none.": "Khách hàng xem bằng tiếng Anh. Để trống để không hiển thị.",
+  "Use the standard wording": "Dùng nội dung chuẩn",
+  "The client approved — a deposit invoice is drafted for you to check and send": "Khách đã duyệt — hóa đơn đặt cọc nháp đã sẵn sàng để kiểm tra và gửi",
+  "Wire / bank transfer": "Chuyển khoản ngân hàng",
+  "Not sure yet": "Chưa chắc",
 };
 
 export default dict;

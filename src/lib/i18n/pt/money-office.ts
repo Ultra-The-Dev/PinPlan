@@ -999,6 +999,14 @@ const moneyOffice: Dictionary = {
   "Charge sales tax on labor": "Cobrar imposto sobre a mão de obra",
   "Sales tax applies to the line": "O imposto sobre vendas se aplica à linha",
   "Two lines, taxed and untaxed: {pct}% of {subtotal} = {amount} before tax.": "Duas linhas, com e sem imposto: {pct}% de {subtotal} = {amount} antes do imposto.",
+  "Paying by: {method}": "Vai pagar com: {method}",
+  "Ask how they'll pay when they approve (Zelle, cash, wire, check)": "Perguntar como vai pagar ao aprovar (Zelle, dinheiro, transferência, cheque)",
+  "Changes disclaimer (shown above the client's signature)": "Aviso sobre alterações (acima da assinatura do cliente)",
+  "Clients see it in English. Leave it empty to show none.": "Os clientes veem em inglês. Deixe vazio para não mostrar.",
+  "Use the standard wording": "Usar o texto padrão",
+  "The client approved — a deposit invoice is drafted for you to check and send": "O cliente aprovou: uma fatura de sinal está em rascunho para revisar e enviar",
+  "Wire / bank transfer": "Transferência bancária",
+  "Not sure yet": "Ainda não sei",
 };
 
 export default moneyOffice;

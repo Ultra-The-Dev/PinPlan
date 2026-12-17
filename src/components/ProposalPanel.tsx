@@ -1,6 +1,7 @@
 "use client";
 // Installer side of client quotes: send the job's pricing as a link (the client reviews the plans, picks options, signs
 // and approves), see when it's opened and answered. An approval becomes the job's approved quote, ready to bill.
+import { clientPayLabel } from "@/lib/clientApproval";
 import { Ban, Check, Copy, ExternalLink, FileSignature, HandCoins, Mail, RefreshCw, Share2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -166,6 +167,7 @@ export default function ProposalPanel({ estimate, takeoff, pricing, openForm = 0
           buildSnapshot({
             project, sheets, catalog, takeoff, estimate, business: settings.business, currency: pricing.currency, taxPct: pricing.taxPct,
             title: title.trim() || `Quote — ${project.address || project.clientName || "your project"}`, message, validDays: n(validValue), detail, depositPct: n(depositValue), images, origin: window.location.origin,
+            changeTerms: ds.changeTerms, askPaymentMethod: ds.askPaymentMethod, laborMode: pricing.laborMode,
           }),
       });
       for (const id of open) await revokeProposal(id).catch(() => undefined);
@@ -233,6 +235,7 @@ export default function ProposalPanel({ estimate, takeoff, pricing, openForm = 0
                 )}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {safeSignature(r.signature) && <img src={safeSignature(r.signature)!} alt={t("Signature of {name}", { name: r.client_name ?? "" })} className="h-14 rounded bg-white ring-1 ring-slate-200" />}
+                {clientPayLabel(r.payment_method) && <p className="text-xs text-slate-600">{t("Paying by: {method}", { method: t(clientPayLabel(r.payment_method)!) })}</p>}
                 {r.client_note && <p className="text-xs text-slate-500">{t("Note: “{note}”", { note: r.client_note })}</p>}
                 {q ? (
                   <div className="flex flex-wrap items-center gap-2 pt-1">

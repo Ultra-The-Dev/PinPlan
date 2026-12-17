@@ -876,6 +876,14 @@ const moneyOffice: Dictionary = {
   "Charge sales tax on labor": "对人工收取销售税",
   "Sales tax applies to the line": "此行适用销售税",
   "Two lines, taxed and untaxed: {pct}% of {subtotal} = {amount} before tax.": "两行（计税和不计税）：{subtotal} 的 {pct}% = {amount}（税前）。",
+  "Paying by: {method}": "付款方式：{method}",
+  "Ask how they'll pay when they approve (Zelle, cash, wire, check)": "客户批准时询问付款方式（Zelle、现金、电汇、支票）",
+  "Changes disclaimer (shown above the client's signature)": "变更声明（显示在客户签名上方）",
+  "Clients see it in English. Leave it empty to show none.": "客户看到的是英文。留空则不显示。",
+  "Use the standard wording": "使用标准措辞",
+  "The client approved — a deposit invoice is drafted for you to check and send": "客户已批准——定金发票草稿已生成，请检查后发送",
+  "Wire / bank transfer": "电汇 / 银行转账",
+  "Not sure yet": "还不确定",
 };
 
 export default moneyOffice;

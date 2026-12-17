@@ -1,5 +1,6 @@
 // Client proposals: a frozen snapshot of the estimate (plus marked-up plan images) that a client opens by link,
 // picks optional items, signs and accepts. The same JSON is written by the iPad app (Proposal.swift).
+import { DEFAULT_CHANGE_TERMS } from "./clientApproval";
 import type { Estimate, ComputedLine } from "./estimate";
 import type { LegendItem } from "./legend";
 import type { Takeoff } from "./takeoff";
@@ -40,6 +41,12 @@ export interface ProposalSnapshot {
   detail: "lines" | "sections";
   depositPct: number | null;
   terms: string;
+  /** Shown above the signature (accept and sign). Absent (older links, the iPad app) = the default wording. */
+  changeTerms?: string;
+  /** Ask the client how they'll pay. Absent = yes. */
+  askPaymentMethod?: boolean;
+  /** "separate": the price shows Material and Labor parts; absent or "combined": one list. */
+  laborMode?: "combined" | "separate";
   business: Pick<BusinessSettings, "name" | "address" | "phone" | "email" | "website" | "tagline" | "logo" | "brandColor" | "accentColor" | "serviceArea">;
   client: { name: string; email: string; phone: string; address: string };
   /** Headline counts ("8 cameras", "120 LF of LED"). */
@@ -82,6 +89,9 @@ export function buildSnapshot(input: {
   detail: ProposalSnapshot["detail"];
   depositPct: number | null;
   terms?: string;
+  changeTerms?: string;
+  askPaymentMethod?: boolean;
+  laborMode?: "combined" | "separate";
   /** Image URL per sheet id (uploaded plan renders); missing → no image. */
   images?: Record<string, string>;
   /** Site address, to turn a logo path like "/brand/logo.png" into a full URL. */
@@ -145,6 +155,8 @@ export function buildSnapshot(input: {
     detail: input.detail,
     depositPct: !review && input.depositPct && input.depositPct > 0 && input.depositPct < 100 ? input.depositPct : null,
     terms: review ? "" : (input.terms ?? input.business.estimateTerms ?? ""),
+    ...(review ? {} : { changeTerms: input.changeTerms ?? DEFAULT_CHANGE_TERMS, askPaymentMethod: input.askPaymentMethod !== false }),
+    ...(!review && input.laborMode === "separate" ? { laborMode: "separate" as const } : {}),
     business: {
       name: input.business.name,
       address: input.business.address,

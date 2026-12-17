@@ -1,6 +1,7 @@
 "use client";
 // Edit a quote / invoice / credit note: client, dates, lines, discounts, taxes, notes; live preview; issue, link, email,
 // PDF, payments, conversions. Saves on this device as you type (and syncs like the rest of the job).
+import { clientPayLabel, clientPayMethodOf } from "@/lib/clientApproval";
 import {
   ArrowLeft,
   Ban,
@@ -24,7 +25,10 @@ import {
   Undo2,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { jobHref } from "@/lib/tabRoutes";
+import { useBilldu } from "@/lib/useBilldu";
 import { apiFetch } from "@/lib/api";
 import { DOCS_EVENT, deleteDraft, issueDoc, linkIsStale, markSent, publishLink, recordPayment, saveDoc, voidDoc, voidPayment } from "@/lib/docActions";
 import { buildDocSnapshot, clientDirectory, displayStatus, docName, documentTotals, documentUrl, dueDateFor, formatDocDate, formatDocMoney, invoicesFromQuote, lineId, PAYMENT_METHODS, PAYMENT_TERMS, payUrl, termsLabel, today, wasSent, type InvoiceMode } from "@/lib/documents";
@@ -91,6 +95,7 @@ export default function DocEditor({ doc, payments, allDocs, settings, business, 
         respondedAt: doc.respondedAt,
         signerName: doc.signerName,
         signature: doc.signature,
+        paymentMethod: doc.paymentMethod,
         clientNote: doc.clientNote,
         amountPaid: doc.amountPaid,
         balanceDue: doc.balanceDue,
@@ -147,6 +152,8 @@ export default function DocEditor({ doc, payments, allDocs, settings, business, 
   const signature = safeSignature(draft.signature ?? approval?.signature ?? null);
   const respondedAt = draft.respondedAt ?? approval?.respondedAt ?? null;
   const clientNote = draft.clientNote ?? approval?.clientNote ?? null;
+  const payBy = clientPayLabel(clientPayMethodOf(draft));
+  const billdu = useBilldu();
   const signed = isQuote && draft.status === "accepted" && !!respondedAt;
   const locked = draft.status === "void" || signed;
   const kindLabel = settings.kinds[draft.kind].label;
@@ -234,7 +241,7 @@ export default function DocEditor({ doc, payments, allDocs, settings, business, 
         snap,
         live: { status: draft.status, number: draft.number, amountPaid: draft.amountPaid, balanceDue: draft.balanceDue, paidAt: draft.paidAt },
         payLink: pay,
-        signature: signature ? { name: signerName, image: signature, at: respondedAt } : null,
+        signature: signature ? { name: signerName, image: signature, at: respondedAt, paymentMethod: clientPayMethodOf(draft) } : null,
       });
       downloadBlob(blob, `${slug(draft.number || `${kindLabel}-${project.address || project.clientName}`)}.pdf`);
     });
@@ -364,11 +371,17 @@ export default function DocEditor({ doc, payments, allDocs, settings, business, 
               {respondedAt ? ` ${t("on {date}", { date: fmtDate(respondedAt) })}` : ` ${t("(marked by the office)")}`}
               {approval?.source === "proposal" ? ` ${t("on the client link")}` : ""}
             </div>
+            {payBy && <div className="mt-0.5">{t("Paying by: {method}", { method: t(payBy) })}</div>}
             {clientNote && <div className="mt-0.5">“{clientNote}”</div>}
             {signed && <div className="mt-0.5 text-xs text-emerald-800/80">{t("The approved copy can’t be edited. Duplicate it to make changes.")}</div>}
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {signature && <img src={signature} alt={t("Signature of {name}", { name: signerName ?? t("the client") })} className="h-12 rounded bg-white ring-1 ring-emerald-200" />}
+          {billdu && (
+            <Link href={`${jobHref(project.id, "money", { step: "pricing" })}#billdu`} className="btn btn-sm">
+              <Send /> {t("Send to Billdu")}
+            </Link>
+          )}
           {!billedYet && depositAmount ? (
             <button className="btn btn-sm btn-brand" onClick={() => actions.convert(draft, "deposit")}>
               <HandCoins /> {t("Bill the deposit ({amount})", { amount: money(depositAmount) })}

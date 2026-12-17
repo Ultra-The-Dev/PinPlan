@@ -1,6 +1,7 @@
 "use client";
 // Settings → Invoicing: titles, numbering, terms, taxes, payment details, layout and reminders for quotes, invoices and
 // credit notes. Shared by the whole company (saved to the cloud when signed in).
+import { DEFAULT_CHANGE_TERMS } from "@/lib/clientApproval";
 import { Plus, Save, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { localNextNumber, setLocalNextNumber } from "@/lib/docActions";
@@ -308,6 +309,21 @@ export default function DocSettingsPanel() {
         </label>
         <label className="flex items-center gap-2 text-sm sm:col-span-3">
           <input type="checkbox" className="accent-brand-600" checked={s.signatureOnQuotes} onChange={(e) => set({ signatureOnQuotes: e.target.checked })} /> {t("Clients sign to approve quotes online")}
+        </label>
+        <label className="flex items-center gap-2 text-sm sm:col-span-3">
+          <input type="checkbox" className="accent-brand-600" checked={s.askPaymentMethod !== false} onChange={(e) => set({ askPaymentMethod: e.target.checked })} /> {t("Ask how they'll pay when they approve (Zelle, cash, wire, check)")}
+        </label>
+        <label className="block sm:col-span-3">
+          <span className="label">{t("Changes disclaimer (shown above the client's signature)")}</span>
+          <textarea className="input min-h-24" value={s.changeTerms ?? DEFAULT_CHANGE_TERMS} onChange={(e) => set({ changeTerms: e.target.value })} />
+          <span className="mt-1 flex items-center gap-3 text-xs text-slate-500">
+            {t("Clients see it in English. Leave it empty to show none.")}
+            {(s.changeTerms ?? DEFAULT_CHANGE_TERMS) !== DEFAULT_CHANGE_TERMS && (
+              <button type="button" className="font-medium text-brand-600 hover:underline" onClick={() => set({ changeTerms: DEFAULT_CHANGE_TERMS })}>
+                {t("Use the standard wording")}
+              </button>
+            )}
+          </span>
         </label>
       </div>
 

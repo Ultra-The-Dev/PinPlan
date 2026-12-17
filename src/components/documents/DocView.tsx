@@ -1,5 +1,6 @@
 // A quote / invoice / credit note as the client sees it (the client link, and the live preview in the editor).
 // Renders a DocSnapshot in one of three looks: classic, modern, compact. No browser APIs: safe to prerender.
+import { clientPayLabel, shownPayment } from "@/lib/clientApproval";
 import { clientTheme } from "@/lib/clientTheme";
 import { docRows, formatDocDate, formatDocMoney, lineAmounts, subtotalLabel, type DocSnapshot } from "@/lib/documents";
 import { fmtPct } from "@/lib/percent";
@@ -35,6 +36,8 @@ export default function DocView({
 }) {
   const money = (n: number) => formatDocMoney(n, snap.currency, snap.locale);
   const date = (d: string | null | undefined) => formatDocDate(d, snap.locale);
+  const payment = shownPayment(snap.payment, snap.clientPayMethod);
+  const chosePay = snap.clientPayMethod && snap.clientPayMethod !== "unsure" ? clientPayLabel(snap.clientPayMethod) : null;
   // Contrast-checked colours from the company's brand (src/lib/clientTheme.ts): `brand` for rules and fills,
   // `ink` wherever the brand colour is text, so a pale brand (yellow, sky blue) stays readable.
   const theme = clientTheme(snap.business.brandColor, snap.business.accentColor);
@@ -245,29 +248,30 @@ export default function DocView({
           </section>
         )}
 
-        {isInvoice && (snap.payment.instructions || snap.payment.bank || snap.payment.zelle || snap.payment.checkPayable || payLink) && balance > 0 && live?.status !== "void" && (
+        {isInvoice && (payment.instructions || payment.bank || payment.zelle || payment.checkPayable || payLink) && balance > 0 && live?.status !== "void" && (
           <section className="mt-7 rounded-xl p-4 ring-1 ring-slate-200">
             <div className="mb-2 text-sm font-bold" style={{ color: ink }}>
               How to pay
             </div>
             <div className="space-y-1.5 text-sm text-slate-700">
-              {snap.payment.instructions ? <p className="whitespace-pre-line">{snap.payment.instructions}</p> : null}
-              {snap.payment.bank ? (
+              {chosePay ? <p className="font-semibold">You chose to pay by {chosePay}.</p> : null}
+              {payment.instructions ? <p className="whitespace-pre-line">{payment.instructions}</p> : null}
+              {payment.bank ? (
                 <p className="whitespace-pre-line">
                   <span className="font-semibold">Bank transfer / ACH: </span>
-                  {snap.payment.bank}
+                  {payment.bank}
                 </p>
               ) : null}
-              {snap.payment.zelle ? (
+              {payment.zelle ? (
                 <p>
                   <span className="font-semibold">Zelle: </span>
-                  {snap.payment.zelle}
+                  {payment.zelle}
                 </p>
               ) : null}
-              {snap.payment.checkPayable ? (
+              {payment.checkPayable ? (
                 <p>
                   <span className="font-semibold">Checks payable to: </span>
-                  {snap.payment.checkPayable}
+                  {payment.checkPayable}
                 </p>
               ) : null}
               {number ? <p className="text-xs text-slate-500">Please include {number} with your payment.</p> : null}

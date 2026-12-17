@@ -10,6 +10,8 @@ import { notifyProposalResponse } from "@/lib/emailClient";
 import { fetchPublicProposal, respondToProposal, type PublicProposal } from "@/lib/proposalCloud";
 import { supabaseConfigured } from "@/lib/supabase";
 import SignaturePad from "./SignaturePad";
+import { ChangeTerms, PaidByNote, PayMethodPicker } from "./client/ApproveExtras";
+import { changeTermsOf, type ClientPayMethod } from "@/lib/clientApproval";
 import { fmtPct } from "@/lib/percent";
 import { ClientLoading, ClientNotice, ClientPage, ContactFooter, Cover, Dock, Letterhead, PrintButton, scrollToId, TitleBlock, type TbCell } from "./client/ClientPage";
 
@@ -144,6 +146,7 @@ export default function ClientProposal() {
   const [name, setName] = useState("");
   const [signature, setSignature] = useState<string | null>(null);
   const [agree, setAgree] = useState(false);
+  const [payBy, setPayBy] = useState<ClientPayMethod | null>(null);
   const [declining, setDeclining] = useState(false);
   const [note, setNote] = useState("");
   const [pins, setPins] = useState<ClientPin[]>([]);
@@ -178,13 +181,27 @@ export default function ClientProposal() {
   const options = s.lines.filter((l) => l.optional);
   const groups = (Object.keys(GROUP_LABELS) as ProposalLine["group"][]).filter((g) => base.some((l) => shownGroup(l) === g));
   const company = s.business.name || "We";
+  const askPay = !review && s.askPaymentMethod !== false;
+  const changeTerms = review ? "" : changeTermsOf(s);
+  // Separate labor: the price shows a Material part and a Labor part, each with its subtotal.
+  const isLabor = (l: ProposalLine) => shownGroup(l) === "labor";
+  const parts: { name: string; groups: ProposalLine["group"][] }[] =
+    s.laborMode === "separate"
+      ? [
+          { name: "Material", groups: groups.filter((g) => g !== "labor") },
+          { name: "Labor", groups: groups.filter((g) => g === "labor") },
+        ].filter((p) => p.groups.length)
+      : [{ name: "", groups }];
+  const partTotal = (gs: ProposalLine["group"][]) => gs.reduce((a, g) => a + (sections.get(g) ?? 0), 0);
+  const materialTotal = base.filter((l) => !isLabor(l)).reduce((a, l) => a + l.total, 0) + options.filter((l) => !isLabor(l) && chosen.includes(l.key)).reduce((a, l) => a + l.total, 0);
+  const laborTotal = totals.subtotal - materialTotal;
   const total = formatMoney(totals.total, cur);
 
   async function respond(accept: boolean) {
     setBusy(true);
     setError(null);
     try {
-      setP(await respondToProposal(token, { accept, name, signature: accept ? signature : null, options: chosen, note: review && !accept ? packClientNote(note, pins) : note }));
+      setP(await respondToProposal(token, { accept, name, signature: accept ? signature : null, options: chosen, note: review && !accept ? packClientNote(note, pins) : note, paymentMethod: accept && askPay ? payBy : null }));
       // Lets the installer know by email (when the server has email set up).
       notifyProposalResponse(token);
       const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -233,7 +250,9 @@ export default function ClientProposal() {
         </strong>{" "}
         {review
           ? `Thank you. ${company} will follow up with pricing for this layout.`
-          : `${company} will be in touch to schedule the work${s.depositPct ? ` and send the ${s.depositPct}% deposit invoice` : ""}. You can print this page for your records.`}
+          : `${company} will be in touch to schedule the work${s.depositPct ? ` and send the ${s.depositPct}% deposit invoice` : ""}.`}
+        {!review && <PaidByNote method={p.paymentMethod} />}
+        {!review && " Use “Print or save PDF” above to keep your signed copy."}
       </p>
     );
   } else if (answered) {
@@ -266,7 +285,7 @@ export default function ClientProposal() {
     );
   }
 
-  const missing = [!name.trim() && "type your name", !signature && "sign", !agree && "tick the box"].filter(Boolean) as string[];
+  const missing = [askPay && !payBy && "choose how you'll pay", !name.trim() && "type your name", !signature && "sign", !agree && "tick the box"].filter(Boolean) as string[];
 
   return (
     <ClientPage brandColor={s.business.brandColor} accentColor={s.business.accentColor}>
@@ -365,11 +384,49 @@ export default function ClientProposal() {
           {!review && (
             <section className="cp-sec">
               <h2 className="cp-h2">Price</h2>
-              <div className="mt-5">
-                {groups.map((g) => (
+              <dl className="cp-glance">
+                {s.laborMode === "separate" && materialTotal > 0 && laborTotal > 0 && (
+                  <>
+                    <div>
+                      <dt>Material</dt>
+                      <dd>{formatMoney(materialTotal, cur)}</dd>
+                    </div>
+                    <div>
+                      <dt>Labor</dt>
+                      <dd>{formatMoney(laborTotal, cur)}</dd>
+                    </div>
+                  </>
+                )}
+                {s.taxPct > 0 && totals.tax > 0 && (
+                  <div>
+                    <dt>Sales tax</dt>
+                    <dd>{formatMoney(totals.tax, cur)}</dd>
+                  </div>
+                )}
+                <div className="cp-glance-key">
+                  <dt>Total</dt>
+                  <dd>{total}</dd>
+                </div>
+                {totals.deposit != null && (
+                  <div>
+                    <dt>Due on approval ({s.depositPct}%)</dt>
+                    <dd>{formatMoney(totals.deposit, cur)}</dd>
+                  </div>
+                )}
+              </dl>
+              <div className="mt-6">
+                {parts.map((part) => (
+                <div key={part.name || "all"} className="cp-part">
+                {part.name && (
+                  <div className="cp-part-head">
+                    <h3 className="cp-h2 !text-xl">{part.name}</h3>
+                    <div className="num font-bold">{formatMoney(partTotal(part.groups), cur)}</div>
+                  </div>
+                )}
+                {part.groups.map((g) => (
                   <div key={g} className="cp-group">
                     <div className="cp-group-head">
-                      <h3 className="cp-h3">{GROUP_LABELS[g]}</h3>
+                      {!(part.groups.length === 1 && (g === "custom" || (part.name === "Labor" && g === "labor"))) && <h3 className="cp-h3">{GROUP_LABELS[g]}</h3>}
                       {s.detail === "sections" && <div className="num font-bold">{formatMoney(sections.get(g) ?? 0, cur)}</div>}
                     </div>
                     <ul className="cp-rows">
@@ -391,6 +448,8 @@ export default function ClientProposal() {
                         ))}
                     </ul>
                   </div>
+                ))}
+                </div>
                 ))}
               </div>
 
@@ -469,6 +528,8 @@ export default function ClientProposal() {
                 <h2 className="cp-h2">{review ? "Does this layout look right?" : "Approve this quote"}</h2>
                 <p className="cp-intro">{review ? "Approve it, or ask for changes: move a camera, add a speaker, anything." : `Sign below to approve the work for ${total}.`}</p>
                 <div className="mt-6">
+                  {askPay && <PayMethodPicker value={payBy} onChange={setPayBy} />}
+                  <ChangeTerms text={changeTerms} />
                   <label className="cp-field block">
                     <span className="cp-label">Your full name</span>
                     <input className="input" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
@@ -485,7 +546,7 @@ export default function ClientProposal() {
                   ) : (
                     <span>
                       I approve the work described above for <strong className="num">{total}</strong>
-                      {s.terms ? " and agree to the terms" : ""}.
+                      {s.terms || changeTerms ? " and agree to the terms above" : ""}.
                     </span>
                   )}
                 </label>

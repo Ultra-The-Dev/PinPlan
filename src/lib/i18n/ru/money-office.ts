@@ -1021,6 +1021,14 @@ const moneyOffice: Dictionary = {
   "Charge sales tax on labor": "Начислять налог с продаж на работу",
   "Sales tax applies to the line": "К строке применяется налог с продаж",
   "Two lines, taxed and untaxed: {pct}% of {subtotal} = {amount} before tax.": "Две строки, с налогом и без: {pct}% от {subtotal} = {amount} без налога.",
+  "Paying by: {method}": "Способ оплаты: {method}",
+  "Ask how they'll pay when they approve (Zelle, cash, wire, check)": "Спрашивать при утверждении, как клиент будет платить (Zelle, наличные, перевод, чек)",
+  "Changes disclaimer (shown above the client's signature)": "Оговорка об изменениях (над подписью клиента)",
+  "Clients see it in English. Leave it empty to show none.": "Клиенты видят её на английском. Оставьте пустым, чтобы не показывать.",
+  "Use the standard wording": "Вернуть стандартный текст",
+  "The client approved — a deposit invoice is drafted for you to check and send": "Клиент утвердил — черновик счёта на аванс готов, проверьте и отправьте",
+  "Wire / bank transfer": "Банковский перевод",
+  "Not sure yet": "Пока не решил",
 };
 
 export default moneyOffice;

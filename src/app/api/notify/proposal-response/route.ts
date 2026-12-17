@@ -3,8 +3,8 @@
 // Anyone holding the link can call it, so it says nothing about the proposal: 200 when an email went out, 204 when there
 // was nothing to send (unknown link, not answered yet, already sent, or email not set up), and never any details.
 import { createHash } from "node:crypto";
-import { proposalResponseEmail } from "@/lib/emailTemplates";
-import type { ProposalSnapshot } from "@/lib/proposal";
+import { clientApprovedCopyEmail, proposalResponseEmail } from "@/lib/emailTemplates";
+import { proposalTotals, proposalUrl, type ProposalSnapshot } from "@/lib/proposal";
 import { logNotification } from "@/lib/server/sendGuard";
 import { appOrigin, clientIpKey, emailConfigured, rateLimiter, sendEmail, validEmail } from "@/lib/server/email";
 import { readJsonLimited } from "@/lib/server/readBody";
@@ -30,6 +30,7 @@ interface Row {
   client_note: string | null;
   responded_at: string | null;
   response_notified_at: string | null;
+  payment_method?: string | null;
 }
 
 export async function POST(req: Request) {
@@ -55,11 +56,16 @@ export async function POST(req: Request) {
   const filter = `id=eq.${encodeURIComponent(token)}&status=in.(accepted,declined)&response_notified_at=is.null`;
   let row: Row | undefined;
   try {
-    const r = await serviceFetch(`/rest/v1/proposals?${filter}&select=id,owner_id,project_id,snapshot,status,client_name,chosen_options,accepted_total,client_note,responded_at,response_notified_at`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json", Prefer: "return=representation" },
-      body: JSON.stringify({ response_notified_at: stamp }),
-    });
+    const cols = "id,owner_id,project_id,snapshot,status,client_name,chosen_options,accepted_total,client_note,responded_at,response_notified_at";
+    const claim = (select: string) =>
+      serviceFetch(`/rest/v1/proposals?${filter}&select=${select}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+        body: JSON.stringify({ response_notified_at: stamp }),
+      });
+    // payment_method arrived with 20261217002000_client_payment_method.sql: a database without it still notifies.
+    let r = await claim(`${cols},payment_method`);
+    if (r.status === 400) r = await claim(cols);
     if (!r.ok) {
       // 400/404 here usually means supabase/migrations/20261121010000_email.sql hasn't been run.
       console.warn(`[notify] proposal claim failed: ${r.status}`);
@@ -105,6 +111,7 @@ export async function POST(req: Request) {
     currency: s.currency,
     note: row.client_note,
     respondedAt: row.responded_at,
+    paymentMethod: row.payment_method,
     jobUrl: `${origin}/project?id=${encodeURIComponent(row.project_id)}&tab=${review ? "takeoff" : "estimate"}`,
   });
   // Replying goes straight to the client, when the proposal has their email.
@@ -122,5 +129,29 @@ export async function POST(req: Request) {
     return Response.json({ ok: false }, { status: 502 });
   }
   await logNotification(row.owner_id, to, sent.id);
+  // The client's own record: what they approved and the link to their signed copy (the office can reply-to).
+  if (!review && row.status === "accepted" && validEmail(clientEmail)) {
+    const totals = proposalTotals(s, row.chosen_options ?? []);
+    const copy = clientApprovedCopyEmail({
+      companyName: s.business?.name,
+      name: s.title || "Quote",
+      signerName: row.client_name,
+      total: row.accepted_total ?? totals.total,
+      currency: s.currency,
+      deposit: totals.deposit,
+      paymentMethod: row.payment_method,
+      respondedAt: row.responded_at,
+      url: proposalUrl(origin, token),
+    });
+    const toClient = await sendEmail({
+      to: clientEmail,
+      ...copy,
+      // Replies go to the company: its business email, else whoever sent the link.
+      replyTo: validEmail(s.business?.email?.trim() ?? "") ? s.business.email.trim() : to,
+      idempotencyKey: `proposal-client-copy/${createHash("sha256").update(token).digest("hex").slice(0, 40)}`,
+      tags: { type: "client_signed_copy" },
+    });
+    if (toClient.ok) await logNotification(row.owner_id, clientEmail, toClient.id);
+  }
   return Response.json({ ok: true });
 }

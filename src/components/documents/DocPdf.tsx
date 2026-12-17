@@ -1,6 +1,7 @@
 "use client";
 // Quote / invoice / credit note PDF (@react-pdf/renderer) in three looks: classic, modern, compact.
 // Load with `renderDocPdf` (dynamic import keeps it out of SSR and the first page load).
+import { changeTermsOf, clientPayLabel, shownPayment } from "@/lib/clientApproval";
 import { docBrand } from "@/lib/brandDefaults";
 import { Document, Image, Page, StyleSheet, Text, View, pdf } from "@react-pdf/renderer";
 import { docRows, formatDocDate, formatDocMoney, lineAmounts, subtotalLabel, type DocSnapshot } from "@/lib/documents";
@@ -58,7 +59,7 @@ export interface DocPdfProps {
   live?: DocLive;
   payLink?: string | null;
   /** Signed quote: the client's signature image and name. */
-  signature?: { name: string | null; image: string | null; at: string | null } | null;
+  signature?: { name: string | null; image: string | null; at: string | null; paymentMethod?: string | null } | null;
 }
 
 export function DocPdfDocument({ snap, live, payLink, signature }: DocPdfProps) {
@@ -68,6 +69,9 @@ export function DocPdfDocument({ snap, live, payLink, signature }: DocPdfProps) 
   const brand = docBrand(snap.business.brandColor);
   const money = (n: number) => formatDocMoney(n, snap.currency, snap.locale);
   const date = (d: string | null | undefined) => formatDocDate(d, snap.locale);
+  const payment = shownPayment(snap.payment, snap.clientPayMethod);
+  const chosePay = snap.clientPayMethod && snap.clientPayMethod !== "unsure" ? clientPayLabel(snap.clientPayMethod) : null;
+  const changeTerms = snap.kind === "quote" ? changeTermsOf(snap) : "";
   const c = snap.columns;
   const sections = snap.detail === "sections";
   const number = live?.number ?? snap.number;
@@ -265,13 +269,14 @@ export function DocPdfDocument({ snap, live, payLink, signature }: DocPdfProps) 
           </View>
         ) : null}
 
-        {isInvoice && balance > 0 && (snap.payment.instructions || snap.payment.bank || snap.payment.zelle || snap.payment.checkPayable || payLink) ? (
+        {isInvoice && balance > 0 && (payment.instructions || payment.bank || payment.zelle || payment.checkPayable || payLink) ? (
           <View style={s.box} wrap={false}>
             <Text style={[s.label, { color: brand }]}>How to pay</Text>
-            {snap.payment.instructions ? <Text style={{ marginBottom: 3 }}>{snap.payment.instructions}</Text> : null}
-            {snap.payment.bank ? <Text style={{ marginBottom: 2 }}>Bank transfer / ACH: {snap.payment.bank}</Text> : null}
-            {snap.payment.zelle ? <Text style={{ marginBottom: 2 }}>Zelle: {snap.payment.zelle}</Text> : null}
-            {snap.payment.checkPayable ? <Text style={{ marginBottom: 2 }}>Checks payable to: {snap.payment.checkPayable}</Text> : null}
+            {chosePay ? <Text style={{ marginBottom: 3 }}>You chose to pay by {chosePay}.</Text> : null}
+            {payment.instructions ? <Text style={{ marginBottom: 3 }}>{payment.instructions}</Text> : null}
+            {payment.bank ? <Text style={{ marginBottom: 2 }}>Bank transfer / ACH: {payment.bank}</Text> : null}
+            {payment.zelle ? <Text style={{ marginBottom: 2 }}>Zelle: {payment.zelle}</Text> : null}
+            {payment.checkPayable ? <Text style={{ marginBottom: 2 }}>Checks payable to: {payment.checkPayable}</Text> : null}
             {payLink ? <Text style={{ marginTop: 3, color: brand }}>Pay online: {payLink}</Text> : null}
             {number ? <Text style={[s.muted, { marginTop: 3 }]}>Please include {number} with your payment.</Text> : null}
           </View>
@@ -297,6 +302,13 @@ export function DocPdfDocument({ snap, live, payLink, signature }: DocPdfProps) 
           </View>
         ) : null}
 
+        {changeTerms ? (
+          <View style={s.text} wrap={false}>
+            <Text style={s.label}>Changes to the work</Text>
+            <Text>{changeTerms}</Text>
+          </View>
+        ) : null}
+
         {snap.kind === "quote" && snap.requireSignature ? (
           signature?.image && safeSignature(signature.image) ? (
             <View style={{ marginTop: 24 }} wrap={false}>
@@ -307,6 +319,7 @@ export function DocPdfDocument({ snap, live, payLink, signature }: DocPdfProps) 
                 {signature.name ?? ""}
                 {signature.at ? ` · ${new Date(signature.at).toLocaleDateString(snap.locale || "en-US")}` : ""}
               </Text>
+              {clientPayLabel(signature.paymentMethod) ? <Text style={s.muted}>Payment method: {clientPayLabel(signature.paymentMethod)}</Text> : null}
             </View>
           ) : (
             <View style={s.sign} wrap={false}>

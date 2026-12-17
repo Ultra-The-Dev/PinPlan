@@ -335,9 +335,19 @@ describe("POST /api/notify/proposal-response", () => {
     expect(s.headers["idempotency-key"]).toMatch(/^proposal-response\/[0-9a-f]{40}$/);
     expect(s.headers["idempotency-key"]).not.toContain(TOKEN);
 
+    // The client gets their own record: what they approved and the link to their signed copy.
+    expect(sends()).toHaveLength(2);
+    const copy = sends()[1].body as { to: string[]; subject: string; text: string; reply_to: string };
+    expect(copy.to).toEqual(["pat@client.com"]);
+    expect(copy.subject).toMatch(/^Approved: /);
+    expect(copy.text).toContain(`https://app.example.com/p?t=${TOKEN}`);
+    expect(copy.text).toContain("$1,234.50");
+    expect(copy.reply_to).toBe("dana@acme.com");
+    expect(sends()[1].headers["idempotency-key"]).toMatch(/^proposal-client-copy\/[0-9a-f]{40}$/);
+
     const again = await POST(req({ token: TOKEN }));
     expect(again.status).toBe(204);
-    expect(sends()).toHaveLength(1);
+    expect(sends()).toHaveLength(2);
   });
 
   it("plan review changes: subject, pin count, link to the takeoff tab", async () => {

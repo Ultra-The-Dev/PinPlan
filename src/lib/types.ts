@@ -652,6 +652,8 @@ export interface DocOptions {
   changeOrderAmount?: number;
   /** Quotes the client approved on a proposal link (kept here: the answer columns are written by the server only). */
   approval?: DocApproval | null;
+  /** Invoices: how the client said they'd pay when approving the quote (clientApproval.ts), shown on the invoice. */
+  clientPayMethod?: string | null;
 }
 
 /** The client's answer on a proposal link, carried by the approved quote made from it. */
@@ -667,6 +669,8 @@ export interface DocApproval {
   clientNote?: string | null;
   /** What the client approved, with tax. */
   total?: number | null;
+  /** How the client said they'd pay (clientApproval.ts). */
+  paymentMethod?: string | null;
 }
 
 /** A quote, invoice or credit note. Belongs to a job; money fields are denormalised (documentTotals) for lists. */
@@ -722,6 +726,8 @@ export interface SalesDoc {
   respondedAt?: string | null;
   signerName?: string | null;
   signature?: string | null;
+  /** Quotes approved from the link: how the client said they'd pay (written by the server only). */
+  paymentMethod?: string | null;
   clientNote?: string | null;
   paidAt?: string | null;
   voidedAt?: string | null;
@@ -794,6 +800,10 @@ export interface DocumentSettings {
     payUrl: string;
   };
   signatureOnQuotes: boolean;
+  /** Shown above the client's signature on quote and proposal links (accept and sign); empty = none. Absent = the default. */
+  changeTerms?: string;
+  /** Ask the client how they'll pay (Zelle, cash, wire, check) when they approve. Absent = yes. */
+  askPaymentMethod?: boolean;
   reminders: { enabled: boolean; daysBeforeDue: number; daysAfterDue: number[] };
   updatedAt?: string;
 }

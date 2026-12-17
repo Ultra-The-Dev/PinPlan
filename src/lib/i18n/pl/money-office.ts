@@ -1021,6 +1021,14 @@ const dict: Dictionary = {
   "Charge sales tax on labor": "Naliczaj podatek od robocizny",
   "Sales tax applies to the line": "Do pozycji stosuje się podatek od sprzedaży",
   "Two lines, taxed and untaxed: {pct}% of {subtotal} = {amount} before tax.": "Dwie pozycje, z podatkiem i bez: {pct}% z {subtotal} = {amount} przed podatkiem.",
+  "Paying by: {method}": "Płatność: {method}",
+  "Ask how they'll pay when they approve (Zelle, cash, wire, check)": "Pytaj przy akceptacji, jak klient zapłaci (Zelle, gotówka, przelew, czek)",
+  "Changes disclaimer (shown above the client's signature)": "Zastrzeżenie o zmianach (nad podpisem klienta)",
+  "Clients see it in English. Leave it empty to show none.": "Klienci widzą je po angielsku. Zostaw puste, aby nie pokazywać.",
+  "Use the standard wording": "Przywróć standardowy tekst",
+  "The client approved — a deposit invoice is drafted for you to check and send": "Klient zaakceptował — szkic faktury zaliczkowej czeka na sprawdzenie i wysłanie",
+  "Wire / bank transfer": "Przelew bankowy",
+  "Not sure yet": "Jeszcze nie wiem",
 };
 
 export default dict;

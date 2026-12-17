@@ -11,6 +11,8 @@ import { clientPayView } from "@/lib/onlinePay";
 import { downloadBlob, slug } from "@/lib/download";
 import { supabaseConfigured } from "@/lib/supabase";
 import SignaturePad from "../SignaturePad";
+import { ChangeTerms, PaidByNote, PayMethodPicker } from "../client/ApproveExtras";
+import { changeTermsOf, type ClientPayMethod } from "@/lib/clientApproval";
 import DocView from "./DocView";
 import { ClientLoading, ClientNotice, ClientPage, ContactFooter, Cover, Dock, Letterhead, PrintButton, scrollToId, TitleBlock, type TbCell } from "../client/ClientPage";
 
@@ -44,6 +46,7 @@ export default function ClientDocument() {
   const [name, setName] = useState("");
   const [signature, setSignature] = useState<string | null>(null);
   const [agree, setAgree] = useState(false);
+  const [payBy, setPayBy] = useState<ClientPayMethod | null>(null);
   const [declining, setDeclining] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -73,12 +76,14 @@ export default function ClientDocument() {
   const answered = d.status === "accepted" || d.status === "declined";
   const canAnswer = d.kind === "quote" && !answered && !d.expired && (d.status === "sent" || d.status === "viewed");
   const needSig = s.requireSignature;
+  const askPay = d.kind === "quote" && s.askPaymentMethod !== false;
+  const changeTerms = d.kind === "quote" ? changeTermsOf(s) : "";
 
   async function respond(accept: boolean) {
     setBusy(accept ? "accept" : "decline");
     setError(null);
     try {
-      setD(await respondToDoc(token, { accept, name, signature: accept ? signature : null, note }));
+      setD(await respondToDoc(token, { accept, name, signature: accept ? signature : null, note, paymentMethod: accept && askPay ? payBy : null }));
       notifyResponse(token);
       const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
       top.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth" });
@@ -112,7 +117,9 @@ export default function ClientDocument() {
       const { renderDocPdf } = await import("./DocPdf");
       // The PDF links to this page when the invoice can be paid here.
       const payLink = pay ?? (online.kind === "pay" ? documentUrl(window.location.origin, token) : null);
-      downloadBlob(await renderDocPdf({ snap: s, live, payLink }), `${slug(`${s.title}-${d!.number ?? ""}`)}.pdf`);
+      // An approved quote downloads as the signed copy (name, signature and date at the bottom).
+      const signed = d!.status === "accepted" ? { name: d!.signerName, image: d!.signature ?? null, at: d!.respondedAt, paymentMethod: d!.paymentMethod } : null;
+      downloadBlob(await renderDocPdf({ snap: s, live, payLink, signature: signed }), `${slug(`${s.title}-${d!.number ?? ""}`)}.pdf`);
     } catch (e) {
       setError(`PDF failed: ${(e as Error).message}`);
     } finally {
@@ -161,6 +168,7 @@ export default function ClientDocument() {
           {when ? ` on ${when}` : ""}.
         </strong>{" "}
         Thank you! {s.business.name || "We"} will be in touch to schedule the work{s.totals.deposit ? ` and send the deposit invoice (${money(s.totals.deposit)})` : ""}.
+        <PaidByNote method={d.paymentMethod} /> Use the PDF button above to save your signed copy.
       </p>
     );
   } else if (isQuote && d.status === "declined") {
@@ -262,7 +270,7 @@ export default function ClientDocument() {
     );
   }
 
-  const missing = [!name.trim() && "type your name", needSig && !signature && "sign", !agree && "tick the box"].filter(Boolean) as string[];
+  const missing = [askPay && !payBy && "choose how you'll pay", !name.trim() && "type your name", needSig && !signature && "sign", !agree && "tick the box"].filter(Boolean) as string[];
 
   return (
     <ClientPage brandColor={s.business.brandColor} accentColor={s.business.accentColor}>
@@ -296,6 +304,8 @@ export default function ClientDocument() {
                   {needSig ? "Sign below" : "Confirm below"} to approve the work for {money(s.totals.total)}.
                 </p>
                 <div className="mt-6">
+                  {askPay && <PayMethodPicker value={payBy} onChange={setPayBy} />}
+                  <ChangeTerms text={changeTerms} />
                   <label className="cp-field block">
                     <span className="cp-label">Your full name</span>
                     <input className="input" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
@@ -311,7 +321,7 @@ export default function ClientDocument() {
                   <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
                   <span>
                     I approve the work described above for <strong className="num">{money(s.totals.total)}</strong>
-                    {s.terms ? " and agree to the terms" : ""}.
+                    {s.terms || changeTerms ? " and agree to the terms above" : ""}.
                   </span>
                 </label>
                 {error && (

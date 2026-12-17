@@ -205,6 +205,27 @@ set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
 select pg_temp.check((select length(signer_name) = 120 and length(client_note) = 4000 from public.sales_documents where id = 'dq4'), 'the signer''s name and note are capped');
 
+-- Accept and sign (20261217002000_client_payment_method.sql): the client says how they'll pay; only the link writes it.
+insert into public.sales_documents (id, project_id, kind, status) values ('dq5', 'dp1', 'quote', 'sent'), ('dq6', 'dp1', 'quote', 'sent');
+insert into public.document_links (id, document_id, project_id, snapshot) values
+  ('tok_quote_000000000005', 'dq5', 'dp1', '{"requireSignature": true}'), ('tok_quote_000000000006', 'dq6', 'dp1', '{"requireSignature": true}');
+select pg_temp.check((select payment_method is null from public.sales_documents where id = 'dq5'), 'a new quote has no payment method');
+update public.sales_documents set payment_method = 'cash' where id = 'dq5';
+select pg_temp.check((select payment_method is null from public.sales_documents where id = 'dq5'), 'the app cannot write the client''s payment method');
+select pg_temp.as_anon();
+set role anon;
+select pg_temp.check(public.get_document('tok_quote_000000000005') ->> 'signature' is null, 'no signature shown before approval');
+select pg_temp.check(
+  (public.respond_document(p_token => 'tok_quote_000000000005', p_accept => true, p_name => 'Jane', p_signature => 'data:image/png;base64,iVBORw0KGgo=', p_note => null, p_payment_method => ' Zelle ')) ->> 'paymentMethod' = 'zelle',
+  'accepting records how the client will pay');
+select pg_temp.check(public.get_document('tok_quote_000000000005') ->> 'signature' = 'data:image/png;base64,iVBORw0KGgo=', 'the approved copy shows the client''s signature');
+select pg_temp.check((public.respond_document('tok_quote_000000000006', true, 'Jane', 'data:image/png;base64,iVBORw0KGgo=', null, 'bitcoin')) ->> 'paymentMethod' is null, 'an unknown payment method is not stored');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
+select pg_temp.check((select payment_method = 'zelle' from public.sales_documents where id = 'dq5'), 'the office sees the payment method');
+update public.sales_documents set payment_method = 'cash', signer_name = 'X' where id = 'dq5';
+select pg_temp.check((select payment_method = 'zelle' from public.sales_documents where id = 'dq5'), 'a device pushing an older copy keeps the client''s payment method');
+
 -- ---------- tech still can't see links ----------
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000d2');
 select pg_temp.check((select count(*) from public.document_links) = 0, 'tech sees no client links');

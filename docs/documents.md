@@ -55,6 +55,7 @@ the web app, the database and the iPad app (which mirrors it). Code: `src/lib/do
 | `share_token`, `share_hash` | text? | current client link token and a fingerprint of what it shows (stale-link warning) |
 | `sent_at`, `viewed_at`, `responded_at`, `voided_at` | timestamptz? | |
 | `signer_name`, `signature`, `client_note` | text? | **server-set** client answer (signature = PNG data URL ≤ 400 kB) |
+| `payment_method` | text? | **server-set** when the client approves: `zelle` · `check` · `wire` · `cash` · `unsure` (information only; nothing is charged). Same column on `proposals`. |
 | `paid_at` | date? | day the invoice was paid in full |
 | `created_at`, `updated_at`, `deleted`, `synced_at` | | as every synced table |
 
@@ -238,8 +239,26 @@ RPCs (security definer, `anon` + `authenticated`):
 - `get_document(p_token) → jsonb | null`: `{snapshot, kind, status, number, total, amountPaid, balanceDue, dueDate,
   validUntil, respondedAt, signerName, clientNote, paidAt, expired, overdue}` (live money and status, frozen lines).
   Marks the document `viewed` (from `sent`) and counts the view. Null for unknown / revoked / deleted.
-- `respond_document(p_token, p_accept, p_name, p_signature, p_note) → jsonb`: quotes only, once, before
-  `valid_until`; accepting needs a name, and a signature when `snapshot.requireSignature`.
+- `respond_document(p_token, p_accept, p_name, p_signature, p_note, p_payment_method) → jsonb`: quotes only, once,
+  before `valid_until`; accepting needs a name, and a signature when `snapshot.requireSignature`. `p_payment_method`
+  is saved on accept (`client_payment_method()` normalizes it). Apps retry without it while the database is older
+  (`missingNewArgs`, `src/lib/clientApproval.ts`). `respond_proposal` (the `/p` pricing proposal) works the same way.
+
+### Accept and sign (both `/d` quotes and `/p` proposals)
+
+- The client picks how they'll pay (`PayMethodPicker`; Zelle, check, wire / bank transfer, cash, "Not sure yet"),
+  reads the **changes disclaimer** (`DocumentSettings.changeTerms`; empty string = none, unset = `DEFAULT_CHANGE_TERMS`),
+  types their name, signs (drawn, or "Type your name instead") and ticks the box. Settings → Documents has the
+  disclaimer text and "Ask how they'll pay when they approve" (`askPaymentMethod`, default on). Neither is in
+  `snapshotHash`, so changing them does not flag old links as stale.
+- After approving, the page shows the chosen method and how to pay (only that method's details, `shownPayment`), and
+  the PDF button gives the signed copy (signature, name, time, payment method).
+- **Draft deposit invoice** (`useAutoDepositInvoice`, run from the Money tab): an accepted quote answered on or after
+  `AUTO_DEPOSIT_SINCE` with a deposit and no invoices yet gets a draft deposit invoice `deposit-<quoteId>` (never
+  sent; the office checks and sends it). It is made once; deleting it does not bring it back.
+- **Emails**: the office email shows "Paying by"; once it is sent, the client gets a signed-copy email
+  (`clientApprovedCopyEmail`) when the snapshot has their email, reply-to the business email.
+- Approved quotes show "Send to Billdu", which opens Money › Pricing at the Billdu section.
 
 Office RPCs (`authenticated`): `issue_document(p_id) → number`, `document_numbering()`, `set_document_next_number`.
 

@@ -660,7 +660,7 @@ export default function EstimateTab() {
           <ProposalPanel estimate={estimate} takeoff={takeoff} pricing={pricing} openForm={sendTick} />
 
           {billdu && (
-          <section className="card p-5">
+          <section id="billdu" className="card scroll-mt-4 p-5">
             <div className="mb-4 flex items-center gap-2">
               <Send className="h-4 w-4 text-brand-600" />
               <h3 className="font-semibold">{t("Send to Billdu")}</h3>

@@ -1,6 +1,7 @@
 "use client";
 // Publishing proposals to Supabase, and reading/answering them from the client page.
 import { apiFetch } from "./api";
+import { missingNewArgs } from "./clientApproval";
 import { LAYERS } from "./catalog";
 import { t } from "./i18n";
 import { linkFolder, removeLinkFiles } from "./linkFiles";
@@ -22,6 +23,8 @@ export interface ProposalRow {
   chosen_options: string[] | null;
   accepted_total: number | null;
   client_note: string | null;
+  /** How the client said they'd pay (accept and sign). Missing before 20261217002000. */
+  payment_method?: string | null;
   created_at: string;
 }
 
@@ -33,6 +36,9 @@ export interface PublicProposal {
   clientName: string | null;
   chosenOptions: string[];
   acceptedTotal: number | null;
+  /** Approved: how the client said they'd pay, and their signature. Missing before 20261217002000. */
+  paymentMethod?: string | null;
+  signature?: string | null;
   expired: boolean;
 }
 
@@ -142,15 +148,11 @@ export function publicProposalOf(data: unknown): PublicProposal | null {
   return d as PublicProposal;
 }
 
-export async function respondToProposal(token: string, r: { accept: boolean; name: string; signature: string | null; options: string[]; note: string }): Promise<PublicProposal> {
-  const { data, error } = await need().rpc("respond_proposal", {
-    p_token: token,
-    p_accept: r.accept,
-    p_name: r.name,
-    p_signature: r.signature,
-    p_options: r.options,
-    p_note: r.note,
-  });
+export async function respondToProposal(token: string, r: { accept: boolean; name: string; signature: string | null; options: string[]; note: string; paymentMethod?: string | null }): Promise<PublicProposal> {
+  const args = { p_token: token, p_accept: r.accept, p_name: r.name, p_signature: r.signature, p_options: r.options, p_note: r.note };
+  let { data, error } = await need().rpc("respond_proposal", { ...args, p_payment_method: r.paymentMethod ?? null });
+  // A server still without the payment-method argument: answer without it rather than fail.
+  if (error && missingNewArgs(error.message)) ({ data, error } = await need().rpc("respond_proposal", args));
   if (error) throw new Error(error.message);
   return data as PublicProposal;
 }
