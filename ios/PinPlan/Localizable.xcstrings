@@ -14953,6 +14953,52 @@
         }
       }
     },
+    "Drafts, quotes and invoices for this job" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borradores, presupuestos y facturas de esta obra"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Szkice, oferty i faktury tego zlecenia"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rascunhos, orçamentos e faturas desta obra"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Черновики, сметы и счета по объекту"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чернетки, кошториси й рахунки за об'єктом"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bản nháp, báo giá và hóa đơn của công trình"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此工程的草稿、报价和发票"
+          }
+        }
+      }
+    },
     "How many" : {
       "localizations" : {
         "es" : {
@@ -15409,6 +15455,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这里有好几个？填写数量：一个标记就能全部计入。"
+          }
+        }
+      }
+    },
+    "Shows the job's quotes and invoices" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra los presupuestos y facturas de la obra"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokazuje oferty i faktury zlecenia"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra os orçamentos e faturas da obra"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывает сметы и счета по объекту"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показує кошториси й рахунки за об'єктом"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiển thị báo giá và hóa đơn của công trình"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示此工程的报价和发票"
           }
         }
       }

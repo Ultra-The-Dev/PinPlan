@@ -50,6 +50,8 @@ const jobViews: Dictionary = {
   "Job sections": "Các mục công trình",
   Jobs: "Công trình",
   "Job not found.": "Không tìm thấy công trình.",
+  "Sign in to see this job.": "Đăng nhập để xem công trình này.",
+  "Sign in": "Đăng nhập",
   "Loading plan…": "Đang tải bản vẽ…",
   "Untitled job": "Công trình chưa đặt tên",
   "No client": "Chưa có khách hàng",

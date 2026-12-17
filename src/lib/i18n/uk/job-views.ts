@@ -50,6 +50,8 @@ const dict: Dictionary = {
   "Job sections": "Розділи об'єкта",
   Jobs: "Об'єкти",
   "Job not found.": "Об'єкт не знайдено.",
+  "Sign in to see this job.": "Увійдіть, щоб побачити цей об'єкт.",
+  "Sign in": "Увійти",
   "Loading plan…": "Завантаження плану…",
   "Untitled job": "Об'єкт без назви",
   "No client": "Без клієнта",

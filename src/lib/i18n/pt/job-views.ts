@@ -50,6 +50,8 @@ const dict: Dictionary = {
   "Job sections": "Seções da obra",
   Jobs: "Obras",
   "Job not found.": "Obra não encontrada.",
+  "Sign in to see this job.": "Entre para ver esta obra.",
+  "Sign in": "Entrar",
   "Loading plan…": "Carregando planta…",
   "Untitled job": "Obra sem nome",
   "No client": "Sem cliente",

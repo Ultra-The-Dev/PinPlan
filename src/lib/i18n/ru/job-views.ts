@@ -50,6 +50,8 @@ const jobViews: Dictionary = {
   "Job sections": "Разделы объекта",
   Jobs: "Объекты",
   "Job not found.": "Объект не найден.",
+  "Sign in to see this job.": "Войдите, чтобы увидеть этот объект.",
+  "Sign in": "Войти",
   "Loading plan…": "Загрузка плана…",
   "Untitled job": "Объект без названия",
   "No client": "Без клиента",

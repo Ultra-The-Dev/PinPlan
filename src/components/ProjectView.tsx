@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
+import { loginHref } from "@/lib/oauthConsent";
 import { useEditor } from "@/lib/store";
 import { useSyncStatus } from "@/lib/sync";
 import { useRole, useTeam } from "@/lib/team";
@@ -57,7 +58,8 @@ export default function ProjectView() {
   // With no tab asked for, the default depends on the role: wait until it's known so a technician on a fresh device
   // isn't sent to Overview for good before their role loads.
   const teamReady = useTeam((s) => s.ready);
-  const { configured } = useSyncStatus();
+  const sync = useSyncStatus();
+  const configured = sync.configured;
   const roleKnown = teamReady || !configured;
   const mayRedirect = params.has("tab") || roleKnown;
   useEffect(() => {
@@ -74,7 +76,21 @@ export default function ProjectView() {
   }, [id, load]);
 
   if (!loaded || project?.id !== id) {
-    if (loaded && !project)
+    // Not on this device yet: signed out (a link opened in another browser) → sign in and come back; the first sync
+    // still running → wait for it (the page reloads the job when a sync lands); otherwise the job really isn't here.
+    if (loaded && !project && sync.configured && sync.authReady && !sync.signedIn)
+      return (
+        <>
+          <AppHeader />
+          <div className="p-6">
+            {t("Sign in to see this job.")}{" "}
+            <Link className="underline" href={loginHref(`/project?${params.toString()}`)}>
+              {t("Sign in")}
+            </Link>
+          </div>
+        </>
+      );
+    if (loaded && !project && !(sync.configured && (!sync.authReady || (!sync.lastSyncAt && !sync.error))))
       return (
         <>
           <AppHeader />

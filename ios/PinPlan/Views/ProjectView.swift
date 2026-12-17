@@ -268,27 +268,29 @@ struct MoneyView: View {
     var body: some View {
         EstimateView(model: model)
             .safeAreaInset(edge: .top, spacing: 0) {
-                if let url = serverPageURL(app.settings, WebLinks.quotes(job: model.bundle.project.id)) {
-                    QuotesAndInvoicesLink(url: url)
-                        .tutorialAnchor("money-quotes")
-                }
+                // In the app (synced quotes and invoices, drafts included); finalizing and sending stay on the web,
+                // linked from that list. Opening the web page straight away showed "Job not found" in a Safari that
+                // wasn't signed in.
+                QuotesAndInvoicesLink(model: model)
+                    .tutorialAnchor("money-quotes")
             }
     }
 }
 
-/// "Quotes & invoices" row above the pricing. Finalizing, sending and payments live on the web app for now.
+/// "Quotes & invoices" row above the pricing: the job's documents in the app. Finalizing, sending and payments live on
+/// the web app for now (linked from that list).
 private struct QuotesAndInvoicesLink: View {
-    let url: URL
+    let model: EditorModel
     var body: some View {
-        Link(destination: url) {
+        NavigationLink { QuotesInvoicesView(model: model) } label: {
             HStack(spacing: 12) {
                 Image(systemName: "doc.text").font(.body.weight(.semibold)).foregroundStyle(Color.primary)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Quotes & invoices").font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary)
-                    Text("Finalize, send and record payments on the web").font(.caption).foregroundStyle(Color.pencil)
+                    Text("Drafts, quotes and invoices for this job").font(.caption).foregroundStyle(Color.pencil)
                 }
                 Spacer(minLength: 8)
-                Image(systemName: "arrow.up.right").font(.caption.weight(.semibold)).foregroundStyle(Color.pencil)
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Color.pencil)
             }
             .padding(.horizontal, 16).padding(.vertical, 10)
             .frame(minHeight: 44)
@@ -297,7 +299,7 @@ private struct QuotesAndInvoicesLink: View {
         .buttonStyle(.plain)
         .background(Color.surface)
         .overlay(alignment: .bottom) { Rectangle().fill(Color.rule).frame(height: 1) }
-        .accessibilityHint("Opens the job's quotes and invoices on the web")
+        .accessibilityHint("Shows the job's quotes and invoices")
     }
 }
 

@@ -10,14 +10,18 @@ export const LOGIN_NEXT_MAX_AGE_MS = 15 * 60_000;
 
 const BASE = "https://return-path.invalid";
 
+/** Pages /login may go back to: the consent page, and a job opened from a link before signing in (/project?id=…). */
+const RETURN_PATHS = [CONSENT_PATH, "/project"];
+
 /**
- * The page to go back to after signing in, or null. Only the consent page on this site counts: a same-origin path that
- * is exactly /oauth/consent with a query. Anything else (another site, "//host", backslashes, other paths, encoded
- * tricks that resolve elsewhere) is refused, so /login?next=… can never send anyone off the site.
+ * The page to go back to after signing in, or null. Only a same-origin path that is exactly one of RETURN_PATHS with a
+ * query counts. Anything else (another site, "//host", backslashes, other paths, encoded tricks that resolve
+ * elsewhere) is refused, so /login?next=… can never send anyone off the site.
  */
 export function safeReturnPath(raw: string | null | undefined): string | null {
   if (typeof raw !== "string" || raw.length > 2000) return null;
-  if (!raw.startsWith(`${CONSENT_PATH}?`)) return null;
+  const path = RETURN_PATHS.find((p) => raw.startsWith(`${p}?`));
+  if (!path) return null;
   if (raw.includes("\\") || raw.includes("//") || /[\u0000-\u001f\u007f\s]/.test(raw)) return null;
   let u: URL;
   try {
@@ -25,7 +29,7 @@ export function safeReturnPath(raw: string | null | undefined): string | null {
   } catch {
     return null;
   }
-  if (u.origin !== BASE || u.pathname !== CONSENT_PATH || !u.search) return null;
+  if (u.origin !== BASE || u.pathname !== path || !u.search) return null;
   return `${u.pathname}${u.search}`;
 }
 

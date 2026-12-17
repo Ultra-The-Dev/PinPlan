@@ -52,6 +52,11 @@ describe("login return path", () => {
     expect(loginHref("/oauth/consent?authorization_id=a1b2c3d4")).toBe("/login?next=%2Foauth%2Fconsent%3Fauthorization_id%3Da1b2c3d4");
     expect(loginHref("https://evil.com")).toBe("/login");
   });
+  it("also returns to a job opened from a link before signing in", () => {
+    expect(safeReturnPath("/project?id=QWg_YvQS_hTk&tab=money&step=quote")).toBe("/project?id=QWg_YvQS_hTk&tab=money&step=quote");
+    for (const p of ["/project", "/projectx?id=1", "//evil.com/project?id=1", "/project/../jobs?x=1", "https://evil.com/project?id=1"])
+      expect(safeReturnPath(p), p).toBeNull();
+  });
   it("keeps the return path for 15 minutes, still checked when read back", () => {
     const p = "/oauth/consent?authorization_id=a1b2c3d4";
     const kept = storedNext(p, 1_000_000)!;

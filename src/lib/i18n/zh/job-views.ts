@@ -50,6 +50,8 @@ const dict: Dictionary = {
   "Job sections": "工程栏目",
   Jobs: "工程",
   "Job not found.": "找不到该工程。",
+  "Sign in to see this job.": "登录后查看此工程。",
+  "Sign in": "登录",
   "Loading plan…": "正在加载图纸…",
   "Untitled job": "未命名工程",
   "No client": "无客户",
