@@ -245,8 +245,9 @@ export function fakeSupabase(state: FakeState, jwk: JsonWebKey) {
         if (inv) {
           const paid = rows.filter((r) => r.document_id === inv.id && !r.voided && !r.deleted).reduce((a, r) => a + Number(r.amount), 0);
           inv.amount_paid = Math.round(paid * 100) / 100;
-          inv.balance_due = Math.round((Number(inv.total) - paid) * 100) / 100;
-          inv.status = inv.balance_due <= 0 ? "paid" : paid > 0 ? "partially_paid" : inv.status;
+          const balance = Math.round((Number(inv.total) - paid) * 100) / 100;
+          inv.balance_due = balance;
+          inv.status = balance <= 0 ? "paid" : paid > 0 ? "partially_paid" : inv.status;
         }
       }
       return new Response(null, { status: 201 });
