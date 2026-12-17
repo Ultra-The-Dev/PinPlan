@@ -686,7 +686,7 @@ const dict: Dictionary = {
   "Access removed.": "Acceso quitado.",
   "Copied.": "Copiado.",
   "Claude": "Claude",
-  "Ask Claude about your jobs, tasks, photos, schedule, pricing, quotes and invoices, have it place and update devices on your plans as you walk a job, add tasks and daily log notes, and draft quotes for you to review. In Claude, open Settings › Connectors, choose Add custom connector and paste this address:": "Pregunta a Claude por tus obras, tareas, fotos, calendario, precios, cotizaciones y facturas, pídele que coloque y actualice dispositivos en tus planos mientras recorres la obra, que añada tareas y notas a la bitácora diaria y que prepare borradores de cotización para revisar. En Claude, abre Settings › Connectors, elige Add custom connector y pega esta dirección:",
+  "Ask Claude about your jobs, tasks, photos, schedule, pricing, quotes and invoices, have it place, update and delete devices on your plans as you walk a job, add tasks and daily log notes, adjust job pricing, and draft and edit quotes for you to review. In Claude, open Settings › Connectors, choose Add custom connector and paste this address:": "Pregunta a Claude por tus obras, tareas, fotos, calendario, precios, cotizaciones y facturas, pídele que coloque, actualice y elimine dispositivos en tus planos mientras recorres la obra, que añada tareas y notas a la bitácora diaria, que ajuste los precios de la obra y que prepare y edite borradores de cotización para revisar. En Claude, abre Settings › Connectors, elige Add custom connector y pega esta dirección:",
   "Copy address": "Copiar dirección",
   "Apps with access to your account": "Aplicaciones con acceso a tu cuenta",
   "None yet.": "Ninguna todavía.",

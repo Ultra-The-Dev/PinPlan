@@ -1,8 +1,9 @@
 // The Claude connector's plan tools (server-only): floors, the catalog, a floor's image and pins, adding pins,
-// updating pins, and the job's product per device type. Built like the editor does it (src/lib/store.ts addMarkers /
-// updateMarker, src/lib/labels.ts nextLabel, src/lib/products.ts withProductChoice) and written as the signed-in person
-// through PostgREST (RLS, the lapsed-company lock, the stale-write guard), so devices pull the rows like any others.
-// Never deletes: no tool here sets `deleted`, and add_pins never touches existing rows.
+// updating pins, deleting pins, and the job's product per device type. Built like the editor does it (src/lib/store.ts
+// addMarkers / updateMarker / deleteMarkers, src/lib/labels.ts nextLabel, src/lib/products.ts withProductChoice) and
+// written as the signed-in person through PostgREST (RLS, the lapsed-company lock, the stale-write guard), so devices
+// pull the rows like any others. Deleting is soft (`deleted: true`), as everywhere in the app; add_pins never touches
+// existing rows and update_pins never deletes.
 import { CATEGORIES, DEFAULT_SETTINGS, MOUNTS } from "@/lib/catalog";
 import { lineId } from "@/lib/documents";
 import { money } from "@/lib/estimate";
@@ -15,6 +16,7 @@ import type { Takeoff } from "@/lib/takeoff";
 import type { Closet, DeviceType, DocLine, Marker, Mount, PricingSettings, Product, Project, Sheet } from "@/lib/types";
 import { companyOf, jobOrFail, requireOffice, roleOf, stableId, toBase64, type McpContext } from "./context";
 import { ToolError } from "./data";
+import { CONFIRM_NOTE, PREVIEW_NOTE } from "./confirm";
 import { toolError, toolOk, type JsonSchema, type Tool, type ToolResult } from "./rpc";
 
 export const MAX_PINS = 100;
@@ -413,7 +415,7 @@ export const PIN_TOOLS: Tool<McpContext>[] = [
     name: "update_pins",
     title: "Update pins",
     description:
-      "Change existing pins on a job: move them (x/y as fractions from the top-left), or set room, label, notes, count (1 = a normal pin), tentative, mount, product (id or name; null = the job's choice for the type) or type (clears the pin's own product). Only the fields given change. Pins are never deleted. A pin the office verified can't be changed by a technician.",
+      "Change existing pins on a job: move them (x/y as fractions from the top-left), or set room, label, notes, count (1 = a normal pin), tentative, mount, product (id or name; null = the job's choice for the type) or type (clears the pin's own product). Only the fields given change; it never deletes (that is delete_pins). A pin the office verified can't be changed by a technician.",
     inputSchema: {
       type: "object",
       properties: {
@@ -447,6 +449,30 @@ export const PIN_TOOLS: Tool<McpContext>[] = [
     },
     annotations: { title: "Update pins", readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     run: updatePins,
+  },
+  {
+    name: "delete_pins",
+    title: "Delete pins",
+    description:
+      `Delete pins (devices) from a job's plans, the same as deleting them in the app's editor: they leave the plan, the takeoff counts, the estimate and new quotes, and the home-run lines attached to them go too. Quotes already made keep their lines. The app has no undo for a delete made here: to bring a device back, add it again with add_pins (the answer lists each deleted pin's type, floor, place and room). A pin the office verified can't be deleted by a technician. Pins already deleted are reported, not an error. preview: true lists what would be deleted (pins and attached lines) without deleting. ${CONFIRM_NOTE}`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        job_id: jobId,
+        pin_ids: {
+          type: "array",
+          maxItems: MAX_PINS,
+          description: `The pins' ids (1–${MAX_PINS}, from get_floor_plan or list_pins).`,
+          items: { type: "string", minLength: 1, maxLength: 64 },
+        },
+        reason: { type: "string", maxLength: 300, description: "Why they're being deleted (repeated in the answer; not stored)." },
+        preview: { type: "boolean", description: "true: list exactly what would be deleted, and delete nothing." },
+      },
+      required: ["job_id", "pin_ids"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Delete pins", readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    run: deletePins,
   },
   {
     name: "set_job_product",
@@ -574,7 +600,7 @@ async function updatePins(args: Record<string, unknown>, ctx: McpContext): Promi
   for (const u of updates) {
     if (seen.has(u.pin_id)) return toolError(`Pin ${u.pin_id} is listed twice. Put all its changes in one entry.`);
     seen.add(u.pin_id);
-    if ("deleted" in u) return toolError("Pins can't be deleted from Claude.");
+    if ("deleted" in u) return toolError("update_pins doesn't delete pins: use delete_pins.");
   }
   const project = await jobOrFail(ctx, String(args.job_id));
   const [role, cat, stored] = await Promise.all([roleOf(ctx), catalogFor(ctx, false), ctx.data.markersByIds(updates.map((u) => u.pin_id))]);
@@ -680,6 +706,81 @@ async function updatePins(args: Record<string, unknown>, ctx: McpContext): Promi
     conflicts.length ? `Not changed because someone changed them in the app at the same moment: ${conflicts.join(", ")}. Read them again and retry.` : null,
   ].filter(Boolean);
   return toolOk({ note: note.join(" "), updated: out, unchanged, not_changed: conflicts });
+}
+
+// ---------------------------------------------------------------- delete_pins
+
+async function deletePins(args: Record<string, unknown>, ctx: McpContext): Promise<ToolResult> {
+  const ids = ((args.pin_ids as string[]) ?? []).map((x) => String(x).trim());
+  if (!ids.length) return toolError("pin_ids is empty: give at least one pin.");
+  if (new Set(ids).size !== ids.length) return toolError("A pin is listed twice in pin_ids.");
+  const project = await jobOrFail(ctx, String(args.job_id));
+  const [role, cat, stored] = await Promise.all([roleOf(ctx), catalogFor(ctx, false), ctx.data.markersByIds(ids)]);
+  const byId = new Map(stored.map((m) => [m.id, m]));
+  const typeById = new Map(cat.catalog.map((d) => [d.id, d]));
+
+  // Check every pin first: nothing is deleted when one of them is wrong.
+  const live: Marker[] = [];
+  const already: string[] = [];
+  for (const [i, id] of ids.entries()) {
+    const m = byId.get(id);
+    if (!m || m.projectId !== project.id) return toolError(`pin_ids[${i}] (${id}): no pin with this id on this job. Use get_floor_plan or list_pins to see the pins. Nothing was deleted.`);
+    if (m.deleted) already.push(id);
+    // A technician can't undo the office's verification (installProgress.ts canSetInstall), so can't delete it either.
+    else if (role === "tech" && m.install?.status === "verified") return toolError(`pin_ids[${i}] (${id}): the office verified this device, so only the owner or an admin can delete it. Nothing was deleted.`);
+    else live.push(m);
+  }
+
+  const sheetName = new Map((await ctx.data.liveSheets(project.id).catch(() => [] as LiveSheet[])).map((s) => [s.id, s.name || "Plan"]));
+  const reason = str(args.reason)?.trim();
+  if (args.preview === true) {
+    const runs = await ctx.data.runsOfMarkers(project.id, live.map((m) => m.id));
+    return toolOk({
+      preview: true,
+      note: `${PREVIEW_NOTE} They would leave the plan and the counts, the estimate and new quotes.`,
+      ...(reason ? { reason } : {}),
+      would_delete: live.map((m) => pinOut(m, project, typeById, cat.products, sheetName)),
+      attached_runs_would_delete: runs.length,
+      already_deleted: already,
+      link: planLink(ctx.site, project.id),
+    });
+  }
+
+  const now = (ctx.now ?? (() => new Date()))().toISOString();
+  const deleted: Marker[] = [];
+  const conflicts: string[] = [];
+  for (const m of live) {
+    const rows = await ctx.data.patch("markers", `id=eq.${encodeURIComponent(m.id)}&project_id=eq.${encodeURIComponent(project.id)}`, { deleted: true, updated_at: editStampAfter(m.updatedAt, now) }, "devices");
+    const row = rows[0];
+    if (!row) throw new ToolError(`You can't delete pin ${m.id} on this job.${deleted.length ? ` ${deleted.length} pin(s) before it were deleted.` : ""}`, "no_access");
+    // The database kept a newer copy (stale-write guard): someone changed the pin at the same moment.
+    if (row.deleted !== true) conflicts.push(m.id);
+    else deleted.push(m);
+  }
+
+  // As the editor's deleteMarkers: every run attached to a deleted device goes with it (home runs and the like).
+  let runs = 0;
+  for (const run of await ctx.data.runsOfMarkers(project.id, deleted.map((m) => m.id))) {
+    await ctx.data.patch("runs", `id=eq.${encodeURIComponent(run.id)}&project_id=eq.${encodeURIComponent(project.id)}`, { deleted: true, updated_at: editStampAfter(run.updatedAt, now) }, "runs");
+    runs++;
+  }
+
+  const note = [
+    deleted.length ? `Deleted ${deleted.length} pin(s): they're off the plan and out of the counts, the estimate and new quotes.` : "Nothing was deleted.",
+    runs ? `Deleted ${runs} line(s) attached to them (home runs).` : null,
+    already.length ? `Already deleted before: ${already.join(", ")}.` : null,
+    conflicts.length ? `Not deleted because someone changed them in the app at the same moment: ${conflicts.join(", ")}. Read them again and retry.` : null,
+    deleted.length ? "The app has no undo for this: to bring one back, add it again with add_pins." : null,
+  ].filter(Boolean);
+  return toolOk({
+    note: note.join(" "),
+    ...(reason ? { reason } : {}),
+    deleted: deleted.map((m) => pinOut({ ...m, deleted: true }, project, typeById, cat.products, sheetName)),
+    attached_runs_deleted: runs,
+    already_deleted: already,
+    not_deleted: conflicts,
+    link: planLink(ctx.site, project.id),
+  });
 }
 
 // ---------------------------------------------------------------- set_job_product

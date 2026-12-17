@@ -5,20 +5,27 @@ address `https://northpin.app/api/mcp`). After they sign in and approve, Claude 
 asks about a job: one search across the company, the job's client contact, status and health, floors (plan images),
 every device with its details, wiring and home runs, install progress, tasks, photos (and look at one), checklists,
 daily logs, forms, RFIs, the schedule look-ahead, job files (names only), the catalog and, for the office, the priced
-estimate, quotes, invoices, change orders, a job's billing and the price list. It can **add pins** and **update**
-existing pins as the person walks the job, choose the job's product per device type, **add tasks**, **add a note** to
-the daily log (a new entry), **set a job's status** (office), and create a **draft** quote. That's all: it never deletes
-anything, never issues, numbers, sends or emails a document, and never touches payments. Counts still come only from
-pins on the plans.
+estimate, quotes, invoices, change orders, a job's billing and the price list. It can **add pins**, **update**
+and **delete** pins as the person walks the job, choose the job's product per device type, **add tasks**, **add a note**
+to the daily log (a new entry), **set a job's status** (office), change the job's **Pricing step** (office: line
+prices, quantities and text, optional lines in or out, remove or reset any line, add charges), and create, **edit** and
+**delete** a **draft** quote (office). What it can delete: pins, draft quotes and lines on a draft quote (and lines on
+a job's pricing, which reset brings back). It never issues, numbers, sends or emails a document, never changes or
+deletes a finalized, sent or answered one, and never touches payments, jobs or photos. Counts still come only from
+pins on the plans. The deleting and editing tools take `preview: true` (exactly what would change, before and after,
+nothing saved), and their descriptions and the server instructions tell Claude to show the person the preview and
+get their OK before applying: the owner asked to confirm every change.
 
 Code: `src/lib/server/mcp/` (`http.ts` HTTP + auth + limits, `rpc.ts` JSON-RPC/MCP, `token.ts` token checks, `tools.ts`
 the job / estimate / quote tools, `pins.ts` the plan tools, `jobTools.ts` search, job details, pins, wiring, install
 progress and the job's status, `fieldTools.ts` tasks, photos, checklists, logs, forms, RFIs, schedule and files,
-`moneyTools.ts` invoices, documents, billing, change orders, the price list and the company, `format.ts` links and
+`moneyTools.ts` invoices, documents, billing, change orders, the price list and the company, `editTools.ts` editing
+and deleting draft quotes and the job's Pricing step, `quotes.ts` quote / estimate answers shared by both,
+`confirm.ts` the preview wording, `format.ts` links and
 paging, `context.ts` what they share, `data.ts` database reads and writes), routes `src/app/api/mcp/route.ts` and
 `src/app/.well-known/oauth-*`, the consent page `src/app/oauth/consent/page.tsx` + `src/components/auth/OAuthConsent.tsx`
 (rules in `src/lib/oauthConsent.ts`), Settings › Claude `src/components/integrations/OAuthGrantsPanel.tsx`.
-Tests: `tests/mcp.test.ts` and `tests/mcpDetails.test.ts` (with the fake Supabase in `tests/helpers/fakeSupabase.ts`, which
+Tests: `tests/mcp.test.ts`, `tests/mcpDetails.test.ts` and `tests/mcpEdits.test.ts` (with the fake Supabase in `tests/helpers/fakeSupabase.ts`, which
 understands the PostgREST operators the tools send: eq, neq, in, not.in, ilike, gt/gte/lt/lte, is, or=(…), order and
 `Prefer: count=exact`), `tests/oauthConsent.test.ts`,
 `e2e/oauthConsent.spec.ts`.
@@ -68,17 +75,27 @@ address, since every Claude user arrives from Anthropic's few addresses), 120 to
 | `get_job` | `job_id` | Job details and the takeoff per floor (`computeTakeoff`): devices by type (count pins count as their count), tentative, cable feet and home runs, LED feet, closets |
 | `get_job_estimate` | `job_id` | The priced estimate (`projectEstimate`, as Money › Pricing shows it): lines, labor total, subtotal, tax, total, markup %, labor mode. Office only |
 | `list_quotes` | `job_id?`, `status?`, `limit?` ≤ 50 | Quotes newest first with totals (`documentTotals`). Office only |
-| `get_quote` | `quote_id` | One quote: sections, lines, taxes, deposit, totals. Office only |
+| `get_quote` | `quote_id` | One quote: sections, lines (each with its `line_id`, headings too), taxes, deposit, totals. Office only |
 | `create_draft_quote` | `job_id`, `request_id`, `title?`, `notes?`, `grouping?`, `detail?`, `lines?` (≤ 50 extra lines) | A draft quote built exactly like **New quote from job pricing** (`newDocument` + `quoteFromEstimate`, company invoicing settings, section subtotals), extra lines under "Additional items". Status draft, no number. Office only |
 
 | `list_floors` | `job_id` | The job's floors (live plan sheets) in the app's order: id, name, floor number, page, sheet number, size in px, scale set or not, device count |
 | `list_device_types` | `category?`, `search?` | The catalog as the app has it (built-in types, the company's rows over them, built-in additions): id, name, letter code (`symbol`), label prefix, category, kind (`led` = drawn as runs, not pins), unit, default mount (`outdoor` = exterior), default cable, and the type's products (brand, model, SKU). Prices for the office only |
 | `get_floor_plan` | `job_id`, `floor` | A text block (JSON: the floor, the pins on it with id, code, type, x, y, room, label, count, tentative, product) and an MCP `image` block of the plan |
 | `add_pins` | `job_id`, `floor`, `request_id`, `pins` (1–100: `type`, `x?`, `y?`, `room?`, `label?`, `notes?`, `count?`, `tentative?`, `product?`, `mount?`) | Inserts new pins only. Idempotent per `request_id` |
-| `update_pins` | `job_id`, `updates` (1–100: `pin_id` + any of `x`, `y`, `room`, `label`, `notes`, `count`, `tentative`, `product` (null = the job's), `type`, `mount`) | Changes only the given fields of pins on that job. Never deletes |
+| `update_pins` | `job_id`, `updates` (1–100: `pin_id` + any of `x`, `y`, `room`, `label`, `notes`, `count`, `tentative`, `product` (null = the job's), `type`, `mount`) | Changes only the given fields of pins on that job. Never deletes (`delete_pins` does) |
+| `delete_pins` | `job_id`, `pin_ids` (1–100), `reason?` (echoed, not stored), `preview?` | Soft delete exactly like the editor's `deleteMarkers`: each pin gets `deleted: true` with the app's edit stamp (`editStampAfter`, checked after: a newer copy the database kept is reported in `not_deleted`), and every live run with that `marker_id` (any kind; home runs) is soft-deleted too. Nothing else (tasks, photos) is touched, as in the app. All pins are checked first: a pin of another job refuses the call, and a technician can't delete a device the office verified (the `canSetInstall` rule update_pins uses). Already-deleted pins are listed, not refused. The app has no undo for it (the editor's undo is its own in-memory history), so the answer lists each deleted pin's type, floor, x/y and room to add it again with `add_pins` |
 | `set_job_product` | `job_id`, `type`, `product` (null clears) | The job's product for a device type (`Project.productChoices`, as Money › Pricing › Products for this job). Office only |
 
 `create_draft_quote` also takes `alternatives` (≤ 20: `type`, `product`, `note?`), see "Offering the client options".
+
+Editing tools (round 3, office only; RLS keeps `sales_documents` and `estimate_lines` to the office anyway). Each takes
+`preview?`: with `preview: true` it works out and returns exactly what would change and writes nothing.
+
+| Tool | Input | What it does |
+| --- | --- | --- |
+| `update_draft_quote` | `quote_id`, `request_id?` (required with adds), `title?`, `notes?` (replaces), `discount?` (`{type: pct\|fixed, value}`, value 0 removes; null fields mean not given), `changes?` (≤ 100: `{op: "update", line_id, description?, details?, qty?, unit_price?, unit?, taxable?, optional?}`, `{op: "delete", line_id}`, `{op: "add", description, qty, unit_price, unit?, details?, taxable?, optional?, section?}`, `{op: "move", line_id, section}`), `preview?` | Quotes only (`kind = quote`), status `draft`, no number, and no client link / sent / viewed / answered (`wasSent`); anything else is refused with "make a new draft or a change order". Changes apply in order, all or nothing (`applyQuoteEdit`). Headings are lines with `kind: "section"`: a heading's text can change; deleting one keeps its lines (they join the section above, as the editor's "Delete heading"). `add` goes at the end of `section` (heading text or line_id; a new heading at the end if none matches; default "Additional items"); `move` to the end of a section, `""` = above the first heading. Totals: `withTotals` (`documentTotals`). Writes one PATCH of `title, notes, discount, lines, subtotal, discount_total, tax_total, total, amount_paid, balance_due, updated_at` (from `toRemote("salesDocs")`; never status, number, links or answers) filtered on `id, kind=quote, status=draft, deleted=false, number is null, updated_at=<the raw stored value>`: no row back means it changed meanwhile, so it reads again and re-applies once, then answers "changed in the app meanwhile". Added lines get ids from `request_id` (`stableId`), so a retry finds them and changes nothing; deleting a line already gone is listed in `already_gone`. Answers the quote with lines, totals and link |
+| `delete_draft_quote` | `quote_id`, `preview?` | As the editor's `deleteDraft`: soft delete (`deleted: true` + edit stamp) of a draft quote only (same rules as above; issued ones are voided in the app). Already deleted: says so |
+| `set_estimate_prices` | `job_id`, `request_id?` (required with `add`), `lines?` (≤ 100: `key` + `unit_price?`, `qty?`, `description?`, `unit?`, `included?` (optional lines only), `reset?` or `remove?` (each alone)), `add?` (`description`, `qty`, `unit_price`, `unit?`), `remove?` (keys), `preview?` | Money › Pricing exactly as the app writes it (`store.ts` `upsertEstimateLine` / `removeEstimateOverride`): one `estimate_lines` row per key, id `<job id>:<key>` (`estimateLineId`) or the newest live override's id, full-row upsert (`toRemote("estimateLines")`, `on_conflict=id`, merge) stamped after every stored copy of that id (a soft-deleted one after a reset comes back). `remove` (or a line's `remove: true`) works on any line, takeoff or added: `removed: true`, which `buildEstimate` leaves out; `reset` soft-deletes every live row for the key (takeoff lines only). Added charges are `custom:mcp-…` keys from `request_id`, `sort` = now in ms. Keys must be the takeoff's (`projectEstimate` with no overrides) or a live added line. Rows the stale-write guard kept newer are listed in `not_changed`. Answers like `get_job_estimate`, worked out again; a preview answers `changed_lines` (before / after) and the estimate after. Never touches pins, counts or quotes |
 
 Detail tools (round 2). "Job or all" means `job_id?`: one job, or every job the person can see (deleted jobs left
 out). Lists take `limit?` / `offset?` and answer `total` and, when there is more, `next_offset`.
@@ -118,8 +135,10 @@ deleted jobs, and in memory against the live jobs either way).
 
 All inputs are JSON Schema with `additionalProperties: false`; bad arguments come back as a tool error the model can
 read. Not read-only: `create_draft_quote`, `add_pins`, `add_task` and `add_job_note` (`destructiveHint: false`,
-`idempotentHint: true`), `update_pins`, `set_job_product` and `set_job_status` (`destructiveHint: true`: they change
-existing values; `idempotentHint: true`). No tool accepts a `deleted` field.
+`idempotentHint: true`), `update_pins`, `delete_pins`, `set_job_product`, `set_job_status`, `update_draft_quote`,
+`delete_draft_quote` and `set_estimate_prices` (`destructiveHint: true`: they change or delete existing things;
+`idempotentHint` true except `update_draft_quote`, whose adds need a `request_id`). No tool accepts a `deleted` field:
+deleting has its own tools.
 
 ## Walking a job with Claude
 
@@ -130,10 +149,12 @@ The person walks the site and talks; Claude keeps the plan up to date:
 3. `add_pins` with the type ("C", "W", "outdoor camera", "outdoor speaker", "landscape light"…), the room, and x/y read
    off the image, or without x/y: then the pins go in a staging row along the top edge and the person drags them into
    place in the app.
-4. `update_pins` to move a pin, fix its room or label, make it a count pin, mark it optional, or give it its own product.
+4. `update_pins` to move a pin, fix its room or label, make it a count pin, mark it optional, or give it its own product;
+   `delete_pins` (preview first) to take one off.
 5. `set_job_product` to pick the product for a type across the job (e.g. which access point every W pin gets).
-6. `get_job_estimate` to read the price, then `create_draft_quote` (with `alternatives` to show cheaper or different
-   products as options) for the office to review and send.
+6. `get_job_estimate` to read the price, `set_estimate_prices` to match a price already given, then `create_draft_quote`
+   (with `alternatives` to show cheaper or different products as options) and `update_draft_quote` to adjust its lines,
+   for the office to review and send.
 
 LED lighting (strips, stair lights) is drawn as **runs** in the app, not pins: the tools refuse LED types as pins and
 say so. Drawing runs from Claude isn't built.

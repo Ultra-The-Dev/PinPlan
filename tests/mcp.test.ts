@@ -103,6 +103,10 @@ describe("JSON-RPC handling", () => {
       expect(body.result?.protocolVersion).toBe(v);
       expect(body.result?.capabilities).toEqual({ tools: { listChanged: false } });
       expect((body.result?.serverInfo as { name: string }).name).toBe("northpin");
+      const instructions = String(body.result?.instructions);
+      expect(instructions).toMatch(/Show the person the preview and get their OK before applying; the owner asked to confirm every change\./);
+      expect(instructions).toMatch(/What can be deleted: pins, draft quotes and lines on a draft quote/);
+      expect(instructions).not.toMatch(/Nothing is ever deleted/);
     }
     expect(negotiateVersion("1999-01-01")).toBe(LATEST_PROTOCOL_VERSION);
     expect(negotiateVersion(undefined)).toBe(LATEST_PROTOCOL_VERSION);
@@ -113,19 +117,28 @@ describe("JSON-RPC handling", () => {
     const list = (await rpc("tools/list")).body.result!.tools as { name: string; description: string; inputSchema: { additionalProperties: boolean }; annotations: { readOnlyHint: boolean; destructiveHint: boolean } }[];
     expect(list.map((t) => t.name)).toEqual([
       "list_jobs", "get_job", "get_job_estimate", "list_quotes", "get_quote", "create_draft_quote",
-      "list_floors", "list_device_types", "get_floor_plan", "add_pins", "update_pins", "set_job_product",
+      "list_floors", "list_device_types", "get_floor_plan", "add_pins", "update_pins", "delete_pins", "set_job_product",
       "search", "list_pins", "get_wiring", "get_install_progress", "set_job_status",
       "list_tasks", "get_task", "add_task", "list_photos", "get_photo", "list_checklists", "get_checklist", "list_daily_logs", "get_daily_log", "add_job_note",
       "list_forms", "get_form", "list_rfis", "get_rfi", "get_schedule", "list_files",
       "list_invoices", "get_invoice", "list_documents", "get_job_billing", "list_change_orders", "get_change_order", "list_price_list", "get_company",
+      "update_draft_quote", "delete_draft_quote", "set_estimate_prices",
     ]);
     for (const t of list) expect(t.inputSchema.additionalProperties).toBe(false);
-    expect(list.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name)).toEqual(["create_draft_quote", "add_pins", "update_pins", "set_job_product", "set_job_status", "add_task", "add_job_note"]);
-    // Only the tools that change existing values say so; nothing is destructive beyond that.
-    expect(list.filter((t) => t.annotations.destructiveHint).map((t) => t.name)).toEqual(["update_pins", "set_job_product", "set_job_status"]);
+    expect(list.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name)).toEqual([
+      "create_draft_quote", "add_pins", "update_pins", "delete_pins", "set_job_product", "set_job_status", "add_task", "add_job_note", "update_draft_quote", "delete_draft_quote", "set_estimate_prices",
+    ]);
+    // Only the tools that change or delete existing things say so.
+    expect(list.filter((t) => t.annotations.destructiveHint).map((t) => t.name)).toEqual(["update_pins", "delete_pins", "set_job_product", "set_job_status", "update_draft_quote", "delete_draft_quote", "set_estimate_prices"]);
+    // The deleting and editing tools take preview and say to confirm first.
+    for (const n of ["delete_pins", "update_draft_quote", "delete_draft_quote", "set_estimate_prices"]) {
+      const t = list.find((x) => x.name === n)! as unknown as { description: string; inputSchema: { properties: Record<string, unknown> } };
+      expect(t.inputSchema.properties.preview, n).toBeTruthy();
+      expect(t.description, n).toMatch(/get their OK before applying; the owner asked to confirm every change/);
+    }
     // Descriptions say what each tool returns; every list that can be long pages.
     for (const t of list) expect(t.description.length, t.name).toBeGreaterThan(60);
-    // Nothing deletes: no tool takes a "deleted" field anywhere in its input.
+    // Deleting has its own tools: no tool takes a "deleted" field anywhere in its input.
     expect(JSON.stringify(list.map((t) => t.inputSchema))).not.toMatch(/"deleted"/);
     expect((await rpc("resources/list")).body.error?.code).toBe(-32601);
     expect((await rpc("tools/call", { name: "delete_everything" })).body.error?.code).toBe(-32602);

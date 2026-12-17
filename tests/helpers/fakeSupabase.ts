@@ -1,6 +1,6 @@
 // A small in-memory stand-in for Supabase (Auth JWKS + /user, the OAuth discovery document, and PostgREST reads,
 // the my_billing_owner RPC, inserts into sales_documents and markers (ignore-duplicates), PATCH with the stale-write
-// guard and the lapsed lock, and plan images from storage) for the Claude connector tests (tests/mcp*.test.ts).
+// guard and the lapsed lock, PATCH on sales_documents and upserts into estimate_lines (office only), and plan images from storage) for the Claude connector tests (tests/mcp*.test.ts).
 // It signs real ES256 tokens, so the connector's signature check runs for real.
 
 export const SB_URL = "https://proj.supabase.co";
@@ -210,6 +210,46 @@ export function fakeSupabase(state: FakeState, jwk: JsonWebKey) {
       if (rows.some((r) => r.id === row.id)) return new Response(null, { status: 200 });
       rows.push({ ...row, owner_id: OWNER, number: null, synced_at: new Date().toISOString() });
       return new Response(null, { status: 201 });
+    }
+    // sales_documents: office only (RLS: a technician's PATCH matches no rows); only the clamp_only stale guard, so a
+    // write lands whatever its updated_at (the connector checks updated_at in its filter); a number never changes.
+    if (method === "PATCH" && table === "sales_documents") {
+      if (state.lapsed) return Response.json({ code: "P0001", message: "Northpin subscription inactive" }, { status: 400 });
+      if (state.role === "tech") return Response.json([]);
+      const patch = JSON.parse(String(init.body)) as Rec;
+      const out: Rec[] = [];
+      for (const row of filtered(state.tables.sales_documents ?? [], url.searchParams)) {
+        const number = row.number;
+        Object.assign(row, patch);
+        if (number != null) row.number = number;
+        out.push({ ...row });
+      }
+      return Response.json(out);
+    }
+    // estimate_lines: office only; upsert on id (merge-duplicates) with the stale-write guard: an older stamp keeps the
+    // stored row and stamps it just after.
+    if (method === "POST" && table === "estimate_lines") {
+      if (state.lapsed) return Response.json({ code: "P0001", message: "Northpin subscription inactive" }, { status: 400 });
+      if (state.role === "tech") return Response.json({ code: "42501", message: "new row violates row-level security policy" }, { status: 403 });
+      const incoming = JSON.parse(String(init.body)) as Rec | Rec[];
+      const rows = (state.tables.estimate_lines ??= []);
+      const now = state.now ?? new Date().toISOString();
+      const out: Rec[] = [];
+      for (const row of Array.isArray(incoming) ? incoming : [incoming]) {
+        if (!(state.tables.projects ?? []).some((pr) => pr.id === row.project_id)) return Response.json({ code: "42501", message: "new row violates row-level security policy" }, { status: 403 });
+        const old = rows.find((r) => r.id === row.id);
+        if (!old) {
+          rows.push({ ...row });
+          out.push({ ...row });
+        } else if (Date.parse(String(row.updated_at)) < Date.parse(String(old.updated_at))) {
+          old.updated_at = new Date(Math.max(Date.parse(now), Date.parse(String(old.updated_at)) + 1)).toISOString();
+          out.push({ ...old });
+        } else {
+          Object.assign(old, row);
+          out.push({ ...old });
+        }
+      }
+      return Response.json(out, { status: 201 });
     }
     const jobTables = ["markers", "runs", "projects"];
     if (method === "POST" && table === "markers") {

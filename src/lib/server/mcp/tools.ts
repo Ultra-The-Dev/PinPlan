@@ -1,22 +1,25 @@
 // The Claude connector's tools (server-only). Reads go through the person's own token (McpData), and everything is
 // worked out with the app's own code: computeTakeoff for counts, projectEstimate for the priced estimate,
 // newDocument + quoteFromEstimate for a draft quote ("New quote from job pricing"), documentTotals for quote totals.
-// The plan tools (floors, the catalog, adding and updating pins, the job's products) are in pins.ts.
-// What the tools never do: issue, number, send or email a document, delete devices, touch payments.
-import { closetMeta } from "@/lib/catalog";
+// The plan tools (floors, the catalog, adding, updating and deleting pins, the job's products) are in pins.ts; editing
+// and deleting draft quotes and the job's Pricing step are in editTools.ts.
+// What the tools never do: issue, number, send or email a document, change or delete an issued one, touch payments.
 import { quoteFromEstimate, type QuoteBuildOptions } from "@/lib/docFromEstimate";
-import { documentTotals, lineId, newDocument, today, withTotals } from "@/lib/documents";
-import { money, projectEstimate } from "@/lib/estimate";
+import { lineId, newDocument, today, withTotals } from "@/lib/documents";
+import { money } from "@/lib/estimate";
 import { toRemote } from "@/lib/syncMap";
-import { computeTakeoff, type TakeoffBucket } from "@/lib/takeoff";
-import type { DeviceType, DocGrouping, DocLine, Project, SalesDoc } from "@/lib/types";
-import { companyOf, jobOrFail, requireOffice, stableId, type McpContext } from "./context";
+import { computeTakeoff } from "@/lib/takeoff";
+import type { DocGrouping, DocLine } from "@/lib/types";
+import { jobOrFail, requireOffice, stableId, type McpContext } from "./context";
+import { EDIT_TOOLS } from "./editTools";
 import { FIELD_TOOLS } from "./fieldTools";
 import { JOB_TOOLS, jobDetails, namesCatalog } from "./jobTools";
 import { MONEY_TOOLS } from "./moneyTools";
 import { alternativeLines, MAX_ALTERNATIVES, OPTIONS_SECTION, PIN_TOOLS, type AlternativeInput } from "./pins";
+import { ADDITIONAL_SECTION, bucketSummary, estimateOut, jobSummary, pricedJob, quoteDetail, quoteSummary } from "./quotes";
 import { toolError, toolOk, type JsonSchema, type Tool, type ToolResult } from "./rpc";
 
+export { jobLink, quoteLink } from "./quotes";
 export type { McpContext } from "./context";
 
 const JOB_STATUSES = ["estimate", "approved", "installed"];
@@ -26,109 +29,6 @@ export const MAX_EXTRA_LINES = 50;
 const MAX_QTY = 1_000_000;
 const MAX_PRICE = 10_000_000;
 
-const enc = encodeURIComponent;
-export const jobLink = (site: string, jobId: string) => `${site}/project?id=${enc(jobId)}`;
-export const quoteLink = (site: string, jobId: string, docId: string) => `${site}/project?id=${enc(jobId)}&tab=money&step=quote&doc=${enc(docId)}`;
-
-const jobSummary = (p: Project, site: string) => ({
-  id: p.id,
-  client: p.clientName || null,
-  address: p.address || null,
-  status: p.status,
-  updated: p.updatedAt,
-  link: jobLink(site, p.id),
-});
-
-function bucketSummary(b: TakeoffBucket, typeById: Map<string, DeviceType>) {
-  const devices = Object.keys(b.counts)
-    .map((id) => {
-      const d = typeById.get(id);
-      return { type_id: id, name: d?.name ?? id, category: d?.category ?? null, count: b.counts[id], tentative: b.tentative[id] ?? 0 };
-    })
-    .sort((a, z) => (a.category ?? "").localeCompare(z.category ?? "") || a.name.localeCompare(z.name));
-  const closets = Object.entries(b.closets)
-    .filter(([, n]) => n)
-    .map(([k, n]) => ({ kind: k, name: closetMeta(k).name, count: n }));
-  const led = Object.keys(b.ledFt).map((id) => ({ type_id: id, name: typeById.get(id)?.name ?? (id === "led-unassigned" ? "LED strip" : id), feet: b.ledFt[id] }));
-  return {
-    device_count: devices.reduce((s, d) => s + d.count, 0),
-    devices,
-    wire_feet: b.wireFt,
-    home_runs: b.wireRuns,
-    led_feet: led,
-    closets,
-    unmeasured_runs: b.unmeasuredRuns,
-  };
-}
-
-/** Everything the estimate is built from, loaded as the app has it (office only). */
-async function pricedJob(ctx: McpContext, jobId: string) {
-  await requireOffice(ctx);
-  const base = await jobOrFail(ctx, jobId);
-  const owner = await companyOf(ctx);
-  const [project, plan, estimateLines, cat, settings] = await Promise.all([
-    ctx.data.withFinance(base),
-    ctx.data.plan(jobId),
-    ctx.data.estimateLines(jobId),
-    ctx.data.catalog(owner),
-    ctx.data.settings(),
-  ]);
-  const pricing = { ...settings.pricing, ...(project.pricing ?? {}) };
-  const takeoff = computeTakeoff(plan);
-  const estimate = projectEstimate({ project, ...plan, estimateLines }, cat.catalog, cat.products, pricing, takeoff);
-  return { project, plan, estimateLines, ...cat, settings, pricing, takeoff, estimate };
-}
-
-function quoteSummary(d: SalesDoc, site: string) {
-  const t = documentTotals(d);
-  return {
-    id: d.id,
-    job_id: d.projectId,
-    number: d.number ?? null,
-    title: d.title ?? null,
-    status: d.status,
-    client: d.client?.name || null,
-    issue_date: d.issueDate ?? null,
-    valid_until: d.validUntil ?? null,
-    currency: d.currency,
-    subtotal: t.subtotal,
-    tax: t.taxTotal,
-    total: t.total,
-    updated: d.updatedAt,
-    link: quoteLink(site, d.projectId, d.id),
-  };
-}
-
-function quoteDetail(d: SalesDoc, site: string) {
-  const t = documentTotals(d);
-  return {
-    ...quoteSummary(d, site),
-    discount: t.discountTotal,
-    fees: t.feeTotal,
-    taxes: t.taxLines.map((x) => ({ name: x.name, rate_pct: x.rate, base: x.base, amount: x.amount })),
-    deposit: t.deposit,
-    optional_total: t.optionalTotal,
-    detail: d.options?.detail ?? "lines",
-    sections: t.sections.map((s) => ({ title: s.title || "(no section)", total: s.total })),
-    lines: (d.lines ?? []).map((l) =>
-      (l.kind ?? "item") === "section"
-        ? { section: l.description }
-        : {
-            description: l.description,
-            details: l.details || undefined,
-            sku: l.sku || undefined,
-            qty: l.qty,
-            unit: l.unit ?? "each",
-            unit_price: l.unitPrice,
-            total: t.lineNet[l.id] ?? 0,
-            taxable: l.taxable,
-            optional: l.optional || undefined,
-          },
-    ),
-    notes: d.notes || null,
-    terms: d.terms || null,
-  };
-}
 
 // ---------------------------------------------------------------- idempotent ids
 
@@ -137,7 +37,7 @@ export async function draftQuoteId(userId: string, jobId: string, requestId: str
   return stableId("northpin-mcp-quote", userId, jobId, requestId);
 }
 
-export const ADDITIONAL_SECTION = "Additional items";
+export { ADDITIONAL_SECTION };
 
 export interface ExtraLine {
   description: string;
@@ -225,35 +125,7 @@ export const TOOLS: Tool<McpContext>[] = [
     inputSchema: { type: "object", properties: { job_id: jobId }, required: ["job_id"], additionalProperties: false },
     annotations: { title: "Get a job's priced estimate", ...ro },
     async run(args, ctx) {
-      const j = await pricedJob(ctx, String(args.job_id));
-      const e = j.estimate;
-      const labor = money(e.lines.filter((l) => l.group === "labor" && l.included).reduce((s, l) => s + l.total, 0));
-      return toolOk({
-        job: jobSummary(j.project, ctx.site),
-        currency: j.pricing.currency,
-        markup_pct: j.pricing.markupPct,
-        labor_mode: j.pricing.laborMode,
-        tax_pct: j.pricing.taxPct,
-        include_optional_items: j.pricing.includeTentative,
-        lines: e.lines.map((l) => ({
-          key: l.key,
-          group: l.group,
-          description: l.description,
-          qty: l.qty,
-          unit: l.unit,
-          unit_price: l.unitPrice,
-          total: l.total,
-          optional: l.optional,
-          included: l.included,
-          edited: l.overridden,
-        })),
-        labor_total: labor,
-        subtotal: e.subtotal,
-        tax: e.tax,
-        total: e.total,
-        optional_total: e.optionalTotal,
-        link: `${jobLink(ctx.site, j.project.id)}&tab=money&step=pricing`,
-      });
+      return toolOk(estimateOut(await pricedJob(ctx, String(args.job_id)), ctx.site));
     },
   },
   {
@@ -346,6 +218,7 @@ export const TOOLS: Tool<McpContext>[] = [
   ...JOB_TOOLS,
   ...FIELD_TOOLS,
   ...MONEY_TOOLS,
+  ...EDIT_TOOLS,
 ];
 
 async function createDraftQuote(args: Record<string, unknown>, ctx: McpContext): Promise<ToolResult> {

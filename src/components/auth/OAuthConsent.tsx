@@ -152,10 +152,10 @@ export default function OAuthConsent() {
             </p>
             <ul className="list-disc space-y-1 pl-5">
               <li>{t("See your jobs, plans and devices, tasks, photos, daily logs, forms, RFIs and schedule, and (office only) pricing, quotes, invoices and change orders.")}</li>
-              <li>{t("Add devices to your plans and update them (it never deletes them).")}</li>
+              <li>{t("Add, update and delete devices on your plans.")}</li>
               <li>{t("Add tasks and daily log notes, and change a job’s status (office only).")}</li>
-              <li>{t("Create draft quotes for you to review.")}</li>
-              <li>{t("It can’t send, issue or delete anything, or record payments.")}</li>
+              <li>{t("Change job pricing and create, edit and delete draft quotes for you to review (office only).")}</li>
+              <li>{t("It can’t send or issue documents, change or delete ones already sent, record payments, or delete jobs or photos.")}</li>
             </ul>
           </div>
           {d.tech && <p className="rounded-lg bg-warn-50 px-3 py-2.5 text-warn-700 ring-1 ring-warn-200">{t("Prices, quotes and invoices aren’t available to technicians. You can still connect; Claude will see your jobs, plans, tasks and photos and can add devices, tasks and notes.")}</p>}

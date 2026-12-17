@@ -232,6 +232,16 @@ export class McpData {
     return (await this.rows(q, "quotes")).map((r) => toLocal("salesDocs", r) as unknown as SalesDoc);
   }
 
+  /**
+   * A document by id with its stored updated_at exactly as the database gives it (microseconds included: the app's
+   * copy is rounded to milliseconds), for a write that only lands when nobody changed the row meanwhile.
+   */
+  async documentForEdit(id: string): Promise<{ doc: SalesDoc; stamp: string } | null> {
+    const rows = await this.rows(`/rest/v1/sales_documents?id=eq.${enc(id)}&select=${selectColumns("salesDocs")}`, "document");
+    if (!rows[0]) return null;
+    return { doc: toLocal("salesDocs", rows[0]) as unknown as SalesDoc, stamp: String(rows[0].updated_at ?? "") };
+  }
+
   /** A document by id, deleted ones included (the caller decides), or null when the caller can't see it. */
   async document(id: string): Promise<(SalesDoc & { ownerId?: string }) | null> {
     const rows = await this.rows(`/rest/v1/sales_documents?id=eq.${enc(id)}&select=${selectColumns("salesDocs")},owner_id`, "document");
@@ -266,6 +276,13 @@ export class McpData {
   async liveClosets(projectId: string): Promise<Closet[]> {
     const rows = await this.all(`/rest/v1/closets?project_id=eq.${enc(projectId)}&deleted=eq.false&select=${selectColumns("closets")}&order=id.asc`, "closets");
     return rows.map((r) => toLocal("closets", r) as unknown as Closet).filter((c) => !c.deleted);
+  }
+
+  /** Every live run attached to these devices (home runs and any other run with marker_id), as deleteMarkers finds them. */
+  async runsOfMarkers(projectId: string, markerIds: string[]): Promise<Run[]> {
+    if (!markerIds.length) return [];
+    const rows = await this.rows(`/rest/v1/runs?project_id=eq.${enc(projectId)}&marker_id=${inList(markerIds)}&deleted=eq.false&select=${selectColumns("runs")}&order=id.asc`, "runs");
+    return rows.map((r) => toLocal("runs", r) as unknown as Run).filter((r) => !r.deleted);
   }
 
   /** The home-run lines attached to these devices (wire runs with marker_id). */
@@ -382,11 +399,27 @@ export class McpData {
   }
 
   /** Change some columns of the rows matching `filter` (PostgREST query, e.g. id=eq.x&project_id=eq.y); the rows as stored after. */
-  async patch(remote: "markers" | "runs" | "projects", filter: string, body: Rec, what: string): Promise<Rec[]> {
+  async patch(remote: "markers" | "runs" | "projects" | "sales_documents", filter: string, body: Rec, what: string): Promise<Rec[]> {
     const r = await this.request(`/rest/v1/${remote}?${filter}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json", Prefer: "return=representation" },
       body: JSON.stringify(body),
+    });
+    if (!r.ok) throw await writeError(r, what);
+    const v = (await r.json().catch(() => [])) as unknown;
+    return Array.isArray(v) ? (v as Rec[]) : [];
+  }
+
+  /**
+   * Write whole rows as the app's sync pushes them (upsert on id, the newer copy wins by the stale-write guard); the
+   * rows as stored after, so the caller can tell a row the database kept newer.
+   */
+  async upsert(remote: "estimate_lines", rows: Rec[], what: string): Promise<Rec[]> {
+    if (!rows.length) return [];
+    const r = await this.request(`/rest/v1/${remote}?on_conflict=id`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=representation" },
+      body: JSON.stringify(rows),
     });
     if (!r.ok) throw await writeError(r, what);
     const v = (await r.json().catch(() => [])) as unknown;

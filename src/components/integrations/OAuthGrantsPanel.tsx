@@ -89,7 +89,7 @@ export default function OAuthGrantsPanel() {
             <Bot className="h-5 w-5 text-slate-400" /> {t("Claude")}
           </h2>
           <p className="text-sm text-slate-500">
-            {t("Ask Claude about your jobs, tasks, photos, schedule, pricing, quotes and invoices, have it place and update devices on your plans as you walk a job, add tasks and daily log notes, and draft quotes for you to review. In Claude, open Settings › Connectors, choose Add custom connector and paste this address:")}
+            {t("Ask Claude about your jobs, tasks, photos, schedule, pricing, quotes and invoices, have it place, update and delete devices on your plans as you walk a job, add tasks and daily log notes, adjust job pricing, and draft and edit quotes for you to review. In Claude, open Settings › Connectors, choose Add custom connector and paste this address:")}
           </p>
         </div>
         <div className="flex min-w-0 items-center gap-2">

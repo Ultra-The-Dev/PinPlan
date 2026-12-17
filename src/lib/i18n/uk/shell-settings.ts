@@ -714,7 +714,7 @@ const shellSettings: Dictionary = {
   "Access removed.": "Доступ вимкнено.",
   "Copied.": "Скопійовано.",
   "Claude": "Claude",
-  "Ask Claude about your jobs, tasks, photos, schedule, pricing, quotes and invoices, have it place and update devices on your plans as you walk a job, add tasks and daily log notes, and draft quotes for you to review. In Claude, open Settings › Connectors, choose Add custom connector and paste this address:": "Питайте Claude про свої об'єкти, завдання, фото, графік, ціни, кошториси й рахунки, доручайте йому ставити й змінювати пристрої на планах, поки ви обходите об'єкт, додавати завдання й нотатки до щоденного журналу та готувати чернетки кошторисів для перевірки. У Claude відкрийте Settings › Connectors, виберіть Add custom connector і вставте цю адресу:",
+  "Ask Claude about your jobs, tasks, photos, schedule, pricing, quotes and invoices, have it place, update and delete devices on your plans as you walk a job, add tasks and daily log notes, adjust job pricing, and draft and edit quotes for you to review. In Claude, open Settings › Connectors, choose Add custom connector and paste this address:": "Питайте Claude про свої об'єкти, завдання, фото, графік, ціни, кошториси й рахунки, доручайте йому ставити, змінювати й видаляти пристрої на планах, поки ви обходите об'єкт, додавати завдання й нотатки до щоденного журналу, змінювати ціни об'єкта та готувати й редагувати чернетки кошторисів для перевірки. У Claude відкрийте Settings › Connectors, виберіть Add custom connector і вставте цю адресу:",
   "Copy address": "Скопіювати адресу",
   "Apps with access to your account": "Застосунки з доступом до вашого акаунта",
   "None yet.": "Поки немає.",
