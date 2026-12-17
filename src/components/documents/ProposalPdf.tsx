@@ -93,8 +93,11 @@ export function ProposalPdfDocument({ snap, live, signature }: DocPdfProps) {
         <View style={[s.head, { borderBottomColor: brand }]}>
           <View style={{ maxWidth: 240 }}>
             {b.logo ? (
-              // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt
-              <Image src={b.logo} style={{ height: 64, maxWidth: 220, objectFit: "contain", alignSelf: "flex-start" }} />
+              // Any logo fits the same 2.2:1 box (0.9 in tall at most), proportions kept, left-aligned.
+              <View style={{ width: 143, height: 65 }}>
+                {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt */}
+                <Image src={b.logo} style={{ width: "100%", height: "100%", objectFit: "contain", objectPosition: "left center" }} />
+              </View>
             ) : (
               <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 18, color: brand }}>{b.name || " "}</Text>
             )}

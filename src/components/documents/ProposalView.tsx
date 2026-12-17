@@ -53,7 +53,7 @@ export default function ProposalView({ snap, live, className = "", letterhead = 
           <div className="flex flex-wrap items-start justify-between gap-6 border-b-2 pb-4" style={{ borderColor: theme.brand }}>
             {b.logo ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={b.logo} alt={b.name} className="h-16 w-auto max-w-[240px] object-contain" />
+              <img src={b.logo} alt={b.name} className="h-[86px] w-[190px] object-contain object-left" />
             ) : (
               <div className="text-xl font-extrabold tracking-tight" style={{ color: theme.brandInk }}>
                 {b.name || "Your company"}

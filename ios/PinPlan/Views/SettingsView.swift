@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 import PinPlanCore
 
 /// Settings, grouped by what you're doing: your account and team, then business details, pricing and wire.
@@ -235,9 +236,42 @@ struct ChecklistTemplatePreview: View {
 
 struct BusinessSettingsView: View {
     @Environment(AppModel.self) private var app
+    @State private var logoItem: PhotosPickerItem?
+    @State private var logoError: String?
     var body: some View {
         @Bindable var app = app
         SentenceForm {
+            Section {
+                HStack(spacing: 16) {
+                    LogoPreview(dataURL: app.settings.business.logo)
+                        .frame(width: 176, height: 80)
+                        .background(Color.white, in: RoundedRectangle(cornerRadius: 10))
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.secondary.opacity(0.25)))
+                    VStack(alignment: .leading, spacing: 10) {
+                        PhotosPicker(selection: $logoItem, matching: .images) {
+                            Label((app.settings.business.logo ?? "").isEmpty ? "Upload logo" : "Replace logo", systemImage: "photo")
+                        }
+                        if !(app.settings.business.logo ?? "").isEmpty {
+                            Button("Remove logo", role: .destructive) { app.settings.business.logo = nil }
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+                if let logoError { Text(logoError).font(.footnote).foregroundStyle(.red) }
+            } footer: { Text("On quotes, invoices, proposals and client links. Any size: it's scaled to fit, never stretched.") }
+            .onChange(of: logoItem) { _, item in
+                guard let item else { return }
+                Task {
+                    let data = try? await item.loadTransferable(type: Data.self)
+                    if let data, let url = LogoImage.dataURL(from: data) {
+                        app.settings.business.logo = url
+                        logoError = nil
+                    } else {
+                        logoError = String(localized: "That image couldn't be read. Try a PNG or JPG.")
+                    }
+                    logoItem = nil
+                }
+            }
             Section {
                 TextField("Business name", text: $app.settings.business.name)
                 TextField("Address", text: $app.settings.business.address)
@@ -511,6 +545,39 @@ struct ServerSetupPrompt: View {
                 ServerSetupView()
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { open = false } } }
             }
+        }
+    }
+}
+
+/// The company logo as the web app stores it: a PNG data URL, at most 800 px on its longer side (proposals and PDFs
+/// carry it with them; same as SettingsForm.tsx).
+enum LogoImage {
+    static func dataURL(from data: Data) -> String? {
+        guard let image = UIImage(data: data), image.size.width > 0, image.size.height > 0 else { return nil }
+        let k = min(1, 800 / max(image.size.width, image.size.height))
+        let size = CGSize(width: (image.size.width * k).rounded(), height: (image.size.height * k).rounded())
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        let png = UIGraphicsImageRenderer(size: size, format: format).pngData { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+        return "data:image/png;base64," + png.base64EncodedString()
+    }
+
+    static func image(from dataURL: String?) -> UIImage? {
+        guard let s = dataURL, let comma = s.firstIndex(of: ","), s.hasPrefix("data:image/") else { return nil }
+        return Data(base64Encoded: String(s[s.index(after: comma)...])).flatMap(UIImage.init(data:))
+    }
+}
+
+private struct LogoPreview: View {
+    let dataURL: String?
+    var body: some View {
+        if let img = LogoImage.image(from: dataURL) {
+            Image(uiImage: img).resizable().scaledToFit().padding(8).accessibilityLabel("Logo")
+        } else if let s = dataURL, let url = URL(string: s), s.hasPrefix("http") {
+            AsyncImage(url: url) { $0.resizable().scaledToFit() } placeholder: { ProgressView() }.padding(8).accessibilityLabel("Logo")
+        } else {
+            Text("No logo").font(.caption).foregroundStyle(.secondary)
         }
     }
 }
