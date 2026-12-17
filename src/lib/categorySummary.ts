@@ -46,19 +46,35 @@ export function categoryTotals(lines: CategorizedLine[], other = "Other"): { nam
   return rows.length >= 2 ? rows : [];
 }
 
+/** Cameras, recorders and camera displays: their own section, apart from the alarm devices under Security. */
+export const SURVEILLANCE_SECTION = "Surveillance";
+
+/**
+ * Cameras and what records or shows them (the seed's cameras and camera display; a company's own NVR, PTZ or video
+ * doorbell filed under Security, Network or Video). The catalog keeps them in their category.
+ */
+const CAMERA_IDS = new Set(["cam-indoor", "cam-outdoor", "vs"]);
+export const CAMERA_WORDS = /\b(cameras?|cams?|nvr|dvr|ptz|cctv|surveillance|video doorbells?|doorbell cam(era)?s?)\b/i;
+const CAMERA_CATEGORIES = new Set(["security", "network", "video"]);
+export function isSurveillanceDevice(d: Pick<DeviceType, "id" | "name" | "category"> & Partial<Pick<DeviceType, "abbrev">>): boolean {
+  if (CAMERA_IDS.has(d.id)) return true;
+  return CAMERA_CATEGORIES.has(d.category) && (CAMERA_WORDS.test(d.name) || CAMERA_WORDS.test(d.abbrev ?? ""));
+}
+
 /**
  * The category a priced estimate line is summed under on a proposal: the device's catalog category for its material
- * and its labor alike, cable and cable-pulling under Pre-wire & cabling, added charges by the words before a colon.
+ * and its labor alike (cameras and recorders as Surveillance, apart from the alarm), cable and cable-pulling under Pre-wire & cabling, added charges by the words before a colon.
  */
-export function estimateLineCategory(l: Pick<ComputedLine, "key" | "group" | "description" | "deviceTypeId" | "labor">, catalog: Pick<DeviceType, "id" | "category">[]): string {
+export function estimateLineCategory(l: Pick<ComputedLine, "key" | "group" | "description" | "deviceTypeId" | "labor">, catalog: (Pick<DeviceType, "id" | "name" | "category"> & Partial<Pick<DeviceType, "abbrev">>)[]): string {
   if (l.group === "wire" || l.key.startsWith("labor:wire:") || l.key.startsWith("optlabor:wire:")) return "Pre-wire & cabling";
   if (l.group === "infrastructure") return "Infrastructure";
   const type = l.deviceTypeId ? catalog.find((d) => d.id === l.deviceTypeId) : undefined;
+  if (type && isSurveillanceDevice(type)) return SURVEILLANCE_SECTION;
   const cat = type?.category ?? (l.group === "lighting" ? "lighting" : undefined);
   const name = CATEGORIES.find((c) => c.id === cat)?.name;
   if (name) return name;
   if (l.group === "labor") return "Labor";
-  return categoryFromText(l.description) ?? (l.labor ? "Labor" : "Additional items");
+  return categoryFromText(l.description) ?? (/\bpre-?\s?wir(e|ed|ing)\b/i.test(l.description) ? "Pre-wire & cabling" : l.labor || /\blabou?r\b/i.test(l.description) ? "Labor" : "Additional items");
 }
 
 /** Proposal (/p): the lines that count (optional ones only when chosen), by the category stored on each line. Empty
@@ -69,15 +85,14 @@ export function proposalCategoryTotals(lines: (CategorizedLine & { key: string; 
   return categoryTotals(lines.filter((l) => !l.optional || set.has(l.key)), "Additional items");
 }
 
-/** Quote / invoice (/d and its PDF): the section headings' totals, else categories read from the line text. Nothing
- *  when the document already shows one price per section. */
-export function docCategoryTotals(snap: Pick<DocSnapshot, "sections" | "detail" | "lines">) {
-  if (snap.detail === "sections") return [];
-  const titled = snap.sections.filter((s) => s.id !== null && s.title.trim());
-  if (titled.length >= 2) {
-    const rows = snap.sections.map((s) => ({ description: "", category: s.id === null ? "Other items" : s.title, total: s.total }));
-    return categoryTotals(rows, "Other items");
-  }
-  const items = snap.lines.filter((l) => (l.kind ?? "item") === "item" && !l.optional);
-  return categoryTotals(items.map((l) => ({ description: l.description, total: l.net })), "Other items");
+/** Quote (/d and its PDF): its section headings' totals (Security, Surveillance, Network…, as "Group by category"
+ *  makes them). Nothing on invoices and credit notes, on quotes without headings, or when the quote already shows one
+ *  price per section. */
+export function docCategoryTotals(snap: Pick<DocSnapshot, "kind" | "sections" | "detail">) {
+  if (snap.kind !== "quote" || snap.detail === "sections") return [];
+  if (snap.sections.filter((s) => s.id !== null && s.title.trim()).length < 2) return [];
+  return categoryTotals(
+    snap.sections.map((s) => ({ description: "", category: s.id === null ? "Other items" : s.title, total: s.total })),
+    "Other items",
+  );
 }

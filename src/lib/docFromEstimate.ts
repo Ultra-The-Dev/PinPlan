@@ -1,6 +1,7 @@
 // Estimate → quote document: the job's priced estimate (takeoff × catalog, with the office's overrides) frozen into
 // editable document lines, grouped by category, floor or room. Pure; the iPad app mirrors it (docs/documents.md).
 import { CATEGORIES } from "./catalog";
+import { CAMERA_WORDS, isSurveillanceDevice, SURVEILLANCE_SECTION } from "./categorySummary";
 import { defaultTaxes, lineId, documentTotals, withTotals } from "./documents";
 import { lineProductId, money, type ComputedLine, type Estimate } from "./estimate";
 import { runLengthFt } from "./geometry";
@@ -38,20 +39,7 @@ const OPT_SUFFIX = / \(optional — marked \?\)$/;
 export const PREWIRE_SECTION = "Pre-wire & cabling";
 /** Device install labor (when the company prices labor separately; combined pricing has none). */
 export const LABOR_SECTION = "Labor";
-/** Cameras, recorders and camera displays: their own section, apart from the alarm devices under Security. */
-export const SURVEILLANCE_SECTION = "Surveillance";
-
-/**
- * Cameras and what records or shows them (the seed's cameras and camera display; a company's own NVR, PTZ or video
- * doorbell filed under Security, Network or Video). The catalog keeps them in their category.
- */
-const CAMERA_IDS = new Set(["cam-indoor", "cam-outdoor", "vs"]);
-const CAMERA_WORDS = /\b(cameras?|cams?|nvr|dvr|ptz|cctv|surveillance|video doorbells?|doorbell cam(era)?s?)\b/i;
-const CAMERA_CATEGORIES = new Set(["security", "network", "video"]);
-export function isSurveillanceDevice(d: Pick<DeviceType, "id" | "name" | "category"> & Partial<Pick<DeviceType, "abbrev">>): boolean {
-  if (CAMERA_IDS.has(d.id)) return true;
-  return CAMERA_CATEGORIES.has(d.category) && (CAMERA_WORDS.test(d.name) || CAMERA_WORDS.test(d.abbrev ?? ""));
-}
+export { isSurveillanceDevice, SURVEILLANCE_SECTION } from "./categorySummary";
 
 /** A prewire charge (Quick charges: "Prewire Cat6 to each camera location", "Cat6 pre-wire"…). */
 const PREWIRE_WORDS = /\bpre-?\s?wir(e|ed|ing)\b/i;

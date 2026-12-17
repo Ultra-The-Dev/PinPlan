@@ -253,9 +253,11 @@ RPCs (security definer, `anon` + `authenticated`):
   disclaimer text and "Ask how they'll pay when they approve" (`askPaymentMethod`, default on). Neither is in
   `snapshotHash`, so changing them does not flag old links as stale.
 - **By category** (`src/lib/categorySummary.ts`): right above the subtotal, what each part of the job comes to,
-  material and labor together, before tax. Proposals store each line's `category` (catalog category; cable and pulling
-  under Pre-wire & cabling; added charges by the words before a colon). Quotes use their section headings, else the
-  words before a colon; none when the quote already shows one price per section or there's only one category.
+  before tax. Proposals (`/p`) store each line's `category`: the catalog category for a device's material and labor
+  alike (cameras and recorders as Surveillance, apart from the alarm), cable and pulling under Pre-wire & cabling,
+  added charges by the words before a colon, else pre-wire / labor words, else Additional items. Quote links and their
+  PDFs (`/d`) use the quote's section headings ("Group by category"). Nothing on invoices, on quotes without headings,
+  when the quote already shows one price per section, or with only one category. Proposals sent before this show none.
 - After approving, the page shows the chosen method and how to pay (only that method's details, `shownPayment`), and
   the PDF button gives the signed copy (signature, name, time, payment method).
 - **Draft deposit invoice** (`useAutoDepositInvoice`, run from the Money tab): an accepted quote answered on or after

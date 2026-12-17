@@ -41,6 +41,12 @@ final class ProposalTests: XCTestCase {
         XCTAssertEqual(CategorySummary.categoryFromText("Central vac — labor: rough-in"), "Central vac")
         XCTAssertNil(CategorySummary.categoryFromText("Central vacuum package"))
         XCTAssertNil(CategorySummary.categoryFromText(": nothing"))
+        let cam = Catalog.seed().first { $0.id == "cam-outdoor" }!
+        XCTAssertTrue(CategorySummary.isSurveillance(cam))
+        XCTAssertFalse(CategorySummary.isSurveillance(Catalog.seed().first { $0.id == "motion" }!))
+        let pre = ComputedLine(key: "custom:a", description: "Prewire Cat6 to each camera location", qty: 1, unit: "each", unitPrice: 1, total: 1, optional: false,
+                               included: true, deviceTypeId: nil, group: .custom, overridden: true, labor: false)
+        XCTAssertEqual(CategorySummary.lineCategory(pre, catalog: Catalog.seed()), "Pre-wire & cabling")
     }
 }
 
