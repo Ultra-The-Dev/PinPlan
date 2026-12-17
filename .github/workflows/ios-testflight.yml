@@ -93,6 +93,12 @@ jobs:
           printf '%s' "$ASC_KEY_P8" > "$KEY"
           chmod 600 "$KEY"
           echo "ASC_KEY_PATH=$KEY" >> "$GITHUB_ENV"
+      - name: Remove old build certificates
+        # Each run's automatic signing makes a new "Created via API" development certificate; once the team has too
+        # many, Apple refuses to sign. Revoke the earlier runs' ones (this run makes a fresh one). Never blocks a build.
+        if: steps.ready.outputs.go == 'true'
+        continue-on-error: true
+        run: ruby scripts/asc-revoke-dev-certs.rb
       - name: Archive
         if: steps.ready.outputs.go == 'true'
         working-directory: ios

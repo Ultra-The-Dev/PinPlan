@@ -29,6 +29,9 @@ How the iPhone/iPad app reaches your team without being public, and how it stays
    - A different bundle ID works too: set it as the repository variable `IOS_BUNDLE_ID`.
 2. **API key.** Users and Access → Integrations → App Store Connect API → Team Keys → +.
    - Role **Admin** (needed so the build can create its own signing certificate and profile; App Manager works only if you add certificates yourself).
+     Each build makes a new "Created via API" development certificate. Apple allows only a few, so the build first
+     revokes the earlier builds' ones (`scripts/asc-revoke-dev-certs.rb`); certificates made on your own Mac and
+     distribution certificates are kept.
    - Download the `.p8` file (only once). Note the Key ID and the Issuer ID.
 3. **Team ID.** developer.apple.com → Account → Membership details (10 characters).
 4. **GitHub.** Settings → Environments → **appstore** (create it), and add these secrets:
