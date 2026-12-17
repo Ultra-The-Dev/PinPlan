@@ -160,8 +160,10 @@ public enum EstimateBuilder {
                 l.overridden = o.description != nil || o.qty != nil || o.unitPrice != nil || (o.unit?.isEmpty == false)
             }
             l.included = l.optional ? (o?.include ?? pricing.includeTentative) : true
-            l.taxSet = o?.taxable != nil
-            l.taxable = o?.taxable ?? (l.labor ? laborTaxed : true)
+            // Combined labor: charged with the material as one install price, so taxed like it (same as the web).
+            let laborCombined = l.labor && combined
+            l.taxSet = !laborCombined && o?.taxable != nil
+            l.taxable = laborCombined ? true : (o?.taxable ?? (l.labor ? laborTaxed : true))
             lines.append(l)
         }
         // Added charges in the order they were added (sort stamp, then id) — same as the web app.
@@ -177,7 +179,8 @@ public enum EstimateBuilder {
             lines.append(ComputedLine(key: o.key, description: o.description.flatMap { $0.isEmpty ? nil : $0 } ?? "Custom item", qty: o.qty ?? auto,
                                       unit: o.unit.flatMap { $0.isEmpty ? nil : $0 } ?? "each",
                                       unitPrice: o.unitPrice ?? 0, total: 0, optional: false, included: true, deviceTypeId: nil, group: .custom, overridden: true,
-                                      labor: labor, taxable: o.taxable ?? (labor ? laborTaxed : true), taxSet: o.taxable != nil))
+                                      labor: labor, taxable: (labor && combined) ? true : (o.taxable ?? (labor ? laborTaxed : true)),
+                                      taxSet: !(labor && combined) && o.taxable != nil))
         }
         var subtotal = 0.0, materialSubtotal = 0.0, laborSubtotal = 0.0, taxableSubtotal = 0.0, optionalTotal = 0.0
         for i in lines.indices {

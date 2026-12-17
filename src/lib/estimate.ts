@@ -20,7 +20,8 @@ export interface ComputedLine {
   /** Labor (the Labor part of the pricing): labor lines and added charges marked as labor. Everything else is material
    *  ("installed" device lines in combined labor mode included). */
   labor: boolean;
-  /** Sales tax applies: the line's own choice if set, else material yes, labor per PricingSettings.taxLabor. */
+  /** Sales tax applies: the line's own choice if set, else material yes, labor per PricingSettings.taxLabor. With
+   *  combined labor, labor is always taxed (charged with the material as one install price). */
   taxable: boolean;
   /** The line's tax choice was set by hand (EstimateLine.taxable). */
   taxSet: boolean;
@@ -241,8 +242,11 @@ export function buildEstimate(
       line.overridden = o.description != null || o.qty != null || o.unitPrice != null || !!o.unit;
     }
     line.included = l.optional ? (o?.include ?? pricing.includeTentative) : true;
-    line.taxSet = o?.taxable != null;
-    line.taxable = o?.taxable ?? (line.labor ? laborTaxed : true);
+    // Combined labor: labor is charged with the material as one install price, so it is taxed like the material
+    // (whatever was chosen for the line while labor was separate). Separate: the line's choice, else the setting.
+    const laborCombined = line.labor && combined;
+    line.taxSet = !laborCombined && o?.taxable != null;
+    line.taxable = laborCombined ? true : (o?.taxable ?? (line.labor ? laborTaxed : true));
     lines.push(line);
   }
   // Added charges in the order they were added (sort stamp), as on iOS — not the database's id order.
@@ -264,8 +268,8 @@ export function buildEstimate(
       group: "custom",
       overridden: true,
       labor,
-      taxable: o.taxable ?? (labor ? laborTaxed : true),
-      taxSet: o.taxable != null,
+      taxable: labor && combined ? true : (o.taxable ?? (labor ? laborTaxed : true)),
+      taxSet: !(labor && combined) && o.taxable != null,
     });
   }
 

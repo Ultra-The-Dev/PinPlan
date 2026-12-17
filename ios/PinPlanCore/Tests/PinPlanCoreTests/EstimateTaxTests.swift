@@ -20,7 +20,7 @@ final class EstimateTaxTests: XCTestCase {
         return out
     }
 
-    func pricing(taxLabor: Bool? = nil, mode: LaborMode = .combined) -> PricingSettings {
+    func pricing(taxLabor: Bool? = nil, mode: LaborMode = .separate) -> PricingSettings {
         var p = Catalog.defaultPricing
         p.taxPct = 8.875; p.taxLabor = taxLabor; p.laborMode = mode
         return p
@@ -88,6 +88,19 @@ final class EstimateTaxTests: XCTestCase {
         let combined = EstimateBuilder.build(takeoff: t, catalog: catalog, pricing: pricing(taxLabor: false, mode: .combined))
         XCTAssertEqual(combined.laborSubtotal, 0)
         XCTAssertEqual(combined.taxableSubtotal, 300)
+    }
+
+    func testCombinedLaborIsTaxedWithTheMaterial() {
+        // Combined: labor is charged with the material as one install price, so the whole amount is taxed, even labor
+        // lines set untaxed while labor was separate; separate: those lines stay untaxed.
+        let combined = EstimateBuilder.build(takeoff: Takeoff(floors: [], total: TakeoffBucket()), catalog: Catalog.seed(), pricing: pricing(taxLabor: false, mode: .combined), overrides: ownerLines())
+        XCTAssertEqual(combined.taxableSubtotal, 25387.96)
+        XCTAssertFalse(combined.lines.contains { $0.taxSet })
+        let pinned = ownerLines().map { o -> EstimateLine in var o = o; if o.labor == true { o.taxable = false }; return o }
+        let c2 = EstimateBuilder.build(takeoff: Takeoff(floors: [], total: TakeoffBucket()), catalog: Catalog.seed(), pricing: pricing(mode: .combined), overrides: pinned)
+        XCTAssertEqual(c2.taxableSubtotal, 25387.96)
+        let s2 = EstimateBuilder.build(takeoff: Takeoff(floors: [], total: TakeoffBucket()), catalog: Catalog.seed(), pricing: pricing(mode: .separate), overrides: pinned)
+        XCTAssertEqual(s2.total, 26533.10)
     }
 
     func testResetKeepsTheTaxChoice() {

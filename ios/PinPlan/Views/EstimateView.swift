@@ -86,20 +86,24 @@ struct EstimateView: View {
                     Text("Separate labor lines").tag(LaborMode.separate)
                 }
                 Toggle("Include optional items by default", isOn: Binding(get: { pricing.includeTentative }, set: { v in setPricing { $0.includeTentative = v } }))
-                Toggle("Charge sales tax on labor", isOn: Binding(get: { pricing.taxesLabor }, set: { v in setPricing { $0.taxLabor = v } }))
+                Toggle("Charge sales tax on labor", isOn: Binding(get: { pricing.laborMode == .combined || pricing.taxesLabor }, set: { v in setPricing { $0.taxLabor = v } }))
+                    .disabled(pricing.laborMode == .combined)
                 Text("Markup is added to catalog, product and cable prices. A price you type on a line is used as is.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             // Two parts, each with its own subtotal: Material (devices, products, cable, LED, infrastructure, material
             // charges; "installed" lines in combined labor mode too) and Labor (labor lines and labor charges).
-            ForEach([false, true], id: \.self) { isLabor in
-                let partLines = e.lines.filter { $0.labor == isLabor }
+            // Combined labor: one list (labor is charged with the material as one install price), no Material / Labor split.
+            ForEach(pricing.laborMode == .combined ? [nil] as [Bool?] : [false, true] as [Bool?], id: \.self) { part in
+                let partLines = e.lines.filter { l in part.map { l.labor == $0 } ?? true }
                 if !partLines.isEmpty {
-                    Section {
-                        LabeledContent {
-                            Text(Money.format(isLabor ? e.laborSubtotal : e.materialSubtotal, currency: cur)).monospacedDigit().bold()
-                        } label: {
-                            (isLabor ? Text("Labor") : Text("Material")).font(.headline)
+                    if let isLabor = part {
+                        Section {
+                            LabeledContent {
+                                Text(Money.format(isLabor ? e.laborSubtotal : e.materialSubtotal, currency: cur)).monospacedDigit().bold()
+                            } label: {
+                                (isLabor ? Text("Labor") : Text("Material")).font(.headline)
+                            }
                         }
                     }
                     let groups = LineGroup.allCases.filter { g in partLines.contains { $0.group == g } }
@@ -144,8 +148,10 @@ struct EstimateView: View {
                 NavigationLink { ClientProposalView(model: model) } label: { Label("Get client link", systemImage: "signature") }
             } footer: { Text("The client reviews the plans and price, picks options and signs online.") }
             Section(sentence: String(localized: "Summary")) {
-                LabeledContent("Material", value: Money.format(e.materialSubtotal, currency: cur))
-                LabeledContent("Labor", value: Money.format(e.laborSubtotal, currency: cur))
+                if pricing.laborMode != .combined {
+                    LabeledContent("Material", value: Money.format(e.materialSubtotal, currency: cur))
+                    LabeledContent("Labor", value: Money.format(e.laborSubtotal, currency: cur))
+                }
                 LabeledContent("Subtotal", value: Money.format(e.subtotal, currency: cur))
                 LabeledContent("Tax \(pricing.taxPct.pctText)% on \(Money.format(e.taxableSubtotal, currency: cur))", value: Money.format(e.tax, currency: cur))
                 LabeledContent { Text(Money.format(e.total, currency: cur)).font(.title3.bold()) } label: { Text("Total").bold() }

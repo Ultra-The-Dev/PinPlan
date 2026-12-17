@@ -90,15 +90,17 @@ const groupHeading = (groupsInPart: number, g: ComputedLine["group"]) => !(g ===
 function PartRows({ id, name, subtotal, children }: { id: string; name: string; subtotal: string; children: React.ReactNode }) {
   return (
     <>
-      <tbody data-testid={`pricing-part-${id}`}>
-        <tr className="border-t border-slate-200 bg-slate-50/60">
-          <th colSpan={5} scope="rowgroup" className="px-3 py-2 text-left text-sm font-semibold">
-            {name}
-          </th>
-          <td className="px-3 py-2 text-right text-sm font-semibold tabular-nums">{subtotal}</td>
-          <td colSpan={2}></td>
-        </tr>
-      </tbody>
+      {name && (
+        <tbody data-testid={`pricing-part-${id}`}>
+          <tr className="border-t border-slate-200 bg-slate-50/60">
+            <th colSpan={5} scope="rowgroup" className="px-3 py-2 text-left text-sm font-semibold">
+              {name}
+            </th>
+            <td className="px-3 py-2 text-right text-sm font-semibold tabular-nums">{subtotal}</td>
+            <td colSpan={2}></td>
+          </tr>
+        </tbody>
+      )}
       {children}
     </>
   );
@@ -298,19 +300,25 @@ export default function EstimateTab() {
 
   // Two parts, each with its own subtotal: Material (devices, products, cable, LED, infrastructure, material charges;
   // "installed" lines in combined labor mode too) and Labor (labor lines and labor charges).
-  const groupsOf = (labor: boolean) =>
+  // Combined labor mode: one list (labor is charged with the material as one install price), no split.
+  const combinedLabor = pricing.laborMode === "combined";
+  const groupsOf = (labor: boolean | null) =>
     (Object.keys(GROUP_NAMES) as ComputedLine["group"][])
-      .map((g) => ({ g, lines: estimate.lines.filter((l) => l.group === g && l.labor === labor) }))
+      .map((g) => ({ g, lines: estimate.lines.filter((l) => l.group === g && (labor === null || l.labor === labor)) }))
       .filter((x) => x.lines.length);
-  const parts = [
-    { id: "material", name: t("Material"), subtotal: estimate.materialSubtotal, groups: groupsOf(false) },
-    { id: "labor", name: t("Labor"), subtotal: estimate.laborSubtotal, groups: groupsOf(true) },
-  ].filter((p) => p.groups.length);
+  const parts = (
+    combinedLabor
+      ? [{ id: "all", name: "", subtotal: estimate.subtotal, groups: groupsOf(null) }]
+      : [
+          { id: "material", name: t("Material"), subtotal: estimate.materialSubtotal, groups: groupsOf(false) },
+          { id: "labor", name: t("Labor"), subtotal: estimate.laborSubtotal, groups: groupsOf(true) },
+        ]
+  ).filter((p) => p.groups.length);
   const laborTaxed = taxesLabor(pricing);
   const taxLabel = t("Tax {pct}% on {amount}", { pct: fmtPct(pricing.taxPct), amount: formatMoney(estimate.taxableSubtotal, cur) });
   const taxBox = (l: ComputedLine) => (
     <label className="inline-flex cursor-pointer items-center gap-1 text-xs text-slate-500" title={l.taxSet ? t("Taxed — set for this line") : t("Taxed")}>
-      <input type="checkbox" className="accent-brand-600" checked={l.taxable} aria-label={t("Taxed: {item}", { item: l.description })} onChange={(e) => void upsert(l.key, { taxable: e.target.checked })} />
+      <input type="checkbox" className="accent-brand-600" checked={l.taxable} disabled={l.labor && combinedLabor} aria-label={t("Taxed: {item}", { item: l.description })} onChange={(e) => void upsert(l.key, { taxable: e.target.checked })} />
       <span className="sm:sr-only">{t("Taxed")}</span>
     </label>
   );
@@ -420,7 +428,7 @@ export default function EstimateTab() {
               {t("Include optional items by default")}
             </label>
             <label className="flex h-10 cursor-pointer items-center gap-2 text-sm text-slate-700">
-              <input type="checkbox" className="accent-brand-600" checked={laborTaxed} onChange={(e) => setPricing({ taxLabor: e.target.checked })} />
+              <input type="checkbox" className="accent-brand-600" checked={combinedLabor || laborTaxed} disabled={combinedLabor} onChange={(e) => setPricing({ taxLabor: e.target.checked })} />
               {t("Charge sales tax on labor")}
             </label>
             <span className="ml-auto self-center text-xs text-slate-400">{t("Applies to this job only")}</span>
@@ -448,10 +456,12 @@ export default function EstimateTab() {
           <div className="card divide-y divide-slate-100 sm:hidden">
             {parts.map((part) => (
               <div key={part.id}>
-                <div className="flex items-baseline justify-between bg-slate-50/60 px-4 py-2 text-sm font-semibold">
-                  <span>{part.name}</span>
-                  <span className="tabular-nums">{formatMoney(part.subtotal, cur)}</span>
-                </div>
+                {part.name && (
+                  <div className="flex items-baseline justify-between bg-slate-50/60 px-4 py-2 text-sm font-semibold">
+                    <span>{part.name}</span>
+                    <span className="tabular-nums">{formatMoney(part.subtotal, cur)}</span>
+                  </div>
+                )}
             {part.groups.map(({ g, lines }) => (
               <div key={g} className="px-4 pt-3 pb-1">
                 {groupHeading(part.groups.length, g) && <div className="section-title pb-1">{t(GROUP_NAMES[g])}</div>}
@@ -591,14 +601,18 @@ export default function EstimateTab() {
           <section className="card p-5">
             <div className="section-title mb-3">{t("Summary")}</div>
             <dl className="space-y-1.5 text-sm">
-              <div className="flex justify-between">
-                <dt className="text-slate-500">{t("Material")}</dt>
-                <dd className="tabular-nums" data-testid="pricing-material">{formatMoney(estimate.materialSubtotal, cur)}</dd>
-              </div>
-              <div className="flex justify-between">
-                <dt className="text-slate-500">{t("Labor")}</dt>
-                <dd className="tabular-nums" data-testid="pricing-labor">{formatMoney(estimate.laborSubtotal, cur)}</dd>
-              </div>
+              {!combinedLabor && (
+                <>
+                  <div className="flex justify-between">
+                    <dt className="text-slate-500">{t("Material")}</dt>
+                    <dd className="tabular-nums" data-testid="pricing-material">{formatMoney(estimate.materialSubtotal, cur)}</dd>
+                  </div>
+                  <div className="flex justify-between">
+                    <dt className="text-slate-500">{t("Labor")}</dt>
+                    <dd className="tabular-nums" data-testid="pricing-labor">{formatMoney(estimate.laborSubtotal, cur)}</dd>
+                  </div>
+                </>
+              )}
               <div className="flex justify-between border-t border-slate-100 pt-1.5">
                 <dt className="text-slate-500">{t("Subtotal")}</dt>
                 <dd className="tabular-nums">{formatMoney(estimate.subtotal, cur)}</dd>

@@ -40,7 +40,7 @@ function ownerLines(): EstimateLine[] {
 const pricing = (patch: Partial<PricingSettings> = {}): PricingSettings => ({ ...DEFAULT_SETTINGS.pricing, taxPct: 8.875, ...patch });
 
 describe("the owner's example: tax on material only", () => {
-  const est = buildEstimate(takeoff({}), seedCatalog(), pricing({ taxLabor: false }), ownerLines());
+  const est = buildEstimate(takeoff({}), seedCatalog(), pricing({ laborMode: "separate", taxLabor: false }), ownerLines());
 
   it("comes to $25,387.96 + $1,145.14 tax = $26,533.10", () => {
     expect(est.lines).toHaveLength(32);
@@ -60,7 +60,7 @@ describe("the owner's example: tax on material only", () => {
   });
 
   it("taxes everything with the setting on (the default), as before", () => {
-    const on = buildEstimate(takeoff({}), seedCatalog(), pricing(), ownerLines());
+    const on = buildEstimate(takeoff({}), seedCatalog(), pricing({ laborMode: "separate" }), ownerLines());
     expect(on.taxableSubtotal).toBe(25387.96);
     expect(on.tax).toBe(money((25387.96 * 8.875) / 100));
     expect(on.total).toBe(money(25387.96 + on.tax));
@@ -94,7 +94,7 @@ describe("the owner's example: tax on material only", () => {
     };
     expect(make(true).taxTotal).toBe(1145.14);
     expect(make(false).taxTotal).toBe(1145.14);
-    const on = buildEstimate(takeoff({}), seedCatalog(), pricing(), ownerLines());
+    const on = buildEstimate(takeoff({}), seedCatalog(), pricing({ laborMode: "separate" }), ownerLines());
     expect(make(true, on).taxTotal).toBe(on.tax);
     expect(make(false, on).taxTotal).toBe(1145.14);
   });
@@ -155,6 +155,15 @@ describe("a line's own tax choice", () => {
     expect(est.laborSubtotal).toBe(0);
     expect(est.materialSubtotal).toBe(300);
     expect(est.taxableSubtotal).toBe(300);
+  });
+
+  it("combined labor is taxed with the material, even labor lines set untaxed while separate", () => {
+    const pinned = ownerLines().map((o) => (o.labor ? { ...o, taxable: false } : o));
+    const combined = buildEstimate(takeoff({}), seedCatalog(), pricing({ laborMode: "combined" }), pinned);
+    expect(combined.taxableSubtotal).toBe(25387.96);
+    expect(combined.lines.some((l) => l.taxSet)).toBe(false);
+    expect(buildEstimate(takeoff({}), seedCatalog(), pricing({ laborMode: "combined", taxLabor: false }), ownerLines()).taxableSubtotal).toBe(25387.96);
+    expect(buildEstimate(takeoff({}), seedCatalog(), pricing({ laborMode: "separate" }), pinned).total).toBe(26533.1);
   });
 
   it("leaves optional lines that aren't included out of the taxed amount", () => {
