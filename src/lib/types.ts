@@ -315,6 +315,12 @@ export interface EstimateLine {
   removed?: boolean;
   /** For optional (tentative) lines: include in totals. */
   include?: boolean | null;
+  /** Sales tax on this line: true / false set by hand; null or absent = the default (material taxed, labor per
+   *  PricingSettings.taxLabor). Once set, the apps always write true or false (the database keeps a set value when a
+   *  device that pulled the row before it knew the column sends null: 20261217001000_estimate_line_taxable.sql). */
+  taxable?: boolean | null;
+  /** Added charges ("custom:…") only: a labor charge (Labor group, taxed per PricingSettings.taxLabor). Absent = material. */
+  labor?: boolean | null;
   sort?: number;
   updatedAt: string;
   deleted?: boolean;
@@ -487,6 +493,9 @@ export interface PricingSettings {
   /** Include tentative (?) items in totals by default. */
   includeTentative: boolean;
   currency: string;
+  /** Charge sales tax on labor (labor lines and labor charges). Absent = true (taxed, as before). A line's own
+   *  `taxable` wins either way. */
+  taxLabor?: boolean;
 }
 
 export interface BusinessSettings {
@@ -844,6 +853,9 @@ export interface JobTemplateEstimateLine {
   unit?: string | null;
   /** Left out when the template was saved without prices (or by a technician). */
   unitPrice?: number | null;
+  /** The line's own tax choice and, for added charges, labor (see EstimateLine). */
+  taxable?: boolean | null;
+  labor?: boolean | null;
   sort?: number;
 }
 

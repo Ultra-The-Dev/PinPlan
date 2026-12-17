@@ -5,7 +5,7 @@ import { Check, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { formatMoney } from "@/lib/estimate";
-import { floorLabels, GROUP_LABELS, packClientNote, proposalTotals, sectionTotals, type ClientPin, type ProposalLine } from "@/lib/proposal";
+import { floorLabels, GROUP_LABELS, packClientNote, proposalTotals, sectionTotals, shownGroup, type ClientPin, type ProposalLine } from "@/lib/proposal";
 import { notifyProposalResponse } from "@/lib/emailClient";
 import { fetchPublicProposal, respondToProposal, type PublicProposal } from "@/lib/proposalCloud";
 import { supabaseConfigured } from "@/lib/supabase";
@@ -176,7 +176,7 @@ export default function ClientProposal() {
   const locked = answered || p.expired;
   const base = s.lines.filter((l) => !l.optional);
   const options = s.lines.filter((l) => l.optional);
-  const groups = (Object.keys(GROUP_LABELS) as ProposalLine["group"][]).filter((g) => base.some((l) => l.group === g));
+  const groups = (Object.keys(GROUP_LABELS) as ProposalLine["group"][]).filter((g) => base.some((l) => shownGroup(l) === g));
   const company = s.business.name || "We";
   const total = formatMoney(totals.total, cur);
 
@@ -374,7 +374,7 @@ export default function ClientProposal() {
                     </div>
                     <ul className="cp-rows">
                       {base
-                        .filter((l) => l.group === g)
+                        .filter((l) => shownGroup(l) === g)
                         .map((l) => (
                           <li key={l.key} className="cp-row">
                             <span>
@@ -434,7 +434,9 @@ export default function ClientProposal() {
                 </div>
                 {s.taxPct > 0 && (
                   <div>
-                    <dt>Tax ({fmtPct(s.taxPct)}%)</dt>
+                    <dt>
+                      Tax ({fmtPct(s.taxPct)}%{totals.taxable !== totals.subtotal ? ` on ${formatMoney(totals.taxable, cur)}` : ""})
+                    </dt>
                     <dd>{formatMoney(totals.tax, cur)}</dd>
                   </div>
                 )}

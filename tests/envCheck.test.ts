@@ -46,7 +46,9 @@ describe("schema version", () => {
     expect(schemaStatus("20261124100800_ops_hardening")).toBe("behind");
     // Job videos (photo rows of kind video, the report link's video route) need the photo video columns.
     expect(schemaStatus("20261126001000_audit_hardening")).toBe("behind");
-    expect(REQUIRED_SCHEMA_VERSION).toBe("20261207001000_photo_videos");
+    // Tax per estimate line (labor untaxed) needs estimate_lines.taxable / labor.
+    expect(schemaStatus("20261207001000_photo_videos")).toBe("behind");
+    expect(REQUIRED_SCHEMA_VERSION).toBe("20261217001000_estimate_line_taxable");
     expect(schemaStatus(null)).toBe("behind"); // function missing: migration not run
     expect(schemaStatus(undefined)).toBe("unknown");
     expect(schemaStatus([])).toBe("unknown");

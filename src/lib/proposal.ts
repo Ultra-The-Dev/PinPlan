@@ -18,6 +18,10 @@ export interface ProposalLine {
   optional: boolean;
   /** Optional lines the installer pre-ticked. */
   included: boolean;
+  /** false: no sales tax on this line (e.g. labor when the company taxes material only). Absent = taxed. */
+  taxable?: false;
+  /** An added charge that is labor. */
+  labor?: true;
 }
 
 export interface ProposalSnapshot {
@@ -124,6 +128,8 @@ export function buildSnapshot(input: {
       group: l.group,
       optional: l.optional,
       included: l.optional && l.included,
+      ...(l.taxable === false ? { taxable: false as const } : {}),
+      ...(l.group === "custom" && l.labor ? { labor: true as const } : {}),
     }));
   const valid = input.validDays ? new Date(now.getTime() + input.validDays * 86400000).toISOString().slice(0, 10) : null;
   return {
@@ -162,22 +168,29 @@ export function buildSnapshot(input: {
 export function proposalTotals(s: Pick<ProposalSnapshot, "lines" | "taxPct" | "depositPct">, chosen: string[]) {
   const set = new Set(chosen);
   let subtotal = 0;
+  let taxed = 0;
   let optional = 0;
   for (const l of s.lines) {
-    if (!l.optional || set.has(l.key)) subtotal += l.total;
-    else optional += l.total;
+    if (!l.optional || set.has(l.key)) {
+      subtotal += l.total;
+      if (l.taxable !== false) taxed += l.total;
+    } else optional += l.total;
   }
   subtotal = round2(subtotal);
-  const tax = round2((subtotal * (s.taxPct || 0)) / 100);
+  // Tax on the taxed lines only (every line in proposals sent before lines could be untaxed).
+  const tax = round2((round2(taxed) * (s.taxPct || 0)) / 100);
   const total = round2(subtotal + tax);
-  return { subtotal, tax, total, optional: round2(optional), deposit: s.depositPct ? round2((total * s.depositPct) / 100) : null };
+  return { subtotal, taxable: round2(taxed), tax, total, optional: round2(optional), deposit: s.depositPct ? round2((total * s.depositPct) / 100) : null };
 }
+
+/** The group a line is shown under: added charges marked as labor go with the labor. */
+export const shownGroup = (l: Pick<ProposalLine, "group" | "labor">): ProposalLine["group"] => (l.group === "custom" && l.labor ? "labor" : l.group);
 
 /** Section totals for the "sections" detail level. */
 export function sectionTotals(lines: ProposalLine[], chosen: string[]) {
   const set = new Set(chosen);
   const out = new Map<ProposalLine["group"], number>();
-  for (const l of lines) if (!l.optional || set.has(l.key)) out.set(l.group, round2((out.get(l.group) ?? 0) + l.total));
+  for (const l of lines) if (!l.optional || set.has(l.key)) out.set(shownGroup(l), round2((out.get(shownGroup(l)) ?? 0) + l.total));
   return out;
 }
 

@@ -12,7 +12,7 @@ import { useBilldu } from "@/lib/useBilldu";
 import { useChangeOrders } from "./changeOrders/useChangeOrders";
 import { Menu } from "./documents/ui";
 import { downloadBlob, downloadText, slug } from "@/lib/download";
-import { depositAmount, estimateCsv, lineProductId, projectEstimate, formatMoney, type ComputedLine, type Estimate } from "@/lib/estimate";
+import { depositAmount, estimateCsv, lineProductId, newestOverride, projectEstimate, formatMoney, taxesLabor, type ComputedLine, type Estimate } from "@/lib/estimate";
 import { useEditor } from "@/lib/store";
 import { msg, useT } from "@/lib/i18n";
 import { LAYERS } from "@/lib/catalog";
@@ -82,6 +82,24 @@ const GROUP_NAMES: Record<ComputedLine["group"], string> = {
   custom: msg("Additional charges"),
 };
 
+/** One part of the pricing table (Material or Labor): a heading row with the part's subtotal, then its groups. */
+function PartRows({ id, name, subtotal, children }: { id: string; name: string; subtotal: string; children: React.ReactNode }) {
+  return (
+    <>
+      <tbody data-testid={`pricing-part-${id}`}>
+        <tr className="border-t border-slate-200 bg-slate-50/60">
+          <th colSpan={5} scope="rowgroup" className="px-3 py-2 text-left text-sm font-semibold">
+            {name}
+          </th>
+          <td className="px-3 py-2 text-right text-sm font-semibold tabular-nums">{subtotal}</td>
+          <td colSpan={2}></td>
+        </tr>
+      </tbody>
+      {children}
+    </>
+  );
+}
+
 export default function EstimateTab() {
   const t = useT();
   const project = useEditor((s) => s.project);
@@ -135,6 +153,12 @@ export default function EstimateTab() {
   const docTypeName = t(DOC_TYPE_NAMES[docType]);
 
   const setPricing = (patch: Partial<PricingSettings>) => updateProject({ pricing: { ...(project.pricing ?? {}), ...patch } });
+  /** Back to the takeoff's line. A line taxed or untaxed by hand keeps that choice (only the typed values go). */
+  const resetLine = (key: string) => {
+    const o = newestOverride(estimateLines, key);
+    if (o?.taxable != null) void upsert(key, { description: null, qty: null, unit: null, unitPrice: null, include: null, removed: false });
+    else void removeOverride(key);
+  };
 
   async function downloadPdf() {
     setBusy("pdf");
@@ -268,9 +292,36 @@ export default function EstimateTab() {
     }
   }
 
-  const groups = (Object.keys(GROUP_NAMES) as ComputedLine["group"][])
-    .map((g) => ({ g, lines: estimate.lines.filter((l) => l.group === g) }))
-    .filter((x) => x.lines.length);
+  // Two parts, each with its own subtotal: Material (devices, products, cable, LED, infrastructure, material charges;
+  // "installed" lines in combined labor mode too) and Labor (labor lines and labor charges).
+  const groupsOf = (labor: boolean) =>
+    (Object.keys(GROUP_NAMES) as ComputedLine["group"][])
+      .map((g) => ({ g, lines: estimate.lines.filter((l) => l.group === g && l.labor === labor) }))
+      .filter((x) => x.lines.length);
+  const parts = [
+    { id: "material", name: t("Material"), subtotal: estimate.materialSubtotal, groups: groupsOf(false) },
+    { id: "labor", name: t("Labor"), subtotal: estimate.laborSubtotal, groups: groupsOf(true) },
+  ].filter((p) => p.groups.length);
+  const laborTaxed = taxesLabor(pricing);
+  const taxLabel = t("Tax {pct}% on {amount}", { pct: fmtPct(pricing.taxPct), amount: formatMoney(estimate.taxableSubtotal, cur) });
+  const taxBox = (l: ComputedLine) => (
+    <label className="inline-flex cursor-pointer items-center gap-1 text-xs text-slate-500" title={l.taxSet ? t("Taxed — set for this line") : t("Taxed")}>
+      <input type="checkbox" className="accent-brand-600" checked={l.taxable} aria-label={t("Taxed: {item}", { item: l.description })} onChange={(e) => void upsert(l.key, { taxable: e.target.checked })} />
+      <span className="sm:sr-only">{t("Taxed")}</span>
+    </label>
+  );
+  const kindSelect = (l: ComputedLine) =>
+    l.key.startsWith("custom:") ? (
+      <select
+        className="shrink-0 rounded border border-slate-200 bg-white px-1 py-0.5 text-xs text-slate-600"
+        aria-label={t("Material or labor: {item}", { item: l.description })}
+        value={l.labor ? "labor" : "material"}
+        onChange={(e) => void upsert(l.key, { labor: e.target.value === "labor" })}
+      >
+        <option value="material">{t("Material")}</option>
+        <option value="labor">{t("Labor")}</option>
+      </select>
+    ) : null;
   const unpriced = estimate.lines.filter((l) => l.included && l.unitPrice === 0 && l.qty > 0);
   // Billed so far, from the job's own invoices (Billdu documents are a copy, not counted here).
   const billedPct = Math.min(100, billing.contract ? (billing.billed / billing.contract) * 100 : 0);
@@ -364,6 +415,10 @@ export default function EstimateTab() {
               <input type="checkbox" className="accent-brand-600" checked={pricing.includeTentative} onChange={(e) => setPricing({ includeTentative: e.target.checked })} />
               {t("Include optional items by default")}
             </label>
+            <label className="flex h-10 cursor-pointer items-center gap-2 text-sm text-slate-700">
+              <input type="checkbox" className="accent-brand-600" checked={laborTaxed} onChange={(e) => setPricing({ taxLabor: e.target.checked })} />
+              {t("Charge sales tax on labor")}
+            </label>
             <span className="ml-auto self-center text-xs text-slate-400">{t("Applies to this job only")}</span>
             <p className="basis-full text-xs text-slate-500">
               {t("Wire prices per foot are set in Settings:")}{" "}
@@ -387,7 +442,13 @@ export default function EstimateTab() {
 
           {/* Phones: one stacked block per line (description, then qty × price = total), all still editable. */}
           <div className="card divide-y divide-slate-100 sm:hidden">
-            {groups.map(({ g, lines }) => (
+            {parts.map((part) => (
+              <div key={part.id}>
+                <div className="flex items-baseline justify-between bg-slate-50/60 px-4 py-2 text-sm font-semibold">
+                  <span>{part.name}</span>
+                  <span className="tabular-nums">{formatMoney(part.subtotal, cur)}</span>
+                </div>
+            {part.groups.map(({ g, lines }) => (
               <div key={g} className="px-4 pt-3 pb-1">
                 <div className="section-title pb-1">{t(GROUP_NAMES[g])}</div>
                 {lines.map((l) => (
@@ -413,18 +474,20 @@ export default function EstimateTab() {
                       </div>
                       <span className="ml-auto font-medium text-slate-900 tabular-nums">{formatMoney(l.total, cur)}</span>
                     </div>
-                    {(l.optional || (l.overridden && !l.key.startsWith("custom:"))) && (
-                      <div className="mt-1 flex gap-3 text-xs">
-                        {l.optional && <span className="text-amber-700">{t("Optional, marked ?")}</span>}
-                        {l.overridden && !l.key.startsWith("custom:") && (
-                          <button className="tap text-brand-600" onClick={() => removeOverride(l.key)}>
-                            {t("Edited · reset")}
-                          </button>
-                        )}
-                      </div>
-                    )}
+                    <div className="mt-1 flex flex-wrap items-center gap-3 text-xs">
+                      {taxBox(l)}
+                      {kindSelect(l)}
+                      {l.optional && <span className="text-amber-700">{t("Optional, marked ?")}</span>}
+                      {l.overridden && !l.key.startsWith("custom:") && (
+                        <button className="tap text-brand-600" onClick={() => resetLine(l.key)}>
+                          {t("Edited · reset")}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
+              </div>
+            ))}
               </div>
             ))}
             <div className="px-4 py-2.5">
@@ -443,13 +506,16 @@ export default function EstimateTab() {
                   <th className="w-20 px-3 py-2.5">{t("Unit")}</th>
                   <th className="w-28 px-3 py-2.5 text-right">{t("Unit price")}</th>
                   <th className="w-28 px-3 py-2.5 text-right">{t("Total")}</th>
+                  <th className="w-14 px-2 py-2.5 text-center" title={t("Sales tax applies to the line")}>{t("Taxed")}</th>
                   <th className="w-20 px-3 py-2.5"></th>
                 </tr>
               </thead>
-              {groups.map(({ g, lines }) => (
+              {parts.map((part) => (
+                <PartRows key={part.id} id={part.id} name={part.name} subtotal={formatMoney(part.subtotal, cur)}>
+              {part.groups.map(({ g, lines }) => (
                 <tbody key={g}>
                   <tr>
-                    <td colSpan={7} className="px-3 pt-4 pb-1.5 text-[11px] font-semibold text-slate-400">
+                    <td colSpan={8} className="px-3 pt-4 pb-1.5 text-[11px] font-semibold text-slate-400">
                       {t(GROUP_NAMES[g])}
                     </td>
                   </tr>
@@ -463,6 +529,7 @@ export default function EstimateTab() {
                       <td className="px-2 py-1">
                         <div className="flex items-center gap-1.5">
                           <Cell label={t("Description")} value={l.description} onCommit={(v) => upsert(l.key, { description: v || null })} />
+                          {kindSelect(l)}
                           {l.optional && <span className="chip shrink-0 bg-amber-50 text-amber-700">{t("optional")}</span>}
                           {l.overridden && !l.key.startsWith("custom:") && <span className="chip shrink-0 bg-brand-50 text-brand-700">{t("edited")}</span>}
                         </div>
@@ -477,9 +544,10 @@ export default function EstimateTab() {
                         <Cell numeric label={t("Unit price: {item}", { item: l.description })} value={l.unitPrice.toFixed(2)} onCommit={(v) => upsert(l.key, { unitPrice: num(v) })} className={l.unitPrice === 0 && l.included ? "text-amber-700" : ""} />
                       </td>
                       <td className="px-3 py-1 text-right font-medium tabular-nums">{formatMoney(l.total, cur)}</td>
+                      <td className="px-2 py-1 text-center">{taxBox(l)}</td>
                       <td className="px-2 py-1 text-right whitespace-nowrap">
                         {l.overridden && !l.key.startsWith("custom:") && (
-                          <button className="btn btn-sm btn-icon btn-ghost" title={t("Reset to the takeoff value")} aria-label={t("Reset to the takeoff value: {item}", { item: l.description })} onClick={() => removeOverride(l.key)}>
+                          <button className="btn btn-sm btn-icon btn-ghost" title={t("Reset to the takeoff value")} aria-label={t("Reset to the takeoff value: {item}", { item: l.description })} onClick={() => resetLine(l.key)}>
                             <RotateCcw />
                           </button>
                         )}
@@ -491,14 +559,16 @@ export default function EstimateTab() {
                   ))}
                 </tbody>
               ))}
+                </PartRows>
+              ))}
               <tbody>
                 <tr className="border-t border-slate-200">
-                  <td colSpan={7} className="px-3 py-2.5">
+                  <td colSpan={8} className="px-3 py-2.5">
                     <AddChargeMenu total={takeoff.total} currency={cur} onAdd={(k, p) => void upsert(k, p)} />
                     {removedKeys.length > 0 && (
                       <span className="ml-3 text-xs text-slate-500">
                         {t.tn("{n} removed line", "{n} removed lines", removedKeys.length)} ·{" "}
-                        <button className="font-medium text-brand-600 hover:underline" onClick={() => removedKeys.forEach((k) => (k.startsWith("custom:") ? upsert(k, { removed: false }) : removeOverride(k)))}>
+                        <button className="font-medium text-brand-600 hover:underline" onClick={() => removedKeys.forEach((k) => (k.startsWith("custom:") ? upsert(k, { removed: false }) : resetLine(k)))}>
                           {t("restore")}
                         </button>
                       </span>
@@ -516,11 +586,19 @@ export default function EstimateTab() {
             <div className="section-title mb-3">{t("Summary")}</div>
             <dl className="space-y-1.5 text-sm">
               <div className="flex justify-between">
+                <dt className="text-slate-500">{t("Material")}</dt>
+                <dd className="tabular-nums" data-testid="pricing-material">{formatMoney(estimate.materialSubtotal, cur)}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-slate-500">{t("Labor")}</dt>
+                <dd className="tabular-nums" data-testid="pricing-labor">{formatMoney(estimate.laborSubtotal, cur)}</dd>
+              </div>
+              <div className="flex justify-between border-t border-slate-100 pt-1.5">
                 <dt className="text-slate-500">{t("Subtotal")}</dt>
                 <dd className="tabular-nums">{formatMoney(estimate.subtotal, cur)}</dd>
               </div>
-              <div className="flex justify-between">
-                <dt className="text-slate-500">{t("Tax ({pct}%)", { pct: fmtPct(pricing.taxPct) })}</dt>
+              <div className="flex justify-between gap-3">
+                <dt className="text-slate-500" data-testid="pricing-tax-label">{taxLabel}</dt>
                 <dd className="tabular-nums">{formatMoney(estimate.tax, cur)}</dd>
               </div>
               <div className="flex items-baseline justify-between border-t border-slate-200 pt-3">
@@ -583,7 +661,9 @@ export default function EstimateTab() {
             </div>
             {isDeposit && (
               <p className="mt-2 text-xs text-slate-600">
-                {t("One line: {pct}% of {subtotal} = {amount} before tax.", { pct: dep!, subtotal: formatMoney(estimate.subtotal, cur), amount: formatMoney(depositAmount(estimate.subtotal, dep!), cur) })}
+                {estimate.taxableSubtotal !== estimate.subtotal && estimate.taxableSubtotal !== 0 && pricing.taxPct
+                  ? t("Two lines, taxed and untaxed: {pct}% of {subtotal} = {amount} before tax.", { pct: dep!, subtotal: formatMoney(estimate.subtotal, cur), amount: formatMoney(depositAmount(estimate.taxableSubtotal, dep!) + depositAmount(estimate.subtotal - estimate.taxableSubtotal, dep!), cur) })
+                  : t("One line: {pct}% of {subtotal} = {amount} before tax.", { pct: dep!, subtotal: formatMoney(estimate.subtotal, cur), amount: formatMoney(depositAmount(estimate.subtotal, dep!), cur) })}
               </p>
             )}
             <button className="btn btn-brand mt-4 h-10 w-full" disabled={!!busy || estimate.subtotal <= 0} onClick={onSendClick}>

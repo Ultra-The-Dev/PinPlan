@@ -308,6 +308,10 @@ interface PriceLineInput {
   description?: string;
   unit?: string;
   included?: boolean;
+  /** Sales tax on this line (pins the choice; otherwise material is taxed and labor follows the company setting). */
+  taxable?: boolean;
+  /** Added lines only: a labor line (the Labor group). */
+  labor?: boolean;
   reset?: boolean;
   remove?: boolean;
 }
@@ -317,6 +321,8 @@ interface AddInput {
   qty: number;
   unit_price: number;
   unit?: string;
+  taxable?: boolean;
+  labor?: boolean;
 }
 
 /** The key of a charge a request adds: the same for the same person, job, request_id and place, so a retry finds it. */
@@ -373,7 +379,7 @@ async function setEstimatePrices(args: Record<string, unknown>, ctx: McpContext)
     if (seen.has(l.key)) return toolError(`${where} (${l.key}): this line is listed twice. Put all its changes in one entry.`);
     seen.add(l.key);
     if (!known(l.key)) return unknown(where, l.key);
-    const fields = (["unit_price", "qty", "description", "unit", "included"] as const).filter((f) => l[f] !== undefined);
+    const fields = (["unit_price", "qty", "description", "unit", "included", "taxable", "labor"] as const).filter((f) => l[f] !== undefined);
     if (l.remove) {
       if (fields.length || l.reset) return toolError(`${where} (${l.key}): remove goes alone (it takes the line off the pricing).`);
       removeLine(l.key);
@@ -386,7 +392,7 @@ async function setEstimatePrices(args: Record<string, unknown>, ctx: McpContext)
       for (const r of rows.filter((x) => x.key === l.key && !x.deleted)) write.push({ ...r, deleted: true, updatedAt: editStampAfter(r.updatedAt, now) });
       continue;
     }
-    if (!fields.length) return toolError(`${where} (${l.key}): nothing to change: give unit_price, qty, description, unit, included or reset.`);
+    if (!fields.length) return toolError(`${where} (${l.key}): nothing to change: give unit_price, qty, description, unit, included, taxable, labor or reset.`);
     const line = baseByKey.get(l.key);
     if (l.included !== undefined && !line?.optional) return toolError(`${where} (${l.key}): included is only for optional (?) lines; this line always counts.`);
     const patch: Partial<EstimateLine> = {};
@@ -395,6 +401,9 @@ async function setEstimatePrices(args: Record<string, unknown>, ctx: McpContext)
     if (l.description !== undefined) patch.description = l.description.trim() || null;
     if (l.unit !== undefined) patch.unit = l.unit.trim() || null;
     if (l.included !== undefined) patch.include = l.included;
+    if (l.labor !== undefined && !l.key.startsWith("custom:")) return toolError(`${where} (${l.key}): labor can only be set on added lines; takeoff lines are labor or material by what they are.`);
+    if (l.taxable !== undefined) patch.taxable = l.taxable;
+    if (l.labor !== undefined) patch.labor = l.labor;
     if (newestOverride(rows, l.key)?.removed) return toolError(`${where} (${l.key}): this line was removed from the pricing. ${l.key.startsWith("custom:") ? "Add it again with add." : "Bring it back with reset first."}`);
     write.push(overrideRow(rows, jobId, l.key, patch, now));
   }
@@ -408,7 +417,7 @@ async function setEstimatePrices(args: Record<string, unknown>, ctx: McpContext)
       continue;
     }
     // As the Pricing step's "Add charge": a custom line ordered by when it was added.
-    write.push({ id: estimateLineId(jobId, key), projectId: jobId, key, description: a.description.trim(), qty: a.qty, unit: a.unit?.trim() || "each", unitPrice: money(a.unit_price), sort: Date.parse(now) + i, updatedAt: now });
+    write.push({ id: estimateLineId(jobId, key), projectId: jobId, key, description: a.description.trim(), qty: a.qty, unit: a.unit?.trim() || "each", unitPrice: money(a.unit_price), ...(a.labor !== undefined ? { labor: a.labor } : {}), ...(a.taxable !== undefined ? { taxable: a.taxable } : {}), sort: Date.parse(now) + i, updatedAt: now });
     added.push(key);
   }
 
@@ -438,7 +447,7 @@ async function setEstimatePrices(args: Record<string, unknown>, ctx: McpContext)
     // The database keeps a newer copy (stale-write guard) instead of failing: check what it kept.
     for (const s of sent) {
       const got = stored.get(String(s.id));
-      if (!got || ["deleted", "removed", "unit_price", "qty", "description", "unit", "include"].some((c) => JSON.stringify(got[c] ?? null) !== JSON.stringify(s[c] ?? null))) notChanged.push(String(s.key));
+      if (!got || ["deleted", "removed", "unit_price", "qty", "description", "unit", "include", "taxable", "labor"].some((c) => JSON.stringify(got[c] ?? null) !== JSON.stringify(s[c] ?? null))) notChanged.push(String(s.key));
     }
   }
 
@@ -456,7 +465,7 @@ type OutLine = ReturnType<typeof estimateOut>["lines"][number];
 function lineChanges(before: OutLine[], after: OutLine[]) {
   const b = new Map(before.map((l) => [l.key, l]));
   const a = new Map(after.map((l) => [l.key, l]));
-  const pick = (l: OutLine | undefined) => (l ? { description: l.description, qty: l.qty, unit: l.unit, unit_price: l.unit_price, total: l.total, included: l.included } : null);
+  const pick = (l: OutLine | undefined) => (l ? { description: l.description, qty: l.qty, unit: l.unit, unit_price: l.unit_price, total: l.total, included: l.included, labor: l.labor, taxable: l.taxable } : null);
   return [...new Set([...b.keys(), ...a.keys()])]
     .filter((k) => JSON.stringify(pick(b.get(k))) !== JSON.stringify(pick(a.get(k))))
     .map((k) => ({ key: k, before: pick(b.get(k)), after: pick(a.get(k)) }));
@@ -541,7 +550,7 @@ export const EDIT_TOOLS: Tool<McpContext>[] = [
     name: "set_estimate_prices",
     title: "Change a job's pricing",
     description:
-      `Change the job's Money › Pricing step, as typing over a value there does: per line (key from get_job_estimate, e.g. dev:wap, prod:<id>, wire:Cat6, labor:<type>, custom:<id>) set unit_price, qty, description or unit, include an optional (?) line in the total (included), or reset it to the takeoff value, or remove any line (takeoff or added; reset brings a takeoff line back); add lines (added charges). Answers with the estimate worked out again, as get_job_estimate does. Pins and counts never change; quotes already made keep their prices. Office only. preview: true shows the changed lines and totals before and after without saving. ${CONFIRM_NOTE}`,
+      `Change the job's Money › Pricing step, as typing over a value there does: per line (key from get_job_estimate, e.g. dev:wap, prod:<id>, wire:Cat6, labor:<type>, custom:<id>) set unit_price, qty, description or unit, taxed or not (taxable), labor or material for added lines, include an optional (?) line in the total (included), or reset it to the takeoff value, or remove any line (takeoff or added; reset brings a takeoff line back); add lines (added charges). Answers with the estimate worked out again, as get_job_estimate does. Pins and counts never change; quotes already made keep their prices. Office only. preview: true shows the changed lines and totals before and after without saving. ${CONFIRM_NOTE}`,
     inputSchema: {
       type: "object",
       properties: {
@@ -562,6 +571,8 @@ export const EDIT_TOOLS: Tool<McpContext>[] = [
               unit: { type: "string", maxLength: 20 },
               included: { type: "boolean", description: "Optional (?) lines only: count it in the total." },
               reset: { type: "boolean", description: "Back to the takeoff value (drops this job's changes to the line; brings back a removed takeoff line)." },
+              taxable: { type: "boolean", description: "Charge sales tax on this line (otherwise material is taxed and labor follows the company's \"Charge sales tax on labor\")." },
+              labor: { type: "boolean", description: "Added (custom:) lines only: true puts it in the Labor group, false in Material." },
               remove: { type: "boolean", description: "Take the line off the pricing (any line, e.g. dev:door-contact; reset brings a takeoff line back)." },
             },
             required: ["key"],
@@ -579,6 +590,8 @@ export const EDIT_TOOLS: Tool<McpContext>[] = [
               qty,
               unit_price: price("Price per unit."),
               unit: { type: "string", maxLength: 20, description: "each, hr, ft… (default each)." },
+              labor: { type: "boolean", description: "A labor line (Labor group; taxed only if the company charges tax on labor). Default: material." },
+              taxable: { type: "boolean", description: "Pin sales tax on (true) or off (false) for this line; leave out for the default." },
             },
             required: ["description", "qty", "unit_price"],
             additionalProperties: false,

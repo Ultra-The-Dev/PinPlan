@@ -989,6 +989,16 @@ const moneyOffice: Dictionary = {
   "Delete heading (its lines stay)": "Excluir título (as linhas ficam)",
   "Already grouped by category": "Já agrupado por categoria",
   "Lines grouped by category": "Linhas agrupadas por categoria",
+  // Tax per line, Material / Labor (estimate pricing).
+  "Custom labor line": "Linha de mão de obra personalizada",
+  "Tax {pct}% on {amount}": "Imposto {pct}% sobre {amount}",
+  "Taxed": "Tributado",
+  "Taxed — set for this line": "Tributado — definido para esta linha",
+  "Taxed: {item}": "Tributado: {item}",
+  "Material or labor: {item}": "Material ou mão de obra: {item}",
+  "Charge sales tax on labor": "Cobrar imposto sobre a mão de obra",
+  "Sales tax applies to the line": "O imposto sobre vendas se aplica à linha",
+  "Two lines, taxed and untaxed: {pct}% of {subtotal} = {amount} before tax.": "Duas linhas, com e sem imposto: {pct}% de {subtotal} = {amount} antes do imposto.",
 };
 
 export default moneyOffice;

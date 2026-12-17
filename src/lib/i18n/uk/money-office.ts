@@ -1010,6 +1010,16 @@ const dict: Dictionary = {
   "Delete heading (its lines stay)": "Видалити заголовок (рядки залишаться)",
   "Already grouped by category": "Уже згруповано за категоріями",
   "Lines grouped by category": "Рядки згруповано за категоріями",
+  // Tax per line, Material / Labor (estimate pricing).
+  "Custom labor line": "Власний рядок роботи",
+  "Tax {pct}% on {amount}": "Податок {pct}% з {amount}",
+  "Taxed": "Оподатковується",
+  "Taxed — set for this line": "Оподатковується — задано для цього рядка",
+  "Taxed: {item}": "Оподатковується: {item}",
+  "Material or labor: {item}": "Матеріал чи робота: {item}",
+  "Charge sales tax on labor": "Нараховувати податок з продажу на роботу",
+  "Sales tax applies to the line": "До рядка застосовується податок з продажу",
+  "Two lines, taxed and untaxed: {pct}% of {subtotal} = {amount} before tax.": "Два рядки, з податком і без: {pct}% від {subtotal} = {amount} без податку.",
 };
 
 export default dict;

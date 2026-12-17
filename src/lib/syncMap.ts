@@ -183,6 +183,10 @@ export const TABLES: Record<SyncTable, TableSpec> = {
       unitPrice: "unit_price",
       removed: "removed",
       include: "include",
+      // 20261217001000_estimate_line_taxable.sql. Never defaulted here: an unset flag goes up as null, which the
+      // database ignores on a row that already has one (a device that pulled the row before it knew the column).
+      taxable: "taxable",
+      labor: "labor",
       sort: "sort_order",
     },
   },

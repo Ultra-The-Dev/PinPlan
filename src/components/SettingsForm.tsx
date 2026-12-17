@@ -296,6 +296,10 @@ export default function SettingsForm({ connectedApps }: { connectedApps?: React.
               <div>
                 <label className="label" htmlFor="set-sales-tax">{t("Sales tax %")}</label>
                 <input id="set-sales-tax" className="input" type="number" step="0.001" value={p.taxPct} onChange={(e) => setP("taxPct", roundPct(Number(e.target.value) || 0))} />
+                <label className="mt-2 flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={p.taxLabor !== false} onChange={(e) => setP("taxLabor", e.target.checked)} />
+                  {t("Charge sales tax on labor")}
+                </label>
               </div>
               <div>
                 <label className="label" htmlFor="set-currency">{t("Currency")}</label>

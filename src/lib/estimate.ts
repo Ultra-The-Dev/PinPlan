@@ -17,15 +17,30 @@ export interface ComputedLine {
   deviceTypeId?: string;
   group: "devices" | "lighting" | "wire" | "labor" | "infrastructure" | "custom";
   overridden: boolean;
+  /** Labor (the Labor part of the pricing): labor lines and added charges marked as labor. Everything else is material
+   *  ("installed" device lines in combined labor mode included). */
+  labor: boolean;
+  /** Sales tax applies: the line's own choice if set, else material yes, labor per PricingSettings.taxLabor. */
+  taxable: boolean;
+  /** The line's tax choice was set by hand (EstimateLine.taxable). */
+  taxSet: boolean;
 }
 
 export interface Estimate {
   lines: ComputedLine[];
   subtotal: number;
+  /** Included material and labor lines (they add up to the subtotal before rounding). */
+  materialSubtotal: number;
+  laborSubtotal: number;
+  /** Included lines that are taxed: tax = taxableSubtotal × taxPct. Equals subtotal when every line is taxed. */
+  taxableSubtotal: number;
   tax: number;
   total: number;
   optionalTotal: number;
 }
+
+/** Is labor taxed by default (PricingSettings.taxLabor; absent = yes). */
+export const taxesLabor = (p: Pick<PricingSettings, "taxLabor">) => p.taxLabor !== false;
 
 /** Round to cents, half away from zero (as Swift's `rounded()`), nudged by an epsilon so 1.005 → 1.01 rather than 1.00
  * (binary floats store 1.005 as 1.00499…). Mirrors PinPlanCore `Money.round` so both apps show the same totals. */
@@ -115,8 +130,9 @@ export function buildEstimate(
   const t = takeoff.total;
   const mk = 1 + pricing.markupPct / 100;
   const base: ComputedLine[] = [];
-  const push = (l: Omit<ComputedLine, "total" | "included" | "overridden">) =>
-    base.push({ ...l, total: 0, included: !l.optional, overridden: false });
+  const push = (l: Omit<ComputedLine, "total" | "included" | "overridden" | "labor" | "taxable" | "taxSet">) =>
+    base.push({ ...l, total: 0, included: !l.optional, overridden: false, labor: l.group === "labor", taxable: true, taxSet: false });
+  const laborTaxed = taxesLabor(pricing);
   const sorted = [...catalog].sort((a, b) => a.sort - b.sort);
 
   const priceFor = (d: DeviceType) =>
@@ -225,6 +241,8 @@ export function buildEstimate(
       line.overridden = o.description != null || o.qty != null || o.unitPrice != null || !!o.unit;
     }
     line.included = l.optional ? (o?.include ?? pricing.includeTentative) : true;
+    line.taxSet = o?.taxable != null;
+    line.taxable = o?.taxable ?? (line.labor ? laborTaxed : true);
     lines.push(line);
   }
   // Added charges in the order they were added (sort stamp), as on iOS — not the database's id order.
@@ -233,6 +251,7 @@ export function buildEstimate(
   for (const o of custom) {
     // Per-device charges (prewire to each camera…) follow the plan until a quantity is typed.
     const linked = linkedTypes(o.key);
+    const labor = o.labor === true;
     lines.push({
       key: o.key,
       description: o.description || "Custom item",
@@ -244,20 +263,41 @@ export function buildEstimate(
       included: true,
       group: "custom",
       overridden: true,
+      labor,
+      taxable: o.taxable ?? (labor ? laborTaxed : true),
+      taxSet: o.taxable != null,
     });
   }
 
   let subtotal = 0;
+  let materialSubtotal = 0;
+  let laborSubtotal = 0;
+  let taxableSubtotal = 0;
   let optionalTotal = 0;
   for (const l of lines) {
     l.unitPrice = money(l.unitPrice);
     l.total = money(l.qty * l.unitPrice);
-    if (l.included) subtotal += l.total;
-    else optionalTotal += l.total;
+    if (l.included) {
+      subtotal += l.total;
+      if (l.labor) laborSubtotal += l.total;
+      else materialSubtotal += l.total;
+      if (l.taxable) taxableSubtotal += l.total;
+    } else optionalTotal += l.total;
   }
   subtotal = money(subtotal);
-  const tax = money((subtotal * pricing.taxPct) / 100);
-  return { lines, subtotal, tax, total: money(subtotal + tax), optionalTotal: money(optionalTotal) };
+  taxableSubtotal = money(taxableSubtotal);
+  // Sales tax on the taxed lines only (all of them unless a line or the labor setting says otherwise).
+  const tax = money((taxableSubtotal * pricing.taxPct) / 100);
+  return {
+    lines,
+    subtotal,
+    materialSubtotal: money(materialSubtotal),
+    laborSubtotal: money(laborSubtotal),
+    taxableSubtotal,
+    tax,
+    total: money(subtotal + tax),
+    optionalTotal: money(optionalTotal),
+  };
 }
 
 /** The job's estimate: takeoff × prices, using the job's chosen products and cable products where set. */
@@ -276,11 +316,15 @@ export function projectEstimate(
 }
 
 export function estimateCsv(est: Estimate): string {
-  const rows: (string | number)[][] = [["Description", "Qty", "Unit", "Unit price", "Total", "Included"]];
-  for (const l of est.lines) rows.push([l.description, l.qty, l.unit, l.unitPrice, l.total, l.included ? "yes" : "optional"]);
-  rows.push(["Subtotal", "", "", "", est.subtotal, ""]);
-  rows.push(["Tax", "", "", "", est.tax, ""]);
-  rows.push(["Total", "", "", "", est.total, ""]);
+  const rows: (string | number)[][] = [["Description", "Qty", "Unit", "Unit price", "Total", "Included", "Taxed"]];
+  for (const l of est.lines) rows.push([l.description, l.qty, l.unit, l.unitPrice, l.total, l.included ? "yes" : "optional", l.taxable ? "yes" : "no"]);
+  if (est.laborSubtotal) {
+    rows.push(["Material", "", "", "", est.materialSubtotal, "", ""]);
+    rows.push(["Labor", "", "", "", est.laborSubtotal, "", ""]);
+  }
+  rows.push(["Subtotal", "", "", "", est.subtotal, "", ""]);
+  rows.push([est.taxableSubtotal === est.subtotal ? "Tax" : `Tax (on ${est.taxableSubtotal.toFixed(2)})`, "", "", "", est.tax, "", ""]);
+  rows.push(["Total", "", "", "", est.total, "", ""]);
   return rows.map((r) => r.map((v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v))).join(",")).join("\n");
 }
 

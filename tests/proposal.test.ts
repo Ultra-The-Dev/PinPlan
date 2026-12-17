@@ -36,7 +36,7 @@ describe("client proposal snapshot", () => {
   });
 
   it("totals follow the client's optional picks, with tax and deposit", () => {
-    expect(proposalTotals(snap, [])).toEqual({ subtotal: 600, tax: 60, total: 660, optional: 150, deposit: 330 });
+    expect(proposalTotals(snap, [])).toEqual({ subtotal: 600, taxable: 600, tax: 60, total: 660, optional: 150, deposit: 330 });
     const key = snap.lines.find((l) => l.optional)!.key;
     expect(proposalTotals(snap, [key]).total).toBe(825);
     expect(sectionTotals(snap.lines, [key]).get("devices")).toBe(750);

@@ -41,6 +41,9 @@ const L = (key: string, group: ComputedLine["group"], qty: number, unitPrice: nu
   group,
   deviceTypeId,
   overridden: false,
+  labor: group === "labor",
+  taxable: true,
+  taxSet: false,
 });
 
 // A job priced with separate labor and a cable product (so pulling cable has its own labor line).
@@ -63,7 +66,7 @@ const lines: ComputedLine[] = [
 ];
 const counted = lines.filter((l) => l.included);
 const subtotal = money(counted.reduce((s, l) => s + l.total, 0));
-const est: Estimate = { lines, subtotal, tax: 0, total: subtotal, optionalTotal: 179 };
+const est: Estimate = { lines, subtotal, materialSubtotal: subtotal, laborSubtotal: 0, taxableSubtotal: subtotal, tax: 0, total: subtotal, optionalTotal: 179 };
 const job = { project, sheets: [], markers: [], runs: [], closets: [], catalog, products: [] };
 const opts = { grouping: "category" as const, details: false, detail: "lines" as const, includeOptional: true };
 

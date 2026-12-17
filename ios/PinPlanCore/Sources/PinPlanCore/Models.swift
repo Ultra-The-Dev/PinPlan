@@ -105,6 +105,8 @@ public struct PricingOverrides: Codable, Hashable, Sendable {
     public var taxPct: Double?
     public var laborMode: LaborMode?
     public var includeTentative: Bool?
+    /// Charge sales tax on labor for this job (nil = the company's setting).
+    public var taxLabor: Bool?
     public init() {}
 }
 
@@ -439,6 +441,11 @@ public struct EstimateLine: Codable, Hashable, Identifiable, Sendable {
     public var unitPrice: Double?
     public var removed: Bool?
     public var include: Bool?
+    /// Sales tax on this line set by hand (true / false); nil = the default (material taxed, labor per
+    /// `PricingSettings.taxLabor`). Once set, always written as true or false (see the web app's EstimateLine).
+    public var taxable: Bool?
+    /// Added charges ("custom:…") only: a labor charge. nil = material.
+    public var labor: Bool?
     public var sort: Double?
     public var updatedAt: String
     public var deleted: Bool?
@@ -458,6 +465,10 @@ public struct PricingSettings: Codable, Hashable, Sendable {
     public var floorHeightFt: Double
     public var includeTentative: Bool
     public var currency: String
+    /// Charge sales tax on labor (labor lines and labor charges). nil = yes (as before the setting existed).
+    /// A line's own `taxable` wins either way. Same as the web app's PricingSettings.taxLabor.
+    public var taxLabor: Bool?
+    public var taxesLabor: Bool { taxLabor != false }
 
     public func applying(_ o: PricingOverrides?) -> PricingSettings {
         guard let o else { return self }
@@ -466,6 +477,7 @@ public struct PricingSettings: Codable, Hashable, Sendable {
         if let v = o.taxPct { p.taxPct = v }
         if let v = o.laborMode { p.laborMode = v }
         if let v = o.includeTentative { p.includeTentative = v }
+        if let v = o.taxLabor { p.taxLabor = v }
         return p
     }
 }

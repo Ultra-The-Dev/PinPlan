@@ -86,22 +86,44 @@ struct EstimateView: View {
                     Text("Separate labor lines").tag(LaborMode.separate)
                 }
                 Toggle("Include optional items by default", isOn: Binding(get: { pricing.includeTentative }, set: { v in setPricing { $0.includeTentative = v } }))
+                Toggle("Charge sales tax on labor", isOn: Binding(get: { pricing.taxesLabor }, set: { v in setPricing { $0.taxLabor = v } }))
                 Text("Markup is added to catalog, product and cable prices. A price you type on a line is used as is.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
-            ForEach(LineGroup.allCases, id: \.self) { g in
-                let lines = e.lines.filter { $0.group == g }
-                if !lines.isEmpty {
-                    Section(sentence: tr(g.title)) {
-                        ForEach(lines) { l in
-                            Button { editing = l } label: { LineRow(line: l, currency: cur) }
-                                .buttonStyle(.plain)
-                                .swipeActions {
-                                    Button(role: .destructive) { model.editSilently { $0.upsertEstimateLine(key: l.key) { $0.removed = true } } } label: { Label("Remove", systemImage: "trash") }
-                                    if l.overridden && !l.key.hasPrefix("custom:") {
-                                        Button { model.editSilently { $0.resetEstimateLine(key: l.key) } } label: { Label("Reset", systemImage: "arrow.counterclockwise") }.tint(.gray)
-                                    }
+            // Two parts, each with its own subtotal: Material (devices, products, cable, LED, infrastructure, material
+            // charges; "installed" lines in combined labor mode too) and Labor (labor lines and labor charges).
+            ForEach([false, true], id: \.self) { isLabor in
+                let partLines = e.lines.filter { $0.labor == isLabor }
+                if !partLines.isEmpty {
+                    Section {
+                        LabeledContent {
+                            Text(Money.format(isLabor ? e.laborSubtotal : e.materialSubtotal, currency: cur)).monospacedDigit().bold()
+                        } label: {
+                            (isLabor ? Text("Labor") : Text("Material")).font(.headline)
+                        }
+                    }
+                    ForEach(LineGroup.allCases, id: \.self) { g in
+                        let lines = partLines.filter { $0.group == g }
+                        if !lines.isEmpty {
+                            Section(sentence: tr(g.title)) {
+                                ForEach(lines) { l in
+                                    Button { editing = l } label: { LineRow(line: l, currency: cur) }
+                                        .buttonStyle(.plain)
+                                        .swipeActions {
+                                            Button(role: .destructive) { model.editSilently { $0.upsertEstimateLine(key: l.key) { $0.removed = true } } } label: { Label("Remove", systemImage: "trash") }
+                                            if l.overridden && !l.key.hasPrefix("custom:") {
+                                                Button { model.editSilently { $0.resetEstimateLine(key: l.key) } } label: { Label("Reset", systemImage: "arrow.counterclockwise") }.tint(.gray)
+                                            }
+                                        }
+                                        .swipeActions(edge: .leading) {
+                                            // Taxed / not taxed, set for this line (wins over the labor setting).
+                                            Button { model.editSilently { $0.upsertEstimateLine(key: l.key) { $0.taxable = !l.taxable } } } label: {
+                                                if l.taxable { Label("Not taxed", systemImage: "percent") } else { Label("Taxed", systemImage: "percent") }
+                                            }
+                                            .tint(l.taxable ? Color.orange : Color.blue)
+                                        }
                                 }
+                            }
                         }
                     }
                 }
@@ -120,6 +142,7 @@ struct EstimateView: View {
                     }
                     Divider()
                     Button("Custom line") { addCharge(QuickCharge(id: "custom", name: "Custom item", unit: "each", price: 0)) }
+                    Button("Custom labor line") { addCharge(QuickCharge(id: "custom", name: "Custom labor", unit: "hr", price: 0, labor: true)) }
                 } label: {
                     Label("Add charge — labor, prewire…", systemImage: "plus.circle.fill")
                 }
@@ -134,8 +157,10 @@ struct EstimateView: View {
                 NavigationLink { ClientProposalView(model: model) } label: { Label("Get client link", systemImage: "signature") }
             } footer: { Text("The client reviews the plans and price, picks options and signs online.") }
             Section(sentence: String(localized: "Summary")) {
+                LabeledContent("Material", value: Money.format(e.materialSubtotal, currency: cur))
+                LabeledContent("Labor", value: Money.format(e.laborSubtotal, currency: cur))
                 LabeledContent("Subtotal", value: Money.format(e.subtotal, currency: cur))
-                LabeledContent("Tax (\(pricing.taxPct.pctText)%)", value: Money.format(e.tax, currency: cur))
+                LabeledContent("Tax \(pricing.taxPct.pctText)% on \(Money.format(e.taxableSubtotal, currency: cur))", value: Money.format(e.tax, currency: cur))
                 LabeledContent { Text(Money.format(e.total, currency: cur)).font(.title3.bold()) } label: { Text("Total").bold() }
                 if e.optionalTotal > 0 { LabeledContent("Optional (“?”) not included", value: Money.format(e.optionalTotal, currency: cur)).font(.caption) }
             }
@@ -186,7 +211,13 @@ struct EstimateView: View {
                 }
                 LabeledContent("Deposit %") { TextField("full", text: $deposit).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
                 if let d = Double(deposit), d > 0, d < 100 {
-                    Text("One line: \(d.clean)% of \(Money.format(e.subtotal, currency: cur)) = \(Money.format(Money.deposit(subtotal: e.subtotal, pct: d), currency: cur)) before tax").font(.caption).foregroundStyle(.secondary)
+                    if e.taxableSubtotal != e.subtotal && e.taxableSubtotal != 0 && pricing.taxPct > 0 {
+                        // Billdu gets the deposit as a taxed and an untaxed line (labor not taxed).
+                        let amount: Double = Money.deposit(subtotal: e.taxableSubtotal, pct: d) + Money.deposit(subtotal: e.subtotal - e.taxableSubtotal, pct: d)
+                        Text("Two lines, taxed and untaxed: \(d.clean)% of \(Money.format(e.subtotal, currency: cur)) = \(Money.format(amount, currency: cur)) before tax").font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Text("One line: \(d.clean)% of \(Money.format(e.subtotal, currency: cur)) = \(Money.format(Money.deposit(subtotal: e.subtotal, pct: d), currency: cur)) before tax").font(.caption).foregroundStyle(.secondary)
+                    }
                 }
                 Button { trySend(e) } label: { Label(sending ? String(localized: "Sending…") : sendTitle, systemImage: "paperplane.fill") }
                     .disabled(sending || e.subtotal <= 0)
@@ -264,6 +295,7 @@ struct EstimateView: View {
             $0.upsertEstimateLine(key: key) { l in
                 l.description = c.name; l.unit = c.unit; l.unitPrice = c.price; l.sort = (Date().timeIntervalSince1970 * 1000).rounded()
                 if c.countFrom == nil { l.qty = 1 }
+                if c.labor == true { l.labor = true }
             }
         }
         if c.price == 0 { editing = estimate.lines.first { $0.key == key } }
@@ -356,6 +388,7 @@ private struct LineRow: View {
         var s = "\(line.qty.clean) \(line.unit) × \(Money.format(line.unitPrice, currency: currency))"
         if line.unitPrice == 0 { s += String(localized: " · no price yet") }
         if line.optional { s += String(localized: " · optional") }
+        if !line.taxable { s += String(localized: " · not taxed") }
         if line.overridden && !line.key.hasPrefix("custom:") { s += String(localized: " · changed here") }
         return s
     }
@@ -370,6 +403,8 @@ private struct LineEditor: View {
     @State private var unit = ""
     @State private var price = ""
     @State private var include = true
+    @State private var taxable = true
+    @State private var isLabor = false
 
     var body: some View {
         NavigationStack {
@@ -379,6 +414,14 @@ private struct LineEditor: View {
                 LabeledContent("Unit") { TextField("", text: $unit).multilineTextAlignment(.trailing) }
                 LabeledContent("Unit price") { TextField("", text: $price).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
                 if line.optional { Toggle("Include in total", isOn: $include) }
+                if line.key.hasPrefix("custom:") {
+                    Picker("Kind", selection: $isLabor) {
+                        Text("Material").tag(false)
+                        Text("Labor").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                }
+                Toggle("Taxed", isOn: $taxable)
             }
             .navigationTitle("Edit line")
             .navigationBarTitleDisplayMode(.inline)
@@ -394,6 +437,9 @@ private struct LineEditor: View {
                                 if unit != line.unit { o.unit = unit }
                                 if let p = num(price), p != line.unitPrice { o.unitPrice = p }
                                 if line.optional { o.include = include }
+                                if line.key.hasPrefix("custom:"), isLabor != line.labor { o.labor = isLabor }
+                                // Set by hand only when changed (an untouched line keeps following the labor setting).
+                                if taxable != line.taxable { o.taxable = taxable }
                             }
                         }
                         dismiss()
@@ -403,6 +449,7 @@ private struct LineEditor: View {
             .onAppear {
                 desc = line.description; qty = line.qty.clean; unit = line.unit
                 price = String(format: "%.2f", line.unitPrice); include = line.included
+                taxable = line.taxable; isLabor = line.labor
             }
         }
         .presentationDetents([.medium])

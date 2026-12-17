@@ -926,6 +926,16 @@ const dict: Dictionary = {
   "Delete heading (its lines stay)": "Xóa tiêu đề (các dòng vẫn giữ)",
   "Already grouped by category": "Đã nhóm theo danh mục",
   "Lines grouped by category": "Đã nhóm các dòng theo danh mục",
+  // Tax per line, Material / Labor (estimate pricing).
+  "Custom labor line": "Dòng nhân công tùy chỉnh",
+  "Tax {pct}% on {amount}": "Thuế {pct}% trên {amount}",
+  "Taxed": "Chịu thuế",
+  "Taxed — set for this line": "Chịu thuế — đã đặt cho dòng này",
+  "Taxed: {item}": "Chịu thuế: {item}",
+  "Material or labor: {item}": "Vật tư hay nhân công: {item}",
+  "Charge sales tax on labor": "Tính thuế bán hàng cho nhân công",
+  "Sales tax applies to the line": "Thuế bán hàng áp dụng cho dòng này",
+  "Two lines, taxed and untaxed: {pct}% of {subtotal} = {amount} before tax.": "Hai dòng, chịu thuế và không chịu thuế: {pct}% của {subtotal} = {amount} trước thuế.",
 };
 
 export default dict;

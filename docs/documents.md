@@ -181,11 +181,16 @@ returns `{kind: {next, preview}}` for Settings.
   - `room` (`Floor · Room` when there are several floors; LED by floor; cabling in one section),
   - `flat`.
   Options: device details under each line (rooms / labels), "section totals only", list optional "?" items.
-  Unpriced lines are left off (as on the estimate PDF). Labor lines are untaxed unless `laborTaxable`.
+  Unpriced lines are left off (as on the estimate PDF). Labor lines (and added charges marked as labor) are untaxed
+  unless `laborTaxable` (`quoteLineTaxable`).
   **Tax parity**: with the job's `pricing.taxPct` (`quoteFromEstimate(…, pricingTaxPct)`) and no default taxes in the
-  company settings, the quote gets one "Sales tax" at that rate on every line, labor included, exactly as the estimate
-  taxes it, so the quote total equals `estimate.total` (tests/moneyFlow.test.ts). With the company's own default taxes,
-  those are used (labor per `laborTaxable`) and the new-quote dialog shows both totals and warns when they differ.
+  company settings, the quote gets one "Sales tax" at that rate on exactly the lines the estimate taxes (each
+  `ComputedLine.taxable`: material yes, labor per the pricing's "Charge sales tax on labor" (`PricingSettings.taxLabor`,
+  absent = yes), a line's own `EstimateLine.taxable` either way), so the quote total equals `estimate.total`
+  (tests/moneyFlow.test.ts, tests/estimateTax.test.ts). With the company's own default taxes, those are used (labor
+  taxed only when both `laborTaxable` and the pricing say so; a line's own choice wins) and the new-quote dialog shows
+  both totals and warns when they differ. Client proposals carry `taxable: false` on untaxed lines; `proposalTotals` and
+  `respond_proposal` (20261217001000_estimate_line_taxable.sql) tax only the others.
 - **Approved proposal → approved quote** (`quoteFromProposal`): when the client approves a proposal link, the Pricing
   tab saves one quote (id `quote-from-<proposal token>`, so two devices never make two) from `proposal.snapshot`:
   its lines and prices by group, the options the client ticked counted (others listed as optional), the proposal's tax

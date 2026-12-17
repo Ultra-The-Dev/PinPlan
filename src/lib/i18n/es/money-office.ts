@@ -988,6 +988,16 @@ const dict: Dictionary = {
   "Delete heading (its lines stay)": "Eliminar encabezado (sus líneas se quedan)",
   "Already grouped by category": "Ya está agrupado por categoría",
   "Lines grouped by category": "Líneas agrupadas por categoría",
+  // Tax per line, Material / Labor (estimate pricing).
+  "Custom labor line": "Línea de mano de obra personalizada",
+  "Tax {pct}% on {amount}": "Impuesto {pct}% sobre {amount}",
+  "Taxed": "Con impuesto",
+  "Taxed — set for this line": "Con impuesto — fijado para esta línea",
+  "Taxed: {item}": "Con impuesto: {item}",
+  "Material or labor: {item}": "Material o mano de obra: {item}",
+  "Charge sales tax on labor": "Cobrar impuesto sobre la mano de obra",
+  "Sales tax applies to the line": "Se aplica el impuesto sobre ventas a la línea",
+  "Two lines, taxed and untaxed: {pct}% of {subtotal} = {amount} before tax.": "Dos líneas, con y sin impuesto: {pct}% de {subtotal} = {amount} antes de impuestos.",
 };
 
 export default dict;

@@ -60,6 +60,7 @@ extension AppSettings {
             pricing.wirePrices = v.pricing.wirePrices
             pricing.includeTentative = v.pricing.includeTentative
             pricing.currency = v.pricing.currency
+            pricing.taxLabor = v.pricing.taxLabor
         }
         if sections.contains(.billduDocType) { billduDocType = v.billduDocType }
         if sections.contains(.checklistTemplates) { checklistTemplates = v.checklistTemplates }

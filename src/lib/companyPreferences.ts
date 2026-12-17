@@ -43,7 +43,8 @@ const str = (v: unknown, max = 500) => (typeof v === "string" ? v.slice(0, max) 
 const pricingOf = (s: AppSettings): PricingSettings => ({ ...DEFAULT_SETTINGS.pricing, ...s.pricing, wirePrices: { ...DEFAULT_SETTINGS.pricing.wirePrices, ...s.pricing?.wirePrices } });
 const pricingSection = (s: AppSettings) => {
   const p = pricingOf(s);
-  return { markupPct: p.markupPct, taxPct: p.taxPct, laborMode: p.laborMode, wirePrices: p.wirePrices, includeTentative: p.includeTentative, currency: p.currency };
+  // taxLabor only when labor isn't taxed (absent = taxed), so the section of a company that never changed it stays as it was.
+  return { markupPct: p.markupPct, taxPct: p.taxPct, laborMode: p.laborMode, wirePrices: p.wirePrices, includeTentative: p.includeTentative, currency: p.currency, ...(p.taxLabor === false ? { taxLabor: false } : {}) };
 };
 
 const BRANDING_FIELDS = ["tagline", "brandColor", "accentColor", "serviceArea"] as const;
@@ -107,6 +108,7 @@ export const SECTIONS: SectionDef[] = [
       const o = obj(v);
       const d: Record<string, unknown> = pricingSection(DEFAULT_SETTINGS);
       if (["markupPct", "taxPct", "laborMode", "includeTentative", "currency"].some((k) => o[k] !== d[k])) return false;
+      if (o.taxLabor === false) return false;
       const dw = obj(d.wirePrices);
       return Object.entries(obj(o.wirePrices)).every(([w, p]) => p === dw[w] || TRADE_PACKS.some((t) => t.wireTypes.includes(w) && p === (t.wirePrices[w] ?? 0)));
     },

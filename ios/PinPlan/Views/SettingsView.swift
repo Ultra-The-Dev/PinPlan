@@ -264,6 +264,7 @@ struct PricingSettingsView: View {
             Section {
                 LabeledContent("Markup on materials %") { DoubleField(value: $app.settings.pricing.markupPct) }
                 LabeledContent("Sales tax %") { DoubleField(value: $app.settings.pricing.taxPct) }
+                Toggle("Charge sales tax on labor", isOn: Binding(get: { app.settings.pricing.taxesLabor }, set: { app.settings.pricing.taxLabor = $0 ? nil : false }))
                 LabeledContent("Currency") { TextField("USD", text: $app.settings.pricing.currency).multilineTextAlignment(.trailing).textInputAutocapitalization(.characters) }
             } footer: { Text("New jobs start with these; each job can change them on its Estimate tab") }
             Section {

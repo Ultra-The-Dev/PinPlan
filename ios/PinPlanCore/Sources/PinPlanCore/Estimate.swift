@@ -26,12 +26,24 @@ public struct ComputedLine: Hashable, Identifiable, Codable, Sendable {
     public var deviceTypeId: String?
     public var group: LineGroup
     public var overridden: Bool
+    /// Labor (the Labor part of the pricing): labor lines and added charges marked as labor. Everything else is
+    /// material ("installed" device lines in combined labor mode included).
+    public var labor: Bool = false
+    /// Sales tax applies: the line's own choice if set, else material yes, labor per `PricingSettings.taxLabor`.
+    public var taxable: Bool = true
+    /// The line's tax choice was set by hand (EstimateLine.taxable).
+    public var taxSet: Bool = false
     public var id: String { key }
 }
 
 public struct Estimate: Hashable, Sendable {
     public var lines: [ComputedLine]
     public var subtotal: Double
+    /// Included material and labor lines.
+    public var materialSubtotal: Double = 0
+    public var laborSubtotal: Double = 0
+    /// Included lines that are taxed: tax = taxableSubtotal × taxPct. Equals subtotal when every line is taxed.
+    public var taxableSubtotal: Double = 0
     public var tax: Double
     public var total: Double
     public var optionalTotal: Double
@@ -61,8 +73,9 @@ public enum EstimateBuilder {
         var base: [ComputedLine] = []
         func push(_ key: String, _ desc: String, _ qty: Double, _ unit: String, _ price: Double, optional: Bool, _ group: LineGroup, _ dt: String? = nil) {
             base.append(ComputedLine(key: key, description: desc, qty: qty, unit: unit, unitPrice: price, total: 0, optional: optional,
-                                     included: !optional, deviceTypeId: dt, group: group, overridden: false))
+                                     included: !optional, deviceTypeId: dt, group: group, overridden: false, labor: group == .labor))
         }
+        let laborTaxed = pricing.taxesLabor
         let sorted = catalog.sorted { $0.sort < $1.sort }
         let combined = pricing.laborMode == .combined
         let suffix = combined ? " — installed" : ""
@@ -147,6 +160,8 @@ public enum EstimateBuilder {
                 l.overridden = o.description != nil || o.qty != nil || o.unitPrice != nil || (o.unit?.isEmpty == false)
             }
             l.included = l.optional ? (o?.include ?? pricing.includeTentative) : true
+            l.taxSet = o?.taxable != nil
+            l.taxable = o?.taxable ?? (l.labor ? laborTaxed : true)
             lines.append(l)
         }
         // Added charges in the order they were added (sort stamp, then id) — same as the web app.
@@ -158,27 +173,42 @@ public enum EstimateBuilder {
             // Per-device charges (prewire to each camera…) follow the plan until a quantity is typed.
             let linked = QuickCharges.linkedTypes(o.key)
             let auto = linked.map { ids in Double(ids.reduce(0) { $0 + (t.counts[$1] ?? 0) - (t.tentative[$1] ?? 0) }) } ?? 1
+            let labor = o.labor == true
             lines.append(ComputedLine(key: o.key, description: o.description.flatMap { $0.isEmpty ? nil : $0 } ?? "Custom item", qty: o.qty ?? auto,
                                       unit: o.unit.flatMap { $0.isEmpty ? nil : $0 } ?? "each",
-                                      unitPrice: o.unitPrice ?? 0, total: 0, optional: false, included: true, deviceTypeId: nil, group: .custom, overridden: true))
+                                      unitPrice: o.unitPrice ?? 0, total: 0, optional: false, included: true, deviceTypeId: nil, group: .custom, overridden: true,
+                                      labor: labor, taxable: o.taxable ?? (labor ? laborTaxed : true), taxSet: o.taxable != nil))
         }
-        var subtotal = 0.0, optionalTotal = 0.0
+        var subtotal = 0.0, materialSubtotal = 0.0, laborSubtotal = 0.0, taxableSubtotal = 0.0, optionalTotal = 0.0
         for i in lines.indices {
             lines[i].unitPrice = money(lines[i].unitPrice)
             lines[i].total = money(lines[i].qty * lines[i].unitPrice)
-            if lines[i].included { subtotal += lines[i].total } else { optionalTotal += lines[i].total }
+            if lines[i].included {
+                subtotal += lines[i].total
+                if lines[i].labor { laborSubtotal += lines[i].total } else { materialSubtotal += lines[i].total }
+                if lines[i].taxable { taxableSubtotal += lines[i].total }
+            } else { optionalTotal += lines[i].total }
         }
         subtotal = money(subtotal)
-        let tax = money(subtotal * pricing.taxPct / 100)
-        return Estimate(lines: lines, subtotal: subtotal, tax: tax, total: money(subtotal + tax), optionalTotal: money(optionalTotal))
+        taxableSubtotal = money(taxableSubtotal)
+        // Sales tax on the taxed lines only (all of them unless a line or the labor setting says otherwise).
+        let tax = money(taxableSubtotal * pricing.taxPct / 100)
+        return Estimate(lines: lines, subtotal: subtotal, materialSubtotal: money(materialSubtotal), laborSubtotal: money(laborSubtotal),
+                        taxableSubtotal: taxableSubtotal, tax: tax, total: money(subtotal + tax), optionalTotal: money(optionalTotal))
     }
 
     public static func csv(_ e: Estimate) -> String {
-        var rows: [[String]] = [["Description", "Qty", "Unit", "Unit price", "Total", "Included"]]
-        for l in e.lines { rows.append([l.description, String(l.qty), l.unit, String(format: "%.2f", l.unitPrice), String(format: "%.2f", l.total), l.included ? "yes" : "optional"]) }
-        rows.append(["Subtotal", "", "", "", String(format: "%.2f", e.subtotal), ""])
-        rows.append(["Tax", "", "", "", String(format: "%.2f", e.tax), ""])
-        rows.append(["Total", "", "", "", String(format: "%.2f", e.total), ""])
+        var rows: [[String]] = [["Description", "Qty", "Unit", "Unit price", "Total", "Included", "Taxed"]]
+        for l in e.lines {
+            rows.append([l.description, String(l.qty), l.unit, String(format: "%.2f", l.unitPrice), String(format: "%.2f", l.total), l.included ? "yes" : "optional", l.taxable ? "yes" : "no"])
+        }
+        if e.laborSubtotal != 0 {
+            rows.append(["Material", "", "", "", String(format: "%.2f", e.materialSubtotal), "", ""])
+            rows.append(["Labor", "", "", "", String(format: "%.2f", e.laborSubtotal), "", ""])
+        }
+        rows.append(["Subtotal", "", "", "", String(format: "%.2f", e.subtotal), "", ""])
+        rows.append([e.taxableSubtotal == e.subtotal ? "Tax" : "Tax (on \(String(format: "%.2f", e.taxableSubtotal)))", "", "", "", String(format: "%.2f", e.tax), "", ""])
+        rows.append(["Total", "", "", "", String(format: "%.2f", e.total), "", ""])
         return CSV.encode(rows)
     }
 }

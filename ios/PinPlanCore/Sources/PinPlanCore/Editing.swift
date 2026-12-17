@@ -192,7 +192,10 @@ public extension ProjectBundle {
         touchProject()
     }
     mutating func resetEstimateLine(key: String) {
+        // A line taxed or untaxed by hand keeps that choice; only its typed values go (same as the web app's reset).
+        let keepTax: Bool? = EstimateBuilder.latestOverrides(estimateLines)[key]?.taxable
         for i in estimateLines.indices where estimateLines[i].key == key { estimateLines[i].deleted = true }
+        if let keepTax { upsertEstimateLine(key: key) { $0.taxable = keepTax } }
         touchProject()
     }
 }

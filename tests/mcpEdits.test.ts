@@ -386,6 +386,27 @@ describe("set_estimate_prices", () => {
     expect(back.data.total).toBe(appEstimate().total);
   });
 
+  it("adds labor lines and pins tax per line; tax is charged only on the taxed lines, as the app works it out", async () => {
+    const r = await call("set_estimate_prices", {
+      job_id: "p1",
+      request_id: "tax-1",
+      add: [
+        { description: "Pre-wire labor", qty: 2, unit_price: 100, labor: true, taxable: false },
+        { description: "Rack", qty: 1, unit_price: 400 },
+      ],
+    });
+    expect(r.isError, r.text).toBeFalsy();
+    const want = appEstimate();
+    expect([r.data.subtotal, r.data.taxable_subtotal, r.data.tax, r.data.total]).toEqual([want.subtotal, want.taxableSubtotal, want.tax, want.total]);
+    expect(r.data.lines.find((l: Any) => l.description === "Pre-wire labor")).toMatchObject({ labor: true, taxable: false, total: 200 });
+    expect(r.data.lines.find((l: Any) => l.description === "Rack")).toMatchObject({ labor: false, taxable: true });
+    expect(r.data.taxable_subtotal).toBe(Math.round((r.data.subtotal - 200) * 100) / 100);
+    const key = r.data.lines.find((l: Any) => l.description === "Rack").key;
+    const off = await call("set_estimate_prices", { job_id: "p1", lines: [{ key, taxable: false }] });
+    expect(off.data.taxable_subtotal).toBe(Math.round((r.data.taxable_subtotal - 400) * 100) / 100);
+    expect((await call("set_estimate_prices", { job_id: "p1", lines: [{ key: "dev:cam-indoor", labor: true }] })).text).toMatch(/only be set on added lines/);
+  });
+
   it("refuses technicians, unknown keys, included on lines that always count, reset on added lines and adds without request_id", async () => {
     expect((await call("set_estimate_prices", { job_id: "p1", lines: [{ key: "dev:nope", unit_price: 1 }] })).text).toMatch(/no line with this key/);
     expect((await call("set_estimate_prices", { job_id: "p1", lines: [{ key: "dev:cam-indoor", included: false }] })).text).toMatch(/only for optional/);

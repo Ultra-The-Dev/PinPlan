@@ -1011,6 +1011,16 @@ const moneyOffice: Dictionary = {
   "Delete heading (its lines stay)": "Удалить заголовок (строки останутся)",
   "Already grouped by category": "Уже сгруппировано по категориям",
   "Lines grouped by category": "Строки сгруппированы по категориям",
+  // Tax per line, Material / Labor (estimate pricing).
+  "Custom labor line": "Строка работы (своя)",
+  "Tax {pct}% on {amount}": "Налог {pct}% с {amount}",
+  "Taxed": "Облагается налогом",
+  "Taxed — set for this line": "Облагается налогом — задано для этой строки",
+  "Taxed: {item}": "Облагается налогом: {item}",
+  "Material or labor: {item}": "Материал или работа: {item}",
+  "Charge sales tax on labor": "Начислять налог с продаж на работу",
+  "Sales tax applies to the line": "К строке применяется налог с продаж",
+  "Two lines, taxed and untaxed: {pct}% of {subtotal} = {amount} before tax.": "Две строки, с налогом и без: {pct}% от {subtotal} = {amount} без налога.",
 };
 
 export default moneyOffice;

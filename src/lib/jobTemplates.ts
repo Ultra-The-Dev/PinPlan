@@ -119,6 +119,7 @@ function cleanPricing(v: unknown): JobTemplatePayload["project"]["pricing"] {
   for (const k of PRICING_NUMBERS) if (num(v[k]) != null) out[k] = v[k];
   if (v.laborMode === "combined" || v.laborMode === "separate") out.laborMode = v.laborMode;
   if (typeof v.includeTentative === "boolean") out.includeTentative = v.includeTentative;
+  if (typeof v.taxLabor === "boolean") out.taxLabor = v.taxLabor;
   if (str(v.currency)) out.currency = v.currency;
   if (isObj(v.wirePrices)) {
     const wp = Object.fromEntries(Object.entries(v.wirePrices).filter(([k, x]) => !!k && num(x) != null));
@@ -140,6 +141,14 @@ function captureChecklists(bundle: ProjectBundle): JobTemplateChecklist[] {
     .filter((c) => str(c.name) || c.items.length);
 }
 
+/** A line's tax choice and (added charges) labor, when set. */
+function flags(l: { key: string; taxable?: unknown; labor?: unknown }): Pick<JobTemplateEstimateLine, "taxable" | "labor"> {
+  return {
+    ...(typeof l.taxable === "boolean" ? { taxable: l.taxable } : {}),
+    ...(l.key.startsWith("custom:") && l.labor === true ? { labor: true } : {}),
+  };
+}
+
 function captureEstimate(bundle: ProjectBundle, includePrices: boolean): JobTemplateEstimateLine[] {
   const out: JobTemplateEstimateLine[] = [];
   for (const l of live(bundle.estimateLines)) {
@@ -147,11 +156,11 @@ function captureEstimate(bundle: ProjectBundle, includePrices: boolean): JobTemp
     const price = includePrices ? num(l.unitPrice) : null;
     if (l.key.startsWith("custom:")) {
       if (!str(l.description) && price == null) continue;
-      out.push(compact({ key: l.key, description: str(l.description), qty: num(l.qty), unit: str(l.unit), unitPrice: price, sort: num(l.sort) ?? undefined }));
+      out.push(compact({ key: l.key, description: str(l.description), qty: num(l.qty), unit: str(l.unit), unitPrice: price, ...flags(l), sort: num(l.sort) ?? undefined }));
     } else {
       // Device/wire overrides only keep what doesn't depend on this job's devices: the price and the wording (not qty).
-      if (!str(l.description) && price == null) continue;
-      out.push(compact({ key: l.key, description: str(l.description), unitPrice: price, sort: num(l.sort) ?? undefined }));
+      if (!str(l.description) && price == null && l.taxable == null) continue;
+      out.push(compact({ key: l.key, description: str(l.description), unitPrice: price, ...flags(l), sort: num(l.sort) ?? undefined }));
     }
   }
   return out;
@@ -268,7 +277,7 @@ export function validateTemplate(raw: unknown): TemplateValidation {
 
   const estimateLines: JobTemplateEstimateLine[] = (Array.isArray(raw.estimateLines) ? raw.estimateLines : [])
     .filter((l): l is Record<string, unknown> => isObj(l) && typeof l.key === "string" && /^[a-z]+:./.test(l.key))
-    .map((l) => compact({ key: String(l.key), description: str(l.description), qty: num(l.qty), unit: str(l.unit), unitPrice: num(l.unitPrice), sort: num(l.sort) ?? undefined }));
+    .map((l) => compact({ key: String(l.key), description: str(l.description), qty: num(l.qty), unit: str(l.unit), unitPrice: num(l.unitPrice), ...flags({ key: String(l.key), taxable: l.taxable, labor: l.labor }), sort: num(l.sort) ?? undefined }));
 
   const parts: Record<string, unknown> = {};
   if (isObj(raw.parts))
@@ -313,7 +322,7 @@ export function buildEstimateLines(
     }
     const price = ctx.includePrices ? (l.unitPrice ?? null) : null;
     const custom = l.key.startsWith("custom:");
-    if (!custom && !l.description && price == null) continue;
+    if (!custom && !l.description && price == null && typeof l.taxable !== "boolean") continue;
     // Custom lines get a fresh key per job; computed keys stay (they match by device type / wire type).
     const key = custom ? `custom:${ctx.newId()}` : l.key;
     if (seen.has(key)) continue;
@@ -327,6 +336,7 @@ export function buildEstimateLines(
         qty: custom ? (l.qty ?? undefined) : undefined,
         unit: custom ? (l.unit ?? undefined) : undefined,
         unitPrice: price ?? undefined,
+        ...flags({ key, taxable: l.taxable, labor: l.labor }),
         sort: l.sort,
         updatedAt: ctx.now,
       }) as EstimateLine,

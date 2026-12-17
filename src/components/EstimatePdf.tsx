@@ -77,7 +77,9 @@ export interface EstimatePdfProps {
 }
 
 function Table({ lines, currency, brand }: { lines: ComputedLine[]; currency: string; brand: string }) {
-  const groups = (Object.keys(GROUPS) as ComputedLine["group"][]).map((g) => ({ g, lines: lines.filter((l) => l.group === g) })).filter((x) => x.lines.length);
+  // Added charges marked as labor are listed with the labor.
+  const groupOf = (l: ComputedLine): ComputedLine["group"] => (l.group === "custom" && l.labor ? "labor" : l.group);
+  const groups = (Object.keys(GROUPS) as ComputedLine["group"][]).map((g) => ({ g, lines: lines.filter((l) => groupOf(l) === g) })).filter((x) => x.lines.length);
   return (
     <View>
       <View style={s.th} fixed>
@@ -182,12 +184,26 @@ export function EstimateDocument({ project, business, estimate, currency, taxPct
 
         <Table lines={included} currency={currency} brand={brand} />
         <View style={s.totals} wrap={false}>
+          {estimate.laborSubtotal !== 0 && (
+            <>
+              <View style={s.totalRow}>
+                <Text style={{ color: MUTED }}>Material</Text>
+                <Text>{formatMoney(estimate.materialSubtotal, currency)}</Text>
+              </View>
+              <View style={s.totalRow}>
+                <Text style={{ color: MUTED }}>Labor</Text>
+                <Text>{formatMoney(estimate.laborSubtotal, currency)}</Text>
+              </View>
+            </>
+          )}
           <View style={s.totalRow}>
             <Text style={{ color: MUTED }}>Subtotal</Text>
             <Text>{formatMoney(estimate.subtotal, currency)}</Text>
           </View>
           <View style={s.totalRow}>
-            <Text style={{ color: MUTED }}>Tax ({fmtPct(taxPct)}%)</Text>
+            <Text style={{ color: MUTED }}>
+              Tax ({fmtPct(taxPct)}%{estimate.taxableSubtotal !== estimate.subtotal ? ` on ${formatMoney(estimate.taxableSubtotal, currency)}` : ""})
+            </Text>
             <Text>{formatMoney(estimate.tax, currency)}</Text>
           </View>
           <View style={[s.totalRow, s.grand]}>

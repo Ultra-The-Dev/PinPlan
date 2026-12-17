@@ -63,11 +63,12 @@ const LABOR_WORDS = /\blabou?r\b/i;
  * (cameras → Surveillance), Pre-wire & cabling (cable, cable-pulling labor, prewire charges), Labor (device labor),
  * Infrastructure, else Additional items.
  */
-export function categorySection(l: Pick<ComputedLine, "key" | "group" | "description"> & { deviceTypeId?: string }, typeById: Map<string, DeviceType>): string {
+export function categorySection(l: Pick<ComputedLine, "key" | "group" | "description"> & { deviceTypeId?: string; labor?: boolean }, typeById: Map<string, DeviceType>): string {
   if (l.group === "wire") return PREWIRE_SECTION;
   if (l.group === "labor") return cableTypeFromKey(materialKey(l.key)) ? PREWIRE_SECTION : LABOR_SECTION;
   if (l.group === "infrastructure") return "Infrastructure";
-  if (l.group === "custom") return PREWIRE_WORDS.test(l.description) ? PREWIRE_SECTION : LABOR_WORDS.test(l.description) ? LABOR_SECTION : OTHER;
+  // An added charge marked as labor goes under Labor (prewire charges stay with the cabling).
+  if (l.group === "custom") return PREWIRE_WORDS.test(l.description) ? PREWIRE_SECTION : l.labor || LABOR_WORDS.test(l.description) ? LABOR_SECTION : OTHER;
   const type = l.deviceTypeId ? typeById.get(l.deviceTypeId) : undefined;
   if (type && isSurveillanceDevice(type)) return SURVEILLANCE_SECTION;
   const cat = type?.category ?? (l.group === "lighting" ? "lighting" : undefined);
@@ -107,8 +108,18 @@ export function allocate(qty: number, weights: number[]): number[] {
   return out.map((u) => (whole ? u : Math.round(u) / 100));
 }
 
-/** The document lines for a job's estimate. */
-export function quoteLinesFromEstimate(est: Estimate, job: JobData, opts: QuoteBuildOptions, settings: DocumentSettings): DocLine[] {
+/**
+ * Is a pricing line taxed on the quote. `lineTax`: as the pricing taxes it (the quote uses the pricing's tax %).
+ * Otherwise (the company's own document taxes): material yes, labor when both the document setting ("Labor lines are
+ * taxable") and the pricing's labor tax say so; a line's own choice (set on the pricing) wins either way.
+ */
+export function quoteLineTaxable(l: Pick<ComputedLine, "labor" | "taxable" | "taxSet">, laborTaxable: boolean, lineTax = false): boolean {
+  if (lineTax || l.taxSet) return l.taxable;
+  return l.labor ? laborTaxable && l.taxable : true;
+}
+
+/** The document lines for a job's estimate. `lineTax`: tax each line as the pricing does (see quoteLineTaxable). */
+export function quoteLinesFromEstimate(est: Estimate, job: JobData, opts: QuoteBuildOptions, settings: DocumentSettings, lineTax = false): DocLine[] {
   const liveSheets = job.sheets.filter((s) => !s.deleted).sort((a, b) => a.order - b.order);
   const floorName = new Map(liveSheets.map((s) => [s.id, s.name || "Plan"]));
   const floorOrder = new Map(liveSheets.map((s, i) => [s.id, i]));
@@ -202,7 +213,7 @@ export function quoteLinesFromEstimate(est: Estimate, job: JobData, opts: QuoteB
       description: l.description.replace(OPT_SUFFIX, ""),
       unit: l.unit,
       unitPrice: money(l.unitPrice),
-      taxable: l.group === "labor" ? laborTaxable : true,
+      taxable: quoteLineTaxable(l, laborTaxable, lineTax),
       optional: l.optional && !l.included,
       sku,
       key: l.key,
@@ -277,8 +288,8 @@ function describe(units: Unit[], grouping: DocGrouping): string | null {
 
 /**
  * Taxes for a quote made from the job's pricing. The company's default taxes when it has any (labor taxed per its
- * setting); otherwise the job's pricing tax % on everything, labor included, exactly as the estimate taxes it, so the
- * quote comes to the same total as the pricing.
+ * setting); otherwise the job's pricing tax % on the lines the pricing taxes (`laborTaxable: true` here means "as the
+ * pricing": see quoteFromEstimate), so the quote comes to the same total as the pricing.
  */
 export function quoteTaxSetup(settings: DocumentSettings, pricingTaxPct: number | null | undefined): { taxes: DocTaxRate[]; laborTaxable: boolean } {
   const defaults = defaultTaxes(settings);
@@ -293,7 +304,9 @@ export function quoteTaxSetup(settings: DocumentSettings, pricingTaxPct: number 
  */
 export function quoteFromEstimate(base: SalesDoc, est: Estimate, job: JobData, opts: QuoteBuildOptions, settings: DocumentSettings, pricingTaxPct?: number | null): SalesDoc {
   const seed = pricingTaxPct != null && !base.taxes.length ? quoteTaxSetup(settings, pricingTaxPct) : null;
-  const lines = quoteLinesFromEstimate(est, job, opts, seed ? { ...settings, laborTaxable: seed.laborTaxable } : settings);
+  // Taxed at the pricing's own tax %: each line exactly as the pricing taxes it (material only when labor isn't taxed).
+  const lineTax = !!seed && !defaultTaxes(settings).length && seed.taxes.length > 0;
+  const lines = quoteLinesFromEstimate(est, job, opts, seed ? { ...settings, laborTaxable: seed.laborTaxable } : settings, lineTax);
   const doc = withTotals({ ...base, lines, taxes: seed ? seed.taxes : base.taxes, source: "estimate", options: { ...(base.options ?? {}), detail: opts.detail } });
   return doc;
 }
@@ -354,7 +367,7 @@ export function quoteFromProposal(base: SalesDoc, row: ApprovedProposal, catalog
       unit: exact ? l.unit : "lot",
       unitPrice: exact ? money(l.unitPrice) : money(l.total),
       details: exact ? null : `${l.qty} ${l.unit}`,
-      taxable: true,
+      taxable: l.taxable !== false,
       optional: !counted,
       key: l.key,
     };

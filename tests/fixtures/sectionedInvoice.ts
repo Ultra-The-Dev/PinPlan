@@ -24,6 +24,9 @@ export const L = (key: string, group: ComputedLine["group"], qty: number, unitPr
   group,
   deviceTypeId,
   overridden: false,
+  labor: group === "labor",
+  taxable: true,
+  taxSet: false,
 });
 
 export const ESTIMATE_LINES: ComputedLine[] = [
@@ -46,7 +49,7 @@ export const ESTIMATE_LINES: ComputedLine[] = [
 
 export function estimate(): Estimate {
   const subtotal = money(ESTIMATE_LINES.filter((l) => l.included).reduce((s, l) => s + l.total, 0));
-  return { lines: ESTIMATE_LINES, subtotal, tax: 0, total: subtotal, optionalTotal: 179 };
+  return { lines: ESTIMATE_LINES, subtotal, materialSubtotal: subtotal, laborSubtotal: 0, taxableSubtotal: subtotal, tax: 0, total: subtotal, optionalTotal: 179 };
 }
 
 export const JOB = { project: PROJECT, sheets: [], markers: [], runs: [], closets: [], catalog: seedCatalog(), products: [] };

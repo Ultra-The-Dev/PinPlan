@@ -182,9 +182,12 @@ public struct OfficePricing: Codable, Equatable, Sendable {
     public var wirePrices: [String: Double]
     public var includeTentative: Bool
     public var currency: String
+    /// Only when labor isn't taxed (false); nil (left out of the JSON) = taxed, as before. Same as the web app.
+    public var taxLabor: Bool?
     public init(_ p: PricingSettings) {
         markupPct = p.markupPct; taxPct = p.taxPct; laborMode = p.laborMode.rawValue; wirePrices = p.wirePrices
         includeTentative = p.includeTentative; currency = p.currency
+        taxLabor = p.taxLabor == false ? false : nil
     }
 }
 
@@ -331,6 +334,8 @@ public enum CompanyPrefs {
                 out.pricing.wirePrices = prices
             }
             if let t = o["includeTentative"] as? Bool { out.pricing.includeTentative = t }
+            // Labor is taxed unless the section says it isn't (sections written before the setting have no taxLabor).
+            out.pricing.taxLabor = (o["taxLabor"] as? Bool) == false ? false : nil
             let currency = (o["currency"] as? String ?? "").trimmingCharacters(in: .whitespaces)
             if !currency.isEmpty { out.pricing.currency = String(currency.prefix(10)) }
         case .billduDocType:
@@ -354,7 +359,7 @@ public enum CompanyPrefs {
             // fresh install's prices: they must not seed the company's copy over the office's real ones.
             let p = OfficePricing(v.pricing), d = OfficePricing(fresh.pricing)
             if p.markupPct != d.markupPct || p.taxPct != d.taxPct || p.laborMode != d.laborMode
-                || p.includeTentative != d.includeTentative || p.currency != d.currency { return false }
+                || p.includeTentative != d.includeTentative || p.currency != d.currency || p.taxLabor == false { return false }
             for (w, price) in p.wirePrices {
                 if d.wirePrices[w] == price { continue }
                 let fromPack: Bool = Trades.packs.contains { $0.wireTypes.contains(w) && ($0.wirePrices[w] ?? 0) == price }

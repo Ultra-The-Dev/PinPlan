@@ -262,6 +262,7 @@ async function listPriceList(args: Record<string, unknown>, ctx: McpContext): Pr
     currency: p.currency,
     markup_pct: p.markupPct,
     tax_pct: p.taxPct,
+    tax_on_labor: p.taxLabor !== false,
     labor_mode: p.laborMode,
     include_optional_items: p.includeTentative,
     note: "Prices are the company's before markup (unit = material, labor = per unit). The estimate adds markup to material, and labor per labor_mode (combined into each line, or separate lines). A job can override these in Money › Pricing.",
@@ -313,7 +314,7 @@ async function getCompany(_args: Record<string, unknown>, ctx: McpContext): Prom
             quote_terms: clip(ds.kinds.quote.terms, 600) || null,
             invoice_terms: clip(ds.kinds.invoice.terms, 600) || null,
           },
-          pricing: { markup_pct: settings.pricing.markupPct, tax_pct: settings.pricing.taxPct, labor_mode: settings.pricing.laborMode, currency: settings.pricing.currency },
+          pricing: { markup_pct: settings.pricing.markupPct, tax_pct: settings.pricing.taxPct, tax_on_labor: settings.pricing.taxLabor !== false, labor_mode: settings.pricing.laborMode, currency: settings.pricing.currency },
         }
       : {}),
     note: office ? null : "Invoicing settings and prices are for the office only.",

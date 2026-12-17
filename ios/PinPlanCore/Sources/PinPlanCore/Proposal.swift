@@ -25,6 +25,10 @@ public struct ProposalSnapshot: Codable, Hashable, Sendable {
         public var group: LineGroup
         public var optional: Bool
         public var included: Bool
+        /// false: no sales tax on this line; nil = taxed (same JSON as the web app: only written when false).
+        public var taxable: Bool? = nil
+        /// An added charge that is labor (only written when true).
+        public var labor: Bool? = nil
         public var id: String { key }
     }
     public enum Detail: String, Codable, Sendable, CaseIterable { case lines, sections }
@@ -185,7 +189,8 @@ public enum Proposals {
         }
         let lines: [ProposalSnapshot.Line] = review ? [] : estimate.lines.filter { $0.qty != 0 || $0.total != 0 }.map { l in
             ProposalSnapshot.Line(key: l.key, description: l.description.replacingOccurrences(of: " (optional — marked ?)", with: ""), qty: l.qty, unit: l.unit,
-                                  unitPrice: l.unitPrice, total: round2(l.total), group: l.group, optional: l.optional, included: l.optional && l.included)
+                                  unitPrice: l.unitPrice, total: round2(l.total), group: l.group, optional: l.optional, included: l.optional && l.included,
+                                  taxable: l.taxable ? nil : false, labor: l.group == .custom && l.labor ? true : nil)
         }
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]

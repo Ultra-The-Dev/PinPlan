@@ -45,7 +45,7 @@ export default function AddChargeMenu(props: {
 
   const add = (c: QuickCharge) => {
     // Per-device charges leave qty empty so it follows the plan; the rest start at 1.
-    props.onAdd(chargeKey(c, nanoid(8)), { description: c.name, unit: c.unit, unitPrice: c.price, qty: c.countFrom?.length ? null : 1, sort: sortStamp() });
+    props.onAdd(chargeKey(c, nanoid(8)), { description: c.name, unit: c.unit, unitPrice: c.price, qty: c.countFrom?.length ? null : 1, labor: !!c.labor, sort: sortStamp() });
     setOpen(false);
     button.current?.focus();
   };
@@ -90,6 +90,9 @@ export default function AddChargeMenu(props: {
           <div className="my-1 h-px bg-slate-100" />
           <button type="button" className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100" onClick={() => add({ id: "custom", name: "Custom item", unit: "each", price: 0 })}>
             {t("Custom line")}
+          </button>
+          <button type="button" className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100" onClick={() => add({ id: "custom", name: "Custom labor", unit: "hr", price: 0, labor: true })}>
+            {t("Custom labor line")}
           </button>
         </div>
       )}

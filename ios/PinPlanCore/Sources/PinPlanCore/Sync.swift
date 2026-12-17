@@ -84,6 +84,9 @@ public enum SyncMap {
             ("id", "id"), ("projectId", "project_id"), ("updatedAt", "updated_at"), ("deleted", "deleted"), ("key", "key"),
             ("description", "description"), ("qty", "qty"), ("unit", "unit"), ("unitPrice", "unit_price"), ("removed", "removed"),
             ("include", "include"), ("sort", "sort_order"),
+            // 20261217001000_estimate_line_taxable.sql. Not defaulted: an unset flag goes up as null, which the
+            // database ignores on a row that already has one.
+            ("taxable", "taxable"), ("labor", "labor"),
         ]),
         .photos: TableSpec(remote: "photos", conflict: "id", columns: child + [
             ("imageId", "image_id"), ("width", "width"), ("height", "height"), ("takenAt", "taken_at"), ("takenBy", "taken_by"),

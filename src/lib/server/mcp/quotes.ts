@@ -120,13 +120,13 @@ export function quoteDetail(d: SalesDoc, site: string) {
 /** The estimate as get_job_estimate answers it (also the answer of set_estimate_prices). */
 export function estimateOut(j: Awaited<ReturnType<typeof pricedJob>>, site: string) {
   const e = j.estimate;
-  const labor = money(e.lines.filter((l) => l.group === "labor" && l.included).reduce((s, l) => s + l.total, 0));
   return {
     job: jobSummary(j.project, site),
     currency: j.pricing.currency,
     markup_pct: j.pricing.markupPct,
     labor_mode: j.pricing.laborMode,
     tax_pct: j.pricing.taxPct,
+    tax_on_labor: j.pricing.taxLabor !== false,
     include_optional_items: j.pricing.includeTentative,
     lines: e.lines.map((l) => ({
       key: l.key,
@@ -139,9 +139,13 @@ export function estimateOut(j: Awaited<ReturnType<typeof pricedJob>>, site: stri
       optional: l.optional,
       included: l.included,
       edited: l.overridden,
+      labor: l.labor,
+      taxable: l.taxable,
     })),
-    labor_total: labor,
+    material_total: e.materialSubtotal,
+    labor_total: e.laborSubtotal,
     subtotal: e.subtotal,
+    taxable_subtotal: e.taxableSubtotal,
     tax: e.tax,
     total: e.total,
     optional_total: e.optionalTotal,

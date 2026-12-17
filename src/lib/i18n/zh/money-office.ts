@@ -866,6 +866,16 @@ const moneyOffice: Dictionary = {
   "Delete heading (its lines stay)": "删除标题（其下各行保留）",
   "Already grouped by category": "已按类别分组",
   "Lines grouped by category": "已按类别分组各行",
+  // Tax per line, Material / Labor (estimate pricing).
+  "Custom labor line": "自定义人工行",
+  "Tax {pct}% on {amount}": "税 {pct}%，计税金额 {amount}",
+  "Taxed": "计税",
+  "Taxed — set for this line": "计税 — 已为此行单独设置",
+  "Taxed: {item}": "计税：{item}",
+  "Material or labor: {item}": "材料还是人工：{item}",
+  "Charge sales tax on labor": "对人工收取销售税",
+  "Sales tax applies to the line": "此行适用销售税",
+  "Two lines, taxed and untaxed: {pct}% of {subtotal} = {amount} before tax.": "两行（计税和不计税）：{subtotal} 的 {pct}% = {amount}（税前）。",
 };
 
 export default moneyOffice;

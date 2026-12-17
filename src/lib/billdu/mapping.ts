@@ -13,6 +13,8 @@ export interface BillduItem {
 }
 
 export type SendLine = Pick<ComputedLine, "key" | "description" | "qty" | "unit" | "unitPrice" | "total" | "included"> & {
+  /** false: no sales tax on this line (missing = taxed, as older apps send). */
+  taxable?: boolean;
   /** The product's SKU / part number, when the line is a product with one. Shown as the item code in Billdu. */
   sku?: string | null;
 };
@@ -33,22 +35,19 @@ export function linesToItems(lines: SendLine[], taxPct: number, opts: { depositP
     const subtotal = money(included.reduce((s, l) => s + l.total, 0));
     // Nothing to bill: no deposit line (the route then answers "no included lines").
     if (!included.length || subtotal <= 0) return [];
-    return [
-      {
-        label: `Deposit ${opts.depositPct}% of estimate${opts.address ? ` — ${opts.address}` : ""}`,
-        price: depositAmount(subtotal, opts.depositPct),
-        tax: taxPct,
-        stockNumber: "",
-        count: 1,
-        unit: "pc",
-        discount: 0,
-      },
-    ];
+    const label = `Deposit ${opts.depositPct}% of estimate${opts.address ? ` — ${opts.address}` : ""}`;
+    const item = (label: string, base: number, tax: number): BillduItem => ({ label, price: depositAmount(base, opts.depositPct!), tax, stockNumber: "", count: 1, unit: "pc", discount: 0 });
+    // Untaxed lines (labor when only material is taxed): the deposit is split so each part is taxed like its lines.
+    const untaxed = money(included.filter((l) => l.taxable === false).reduce((s, l) => s + l.total, 0));
+    if (!untaxed) return [item(label, subtotal, taxPct)];
+    const taxed = money(subtotal - untaxed);
+    if (!taxed || !taxPct) return [item(label, subtotal, taxed ? taxPct : 0)];
+    return [item(`${label} (taxed items)`, taxed, taxPct), item(`${label} (untaxed items)`, untaxed, 0)];
   }
   return included.map((l) => ({
     label: l.description,
     price: round2(l.unitPrice),
-    tax: taxPct,
+    tax: l.taxable === false ? 0 : taxPct,
     // Only a real part number goes in Billdu's code column — never the app's internal ids.
     stockNumber: (l.sku ?? "").trim().slice(0, 64),
     count: round2(l.qty),

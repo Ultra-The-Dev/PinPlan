@@ -267,14 +267,24 @@ enum PDFExporter {
                 y += 15
                 ctx.setFillColor(UIColor(white: 0.9, alpha: 1).cgColor); ctx.fill(CGRect(x: L, y: y - 3, width: R - L, height: 0.5))
             }
+            // Added charges marked as labor are listed with the labor.
+            func groupOf(_ l: ComputedLine) -> LineGroup { l.group == .custom && l.labor ? .labor : l.group }
             for g in LineGroup.allCases {
-                let ls = lines.filter { $0.included && $0.group == g }
+                let ls = lines.filter { $0.included && groupOf($0) == g }
                 guard !ls.isEmpty else { continue }
                 text(g.title.uppercased(), at: CGPoint(x: L, y: y + 4), size: 7.5, weight: .bold, color: brand); y += 18
                 ls.forEach(row)
             }
             y += 8
-            for (k, v, bold) in [("Subtotal", money(estimate.subtotal), false), ("Tax (\(pricing.taxPct.pctText)%)", money(estimate.tax), false), ("Total", money(estimate.total), true)] {
+            // Client-facing: English, like the rest of this PDF.
+            let taxOn: String = estimate.taxableSubtotal != estimate.subtotal ? " on \(money(estimate.taxableSubtotal))" : ""
+            var totals: [(String, String, Bool)] = []
+            if estimate.laborSubtotal != 0 {
+                totals.append(("Material", money(estimate.materialSubtotal), false))
+                totals.append(("Labor", money(estimate.laborSubtotal), false))
+            }
+            totals += [("Subtotal", money(estimate.subtotal), false), ("Tax (\(pricing.taxPct.pctText)%\(taxOn))", money(estimate.tax), false), ("Total", money(estimate.total), true)]
+            for (k, v, bold) in totals {
                 if bold { ctx.setFillColor(UIColor.black.cgColor); ctx.fill(CGRect(x: R - 240, y: y, width: 240, height: 1.2)); y += 6 }
                 text(k, at: CGPoint(x: R - 240, y: y), size: bold ? 13 : 9.5, weight: bold ? .bold : .regular, color: bold ? .black : .gray)
                 text(v, at: CGPoint(x: R - 140, y: y), size: bold ? 13 : 9.5, weight: bold ? .bold : .regular, align: .right, width: 140)

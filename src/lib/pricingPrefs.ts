@@ -16,12 +16,16 @@ export function wirePricesFrom(v: unknown): Record<string, number> {
   return out;
 }
 
-/** `p` with the company's pricing section (markup, tax, labor mode, wire prices, tentative items, currency) put in. */
+/** `p` with the company's pricing section (markup, tax, labor tax, labor mode, wire prices, tentative items, currency) put in. */
 export function applyPricingSection(p: PricingSettings, v: unknown): PricingSettings {
   const o = obj(v);
   const currency = str(o.currency, 10).trim();
+  // Labor is taxed unless the section says it isn't (sections written before the setting have no taxLabor).
+  const rest: PricingSettings = { ...p };
+  delete rest.taxLabor;
   return {
-    ...p,
+    ...rest,
+    ...(o.taxLabor === false ? { taxLabor: false } : {}),
     markupPct: num(o.markupPct, p.markupPct),
     taxPct: num(o.taxPct, p.taxPct),
     laborMode: o.laborMode === "separate" || o.laborMode === "combined" ? o.laborMode : p.laborMode,

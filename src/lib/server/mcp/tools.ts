@@ -121,7 +121,7 @@ export const TOOLS: Tool<McpContext>[] = [
   {
     name: "get_job_estimate",
     title: "Get a job's priced estimate",
-    description: "The job's priced estimate exactly as the Money › Pricing step shows it: lines (devices or chosen products, optional (?) items, cable, labor, added charges) with quantity, unit price and total, then subtotal, tax and total. Markup is already in the unit prices. Office only (owner and admins).",
+    description: "The job's priced estimate exactly as the Money › Pricing step shows it: lines (devices or chosen products, optional (?) items, cable, labor, added charges) with quantity, unit price and total, then material and labor subtotals, subtotal, the taxed amount, tax and total. Each line says whether it is labor and whether sales tax applies (tax is charged on taxable_subtotal only). Markup is already in the unit prices. Office only (owner and admins).",
     inputSchema: { type: "object", properties: { job_id: jobId }, required: ["job_id"], additionalProperties: false },
     annotations: { title: "Get a job's priced estimate", ...ro },
     async run(args, ctx) {

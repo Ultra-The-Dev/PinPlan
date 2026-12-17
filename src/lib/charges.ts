@@ -10,6 +10,8 @@ export interface QuickCharge {
   price: number;
   /** Device types whose placed count sets the quantity (empty = a fixed quantity of 1). */
   countFrom?: string[];
+  /** A labor charge (the Labor part of the pricing; taxed per the "Charge sales tax on labor" setting). */
+  labor?: boolean;
 }
 
 export const DEFAULT_CHARGES: QuickCharge[] = [
@@ -19,8 +21,8 @@ export const DEFAULT_CHARGES: QuickCharge[] = [
   { id: "prewire-tv", name: "Prewire HDMI + Cat6 to each TV location", unit: "each", price: 0, countFrom: ["tv"] },
   { id: "prewire-data", name: "Prewire Cat6 to each data drop", unit: "each", price: 0, countFrom: ["data-drop"] },
   { id: "closet", name: "Equipment closet build-out — rack, patch cables and data terminations", unit: "each", price: 4500 },
-  { id: "labor", name: "Additional labor", unit: "hr", price: 0 },
-  { id: "programming", name: "Programming and system setup", unit: "hr", price: 0 },
+  { id: "labor", name: "Additional labor", unit: "hr", price: 0, labor: true },
+  { id: "programming", name: "Programming and system setup", unit: "hr", price: 0, labor: true },
   { id: "trip", name: "Trip / service charge", unit: "each", price: 0 },
   { id: "permit", name: "Permit and filing", unit: "each", price: 0 },
 ];
