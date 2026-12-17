@@ -102,28 +102,15 @@ struct EstimateView: View {
                             (isLabor ? Text("Labor") : Text("Material")).font(.headline)
                         }
                     }
-                    ForEach(LineGroup.allCases, id: \.self) { g in
+                    let groups = LineGroup.allCases.filter { g in partLines.contains { $0.group == g } }
+                    ForEach(groups, id: \.self) { g in
                         let lines = partLines.filter { $0.group == g }
-                        if !lines.isEmpty {
-                            Section(sentence: tr(g.title)) {
-                                ForEach(lines) { l in
-                                    Button { editing = l } label: { LineRow(line: l, currency: cur) }
-                                        .buttonStyle(.plain)
-                                        .swipeActions {
-                                            Button(role: .destructive) { model.editSilently { $0.upsertEstimateLine(key: l.key) { $0.removed = true } } } label: { Label("Remove", systemImage: "trash") }
-                                            if l.overridden && !l.key.hasPrefix("custom:") {
-                                                Button { model.editSilently { $0.resetEstimateLine(key: l.key) } } label: { Label("Reset", systemImage: "arrow.counterclockwise") }.tint(.gray)
-                                            }
-                                        }
-                                        .swipeActions(edge: .leading) {
-                                            // Taxed / not taxed, set for this line (wins over the labor setting).
-                                            Button { model.editSilently { $0.upsertEstimateLine(key: l.key) { $0.taxable = !l.taxable } } } label: {
-                                                if l.taxable { Label("Not taxed", systemImage: "percent") } else { Label("Taxed", systemImage: "percent") }
-                                            }
-                                            .tint(l.taxable ? Color.orange : Color.blue)
-                                        }
-                                }
-                            }
+                        // Lines added on the pricing alone in their part: they sit right under Material or Labor,
+                        // with no "Additional charges" heading of their own.
+                        if g == .custom && groups.count == 1 {
+                            Section { lineRows(lines, currency: cur) }
+                        } else {
+                            Section(sentence: tr(g.title)) { lineRows(lines, currency: cur) }
                         }
                     }
                 }
@@ -180,6 +167,27 @@ struct EstimateView: View {
     }
 
     private var chosenProducts: Int { model.bundle.project.productChoices?.count ?? 0 }
+
+    /// The rows of one group of pricing lines: tap to edit; swipe to remove, reset or switch tax.
+    @ViewBuilder private func lineRows(_ lines: [ComputedLine], currency cur: String) -> some View {
+        ForEach(lines) { l in
+            Button { editing = l } label: { LineRow(line: l, currency: cur) }
+                .buttonStyle(.plain)
+                .swipeActions {
+                    Button(role: .destructive) { model.editSilently { $0.upsertEstimateLine(key: l.key) { $0.removed = true } } } label: { Label("Remove", systemImage: "trash") }
+                    if l.overridden && !l.key.hasPrefix("custom:") {
+                        Button { model.editSilently { $0.resetEstimateLine(key: l.key) } } label: { Label("Reset", systemImage: "arrow.counterclockwise") }.tint(.gray)
+                    }
+                }
+                .swipeActions(edge: .leading) {
+                    // Taxed / not taxed, set for this line (wins over the labor setting).
+                    Button { model.editSilently { $0.upsertEstimateLine(key: l.key) { $0.taxable = !l.taxable } } } label: {
+                        if l.taxable { Label("Not taxed", systemImage: "percent") } else { Label("Taxed", systemImage: "percent") }
+                    }
+                    .tint(l.taxable ? Color.orange : Color.blue)
+                }
+        }
+    }
 
     /// How much of the estimate has been invoiced (before tax): Billdu invoices plus the job's own issued invoices
     /// (less credit notes) made on the web.

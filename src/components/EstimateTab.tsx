@@ -82,6 +82,10 @@ const GROUP_NAMES: Record<ComputedLine["group"], string> = {
   custom: msg("Additional charges"),
 };
 
+/** A group's own heading under Material or Labor: not for lines added on the pricing when they are all the part has
+ *  (they sit right under Material or Labor). */
+const groupHeading = (groupsInPart: number, g: ComputedLine["group"]) => !(g === "custom" && groupsInPart === 1);
+
 /** One part of the pricing table (Material or Labor): a heading row with the part's subtotal, then its groups. */
 function PartRows({ id, name, subtotal, children }: { id: string; name: string; subtotal: string; children: React.ReactNode }) {
   return (
@@ -450,7 +454,7 @@ export default function EstimateTab() {
                 </div>
             {part.groups.map(({ g, lines }) => (
               <div key={g} className="px-4 pt-3 pb-1">
-                <div className="section-title pb-1">{t(GROUP_NAMES[g])}</div>
+                {groupHeading(part.groups.length, g) && <div className="section-title pb-1">{t(GROUP_NAMES[g])}</div>}
                 {lines.map((l) => (
                   <div key={l.key} className={`py-2.5 ${l.included ? "" : "text-slate-400"}`}>
                     <div className="flex items-center gap-2">
@@ -514,11 +518,13 @@ export default function EstimateTab() {
                 <PartRows key={part.id} id={part.id} name={part.name} subtotal={formatMoney(part.subtotal, cur)}>
               {part.groups.map(({ g, lines }) => (
                 <tbody key={g}>
-                  <tr>
-                    <td colSpan={8} className="px-3 pt-4 pb-1.5 text-[11px] font-semibold text-slate-400">
-                      {t(GROUP_NAMES[g])}
-                    </td>
-                  </tr>
+                  {groupHeading(part.groups.length, g) && (
+                    <tr>
+                      <td colSpan={8} className="px-3 pt-4 pb-1.5 text-[11px] font-semibold text-slate-400">
+                        {t(GROUP_NAMES[g])}
+                      </td>
+                    </tr>
+                  )}
                   {lines.map((l) => (
                     <tr key={l.key} className={`group border-t border-slate-100 ${l.included ? "" : "text-slate-400"}`}>
                       <td className="px-3 py-1 text-center">
