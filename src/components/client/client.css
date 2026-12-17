@@ -519,6 +519,23 @@ body:has(.cp) {
   font-weight: 800;
   letter-spacing: -0.02em;
 }
+/* "By category" right above the subtotal: what each part of the job comes to. */
+.cp-totals .cp-bycat-h {
+  padding-top: 0;
+  color: var(--cp-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.cp-totals .cp-bycat-h dt {
+  color: inherit;
+}
+.cp-totals .cp-bycat-end {
+  margin-bottom: 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--cp-rule);
+}
 
 /* Optional items: big tick rows. */
 .cp-options {

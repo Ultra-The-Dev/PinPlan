@@ -3,6 +3,7 @@
 // Load with `renderDocPdf` (dynamic import keeps it out of SSR and the first page load).
 import { changeTermsOf, clientPayLabel, shownPayment } from "@/lib/clientApproval";
 import { docBrand } from "@/lib/brandDefaults";
+import { docCategoryTotals } from "@/lib/categorySummary";
 import { Document, Image, Page, StyleSheet, Text, View, pdf } from "@react-pdf/renderer";
 import { docRows, formatDocDate, formatDocMoney, lineAmounts, subtotalLabel, type DocSnapshot } from "@/lib/documents";
 import type { DocLive } from "./DocView";
@@ -67,6 +68,7 @@ export function DocPdfDocument({ snap, live, payLink, signature }: DocPdfProps) 
   const modern = snap.template === "modern";
   const s = styles(compact);
   const brand = docBrand(snap.business.brandColor);
+  const byCategory = docCategoryTotals(snap);
   const money = (n: number) => formatDocMoney(n, snap.currency, snap.locale);
   const date = (d: string | null | undefined) => formatDocDate(d, snap.locale);
   const payment = shownPayment(snap.payment, snap.clientPayMethod);
@@ -200,6 +202,17 @@ export function DocPdfDocument({ snap, live, payLink, signature }: DocPdfProps) 
         </View>
 
         <View style={s.totals} wrap={false}>
+          {byCategory.length > 0 && (
+            <View style={{ marginBottom: 4, paddingBottom: 4, borderBottomWidth: 0.5, borderBottomColor: "#cbd5e1" }}>
+              <Text style={{ fontSize: 7.5, fontFamily: "Helvetica-Bold", letterSpacing: 0.6, color: INK, marginBottom: 2 }}>BY CATEGORY</Text>
+              {byCategory.map((x) => (
+                <View style={s.totalRow} key={x.name}>
+                  <Text style={{ color: MUTED }}>{x.name}</Text>
+                  <Text>{money(x.total)}</Text>
+                </View>
+              ))}
+            </View>
+          )}
           <View style={s.totalRow}>
             <Text style={{ color: MUTED }}>Subtotal</Text>
             <Text>{money(snap.totals.subtotal)}</Text>

@@ -2,6 +2,7 @@
 // Renders a DocSnapshot in one of three looks: classic, modern, compact. No browser APIs: safe to prerender.
 import { clientPayLabel, shownPayment } from "@/lib/clientApproval";
 import { clientTheme } from "@/lib/clientTheme";
+import { docCategoryTotals } from "@/lib/categorySummary";
 import { docRows, formatDocDate, formatDocMoney, lineAmounts, subtotalLabel, type DocSnapshot } from "@/lib/documents";
 import { fmtPct } from "@/lib/percent";
 
@@ -56,6 +57,7 @@ export default function DocView({
   const counted = snap.lines.filter((l) => !l.optional);
   const optional = snap.lines.filter((l) => l.optional && (l.kind ?? "item") === "item");
   const sectionTotal = new Map(snap.sections.map((s) => [s.id, s.total]));
+  const byCategory = docCategoryTotals(snap);
   const showPriceCols = !sections;
   const pad = compact ? "px-5 py-5 sm:px-7" : "px-5 py-7 sm:px-10 sm:py-10";
 
@@ -209,6 +211,16 @@ export default function DocView({
         ) : null}
 
         <div className="mt-5 ml-auto w-full max-w-xs space-y-1 text-sm">
+          {byCategory.length > 0 && (
+            <div data-testid="by-category" className="mb-2 space-y-1 border-b border-slate-200 pb-2">
+              <div className="text-xs font-semibold tracking-wide uppercase" style={{ color: ink }}>
+                By category
+              </div>
+              {byCategory.map((x) => (
+                <Row key={x.name} label={x.name} value={money(x.total)} />
+              ))}
+            </div>
+          )}
           <Row label="Subtotal" value={money(snap.totals.subtotal)} />
           {snap.totals.discountTotal ? <Row label={`Discount${snap.discount?.type === "pct" ? ` (${pctText(snap.discount.value)})` : ""}`} value={`−${money(snap.totals.discountTotal)}`} /> : null}
           {snap.fees.map((f) => (

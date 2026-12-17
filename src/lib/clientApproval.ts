@@ -10,7 +10,6 @@ export const CLIENT_PAY_METHODS: { id: ClientPayMethod; label: string; hint: str
   { id: "check", label: "Check", hint: "Mailed or handed over" },
   { id: "wire", label: "Wire / bank transfer", hint: "Wire or ACH" },
   { id: "cash", label: "Cash", hint: "Paid in person" },
-  { id: "unsure", label: "Not sure yet", hint: "We'll sort it out together" },
 ];
 
 /** The wording the owner approved. A company can change or clear it in Settings › Invoicing. */

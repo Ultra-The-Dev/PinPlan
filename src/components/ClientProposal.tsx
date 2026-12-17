@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { formatMoney } from "@/lib/estimate";
 import { floorLabels, GROUP_LABELS, packClientNote, proposalTotals, sectionTotals, shownGroup, type ClientPin, type ProposalLine } from "@/lib/proposal";
+import { proposalCategoryTotals } from "@/lib/categorySummary";
 import { notifyProposalResponse } from "@/lib/emailClient";
 import { fetchPublicProposal, respondToProposal, type PublicProposal } from "@/lib/proposalCloud";
 import { supabaseConfigured } from "@/lib/supabase";
@@ -167,6 +168,7 @@ export default function ClientProposal() {
   const s = p?.snapshot;
   const totals = useMemo(() => (s ? proposalTotals(s, chosen) : null), [s, chosen]);
   const sections = useMemo(() => (s ? sectionTotals(s.lines, chosen) : null), [s, chosen]);
+  const byCategory = useMemo(() => (s ? proposalCategoryTotals(s.lines, chosen) : []), [s, chosen]);
 
   if (!token || !supabaseConfigured || p === null)
     return <ClientNotice title="This link isn't available" body="It may have been withdrawn or replaced by an updated quote. Please contact the company that sent it." />;
@@ -487,6 +489,19 @@ export default function ClientProposal() {
               )}
 
               <dl className="cp-totals">
+                {byCategory.length > 0 && (
+                  <>
+                    <div className="cp-bycat-h" data-testid="by-category">
+                      <dt>By category</dt>
+                    </div>
+                    {byCategory.map((c, i) => (
+                      <div key={c.name} className={i === byCategory.length - 1 ? "cp-bycat-end" : undefined}>
+                        <dt>{c.name}</dt>
+                        <dd>{formatMoney(c.total, cur)}</dd>
+                      </div>
+                    ))}
+                  </>
+                )}
                 <div>
                   <dt>Subtotal</dt>
                   <dd>{formatMoney(totals.subtotal, cur)}</dd>

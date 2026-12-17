@@ -31,6 +31,16 @@ final class ProposalTests: XCTestCase {
         XCTAssertNotNil((json["lines"] as? [[String: Any]])?.first?["unitPrice"])
         XCTAssertEqual(Proposals.url(base: "pinplan.vercel.app/", token: "abc"), "https://pinplan.vercel.app/p?t=abc")
         XCTAssertGreaterThanOrEqual(Proposals.newToken().count, 22)
+        // "By category": each line carries its category (the WAP is Network, the speaker Audio).
+        XCTAssertEqual(s.lines.first { $0.key.contains("wap") }?.category, "Network")
+        XCTAssertEqual(s.lines.first { $0.optional }?.category, "Audio")
+    }
+
+    func testCategoryFromText() {
+        XCTAssertEqual(CategorySummary.categoryFromText("Ring cameras (labor): Install"), "Ring cameras")
+        XCTAssertEqual(CategorySummary.categoryFromText("Central vac — labor: rough-in"), "Central vac")
+        XCTAssertNil(CategorySummary.categoryFromText("Central vacuum package"))
+        XCTAssertNil(CategorySummary.categoryFromText(": nothing"))
     }
 }
 

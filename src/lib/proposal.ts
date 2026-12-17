@@ -1,5 +1,6 @@
 // Client proposals: a frozen snapshot of the estimate (plus marked-up plan images) that a client opens by link,
 // picks optional items, signs and accepts. The same JSON is written by the iPad app (Proposal.swift).
+import { estimateLineCategory } from "./categorySummary";
 import { DEFAULT_CHANGE_TERMS } from "./clientApproval";
 import type { Estimate, ComputedLine } from "./estimate";
 import type { LegendItem } from "./legend";
@@ -23,6 +24,9 @@ export interface ProposalLine {
   taxable?: false;
   /** An added charge that is labor. */
   labor?: true;
+  /** What the line is summed under in "By category" above the total (cameras, network, pre-wire…). Missing on
+   *  proposals sent before it existed (no summary then). */
+  category?: string;
 }
 
 export interface ProposalSnapshot {
@@ -140,6 +144,7 @@ export function buildSnapshot(input: {
       included: l.optional && l.included,
       ...(l.taxable === false ? { taxable: false as const } : {}),
       ...(l.group === "custom" && l.labor ? { labor: true as const } : {}),
+      category: estimateLineCategory(l, input.catalog),
     }));
   const valid = input.validDays ? new Date(now.getTime() + input.validDays * 86400000).toISOString().slice(0, 10) : null;
   return {

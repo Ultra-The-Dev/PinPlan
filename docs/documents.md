@@ -246,11 +246,16 @@ RPCs (security definer, `anon` + `authenticated`):
 
 ### Accept and sign (both `/d` quotes and `/p` proposals)
 
-- The client picks how they'll pay (`PayMethodPicker`; Zelle, check, wire / bank transfer, cash, "Not sure yet"),
+- The client must pick how they'll pay the deposit (`PayMethodPicker`; Zelle, check, wire / bank transfer, cash; the
+  old "Not sure yet" choice is gone, but answers that already have it still read fine),
   reads the **changes disclaimer** (`DocumentSettings.changeTerms`; empty string = none, unset = `DEFAULT_CHANGE_TERMS`),
   types their name, signs (drawn, or "Type your name instead") and ticks the box. Settings → Documents has the
   disclaimer text and "Ask how they'll pay when they approve" (`askPaymentMethod`, default on). Neither is in
   `snapshotHash`, so changing them does not flag old links as stale.
+- **By category** (`src/lib/categorySummary.ts`): right above the subtotal, what each part of the job comes to,
+  material and labor together, before tax. Proposals store each line's `category` (catalog category; cable and pulling
+  under Pre-wire & cabling; added charges by the words before a colon). Quotes use their section headings, else the
+  words before a colon; none when the quote already shows one price per section or there's only one category.
 - After approving, the page shows the chosen method and how to pay (only that method's details, `shownPayment`), and
   the PDF button gives the signed copy (signature, name, time, payment method).
 - **Draft deposit invoice** (`useAutoDepositInvoice`, run from the Money tab): an accepted quote answered on or after
