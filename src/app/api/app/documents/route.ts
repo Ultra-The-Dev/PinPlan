@@ -17,8 +17,6 @@ import type { McpContext } from "@/lib/server/mcp/context";
 import { McpData, ToolError } from "@/lib/server/mcp/data";
 import { anonKey, bearer, supabaseUrl } from "@/lib/server/supabaseAdmin";
 
-export const dynamic = "force-dynamic";
-
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 const perUser = rateLimiter(60 * 60 * 1000, 600);
 const STATUS: Record<string, number> = { not_found: 404, no_access: 403, office_only: 403, read_only: 423, invalid: 409, upstream: 502 };
