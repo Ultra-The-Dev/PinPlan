@@ -5,6 +5,8 @@ import PinPlanCore
 
 @main
 struct PinPlanApp: App {
+    /// Phone banners (PushNotifications.swift): the device token and tapped banners come in here.
+    @UIApplicationDelegateAdaptor(PushDelegate.self) private var pushDelegate
     @State private var app = AppModel()
     @Environment(\.scenePhase) private var scenePhase
     /// "Restored 2 jobs", shown once the confirmation sheet has gone (an alert can't open while it closes).

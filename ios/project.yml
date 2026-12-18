@@ -40,6 +40,9 @@ targets:
       path: PinPlan/PinPlan.entitlements
       properties:
         com.apple.developer.default-data-protection: NSFileProtectionCompleteUnlessOpen
+        # Phone banners when a client answers a quote (Services/PushNotifications.swift). "development" here; the App
+        # Store / TestFlight export signs it as production.
+        aps-environment: development
     info:
       path: PinPlan/Info.plist
       properties:

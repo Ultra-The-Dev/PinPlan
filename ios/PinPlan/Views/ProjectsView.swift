@@ -17,6 +17,9 @@ struct ProjectsView: View {
     @State private var showTasks = ProjectsView.launchFlag("--tasks")
     @State private var showRestore = false
     @State private var showTeam = false
+    /// The bell (office only): clients' answers to quotes (PushNotifications.swift).
+    @State private var bell: [AppNotification] = []
+    @State private var showBell = false
     @State private var path: [String] = []
     @State private var message: String?
     @State private var toDelete: ProjectBundle?
@@ -50,6 +53,20 @@ struct ProjectsView: View {
             Text("All").tag(ProjectStatus?.none)
             ForEach(ProjectStatus.allCases, id: \.self) { s in Text(s.title).tag(Optional(s)) }
         }
+    }
+
+    private func loadBell() async {
+        guard office, app.cloud.signedIn else { return }
+        bell = await app.cloud.notifications()
+    }
+
+    /// Looked at: everything shown counts as read.
+    private func markBellRead() {
+        let ids = bell.filter { $0.readAt == nil }.map(\.id)
+        guard !ids.isEmpty else { return }
+        let now = isoNow()
+        bell = bell.map { var n = $0; if n.readAt == nil { n.readAt = now }; return n }
+        Task { await app.cloud.markNotificationsRead(ids) }
     }
 
     private func openDemo() {
@@ -183,6 +200,14 @@ struct ProjectsView: View {
                     }
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
+                    if office && app.cloud.signedIn {
+                        let unread = bell.filter { $0.readAt == nil }.count
+                        Button { showBell = true } label: {
+                            Label(unread > 0 ? String(localized: "Notifications (\(unread) new)") : String(localized: "Notifications"),
+                                  systemImage: unread > 0 ? "bell.badge.fill" : "bell")
+                        }
+                        .accessibilityIdentifier("jobs-notifications")
+                    }
                     Menu {
                         if office { Button { showRestore = true } label: { Label("Restore backup…", systemImage: "square.and.arrow.down") } }
                         Button(action: openDemo) { Label("Create demo job", systemImage: "wand.and.stars") }
@@ -212,6 +237,26 @@ struct ProjectsView: View {
             .sheet(isPresented: $showProducts) { NavigationStack { ProductLibraryView() } }
             .sheet(isPresented: $showTeam) { TeamSheet() }
             .sheet(isPresented: $showTutorials) { NavigationStack { TutorialsView(asSheet: true) } }
+            .sheet(isPresented: $showBell, onDismiss: markBellRead) {
+                NavigationStack { NotificationsView(items: bell) { id in path = [id] } }
+            }
+            // Signed in as the office: phone banners for clients' answers, and the bell's list.
+            .task(id: "\(office)-\(app.cloud.session?.userId ?? "")") {
+                guard office, app.cloud.signedIn else { bell = []; return }
+                let cloud = app.cloud
+                PushRouter.shared.onToken = { hex in Task { await cloud.registerPush(deviceToken: hex) } }
+                if let saved = PushDelegate.savedToken { await cloud.registerPush(deviceToken: saved) }
+                await PushRouter.shared.enable()
+                await loadBell()
+            }
+            .onChange(of: PushRouter.shared.changed) { _, _ in Task { await loadBell() } }
+            .onChange(of: PushRouter.shared.openJob) { _, job in
+                guard let job else { return }
+                PushRouter.shared.openJob = nil
+                showBell = false
+                if app.projects.contains(where: { $0.project.id == job }) { path = [job] }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in Task { await loadBell() } }
             .sheet(item: $welcome) { w in
                 TutorialWelcomeView(page: w.page, onStart: {
                     welcome = nil

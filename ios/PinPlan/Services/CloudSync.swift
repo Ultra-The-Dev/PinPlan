@@ -559,7 +559,10 @@ final class CloudSync {
     /// app keeps on this device (`AppModel.wipeLocalData`); otherwise the jobs stay on the device, hidden until the
     /// same account signs in again.
     func signOut(removeData: Bool) async {
-        if let client, let s = session { await revoke(s, client: client) }
+        if let client, let s = session {
+            await unregisterPush(client: client, session: s)
+            await revoke(s, client: client)
+        }
         if removeData, let app {
             app.wipeLocalData()   // also ends the session here (wipeForAccountDeletion)
         } else {
@@ -570,7 +573,12 @@ final class CloudSync {
     /// Sign out without asking (a different cloud project or server was chosen): revoke in the background, keep the
     /// jobs hidden for this account.
     func signOutKeepingData() {
-        if let client, let s = session { Task { await self.revoke(s, client: client) } }
+        if let client, let s = session {
+            Task {
+                await self.unregisterPush(client: client, session: s)
+                await self.revoke(s, client: client)
+            }
+        }
         endSession(lockJobs: true)
     }
 
@@ -950,6 +958,35 @@ final class CloudSync {
             }
             throw error
         }
+    }
+
+    // MARK: notifications (a client answered a quote; written by the server)
+
+    /// The signed-in person's newest notifications (row security: their own only). Empty when offline or not set up.
+    func notifications() async -> [AppNotification] {
+        guard let client, session != nil, let tok = try? await token() else { return [] }
+        let q = "select=id,project_id,kind,ref,params,read_at,created_at&order=created_at.desc&limit=30"
+        guard let data = try? await client.select("notifications", query: q, token: tok) else { return [] }
+        return AppNotification.decode(data)
+    }
+
+    func markNotificationsRead(_ ids: [String]) async {
+        guard let client, !ids.isEmpty, session != nil, let tok = try? await token() else { return }
+        let list = ids.filter { $0.allSatisfy { $0.isHexDigit || $0 == "-" } }.joined(separator: ",")
+        guard !list.isEmpty else { return }
+        _ = try? await client.updateCounting("notifications", filter: "id=in.(\(list))&read_at=is.null", values: ["read_at": isoNow()], select: "id", token: tok)
+    }
+
+    /// Phone banners go to this device for the signed-in account.
+    func registerPush(deviceToken: String) async {
+        guard let client, session != nil, let tok = try? await token() else { return }
+        _ = try? await client.rpc("register_push_device", params: ["p_token": deviceToken, "p_environment": PushRouter.sandbox ? "sandbox" : "production"], token: tok)
+    }
+
+    /// Signing out: no more banners for this account here (before the session ends, while it can still ask).
+    private func unregisterPush(client: SupabaseClient, session s: SupabaseClient.Session) async {
+        guard let device = PushDelegate.savedToken else { return }
+        _ = try? await client.rpc("unregister_push_device", params: ["p_token": device], token: s.accessToken)
     }
 
     func withdrawProposal(_ id: String) async throws {
