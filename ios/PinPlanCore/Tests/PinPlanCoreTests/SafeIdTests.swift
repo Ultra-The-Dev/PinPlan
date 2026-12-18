@@ -14,10 +14,10 @@ final class SafeIdTests: XCTestCase {
     /// Rows the server makes when a client approves (src/lib/server/approvals.ts, useSignedCopy): the approved quote
     /// from a proposal link, its deposit draft and the signed copy in the job's files are taken by the sync.
     func testApprovalRowsAreTaken() {
-        let token = "abcdefghijkmnpqrstuvwxmj1z"
-        XCTAssertTrue(SyncMap.isSafeRow(.salesDocs, ["id": "quote-from-\(token)", "project_id": "job-1"]))
-        XCTAssertTrue(SyncMap.isSafeRow(.salesDocs, ["id": "deposit-quote-from-\(token)", "project_id": "job-1"]))
-        XCTAssertTrue(SyncMap.isSafeRow(.documents, ["id": "signed-quote-from-\(token)", "project_id": "job-1"]))
+        let link = String(repeating: "x", count: 26)
+        XCTAssertTrue(SyncMap.isSafeRow(.salesDocs, ["id": "quote-from-\(link)", "project_id": "job-1"]))
+        XCTAssertTrue(SyncMap.isSafeRow(.salesDocs, ["id": "deposit-quote-from-\(link)", "project_id": "job-1"]))
+        XCTAssertTrue(SyncMap.isSafeRow(.documents, ["id": "signed-quote-from-\(link)", "project_id": "job-1"]))
         XCTAssertTrue(SyncMap.isSafeRow(.documents, ["id": "signed-deposit-q1", "project_id": "job-1"]))
     }
 
