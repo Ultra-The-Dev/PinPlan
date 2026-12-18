@@ -692,6 +692,17 @@ const dict: Dictionary = {
   "None yet.": "Ninguna todavía.",
   "Allowed {date}": "Permitido el {date}",
   "Remove access": "Quitar acceso",
+  "Notifications": "Notificaciones",
+  "Mark all read": "Marcar todo como leído",
+  "When a client approves or declines a quote, you'll see it here.": "Cuando un cliente apruebe o rechace un presupuesto, lo verás aquí.",
+  "{n} new notification": {"one": "{n} notificación nueva", "other": "{n} notificaciones nuevas"},
+  "the quote": "el presupuesto",
+  "{who} declined {what}": "{who} rechazó {what}",
+  "{who} approved {what}": "{who} aprobó {what}",
+  "Open the job to follow up.": "Abre el trabajo para darle seguimiento.",
+  "Paying by {method}": "Paga con {method}",
+  "Job approved · deposit invoice drafted to check and send": "Trabajo aprobado · factura de anticipo en borrador para revisar y enviar",
+  "Job approved": "Trabajo aprobado",
 };
 
 export default dict;

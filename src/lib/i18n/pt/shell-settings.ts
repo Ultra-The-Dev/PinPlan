@@ -692,6 +692,17 @@ const shellSettings: Dictionary = {
   "None yet.": "Nenhum ainda.",
   "Allowed {date}": "Permitido em {date}",
   "Remove access": "Remover acesso",
+  "Notifications": "Notificações",
+  "Mark all read": "Marcar tudo como lido",
+  "When a client approves or declines a quote, you'll see it here.": "Quando um cliente aprovar ou recusar um orçamento, você verá aqui.",
+  "{n} new notification": {"one": "{n} notificação nova", "other": "{n} notificações novas"},
+  "the quote": "o orçamento",
+  "{who} declined {what}": "{who} recusou {what}",
+  "{who} approved {what}": "{who} aprovou {what}",
+  "Open the job to follow up.": "Abra o trabalho para dar seguimento.",
+  "Paying by {method}": "Pagamento via {method}",
+  "Job approved · deposit invoice drafted to check and send": "Trabalho aprovado · fatura de sinal em rascunho para revisar e enviar",
+  "Job approved": "Trabalho aprovado",
 };
 
 export default shellSettings;

@@ -4,6 +4,7 @@
 import { createHash } from "node:crypto";
 import { documentUrl, type DocSnapshot } from "@/lib/documents";
 import { clientApprovedCopyEmail, documentResponseEmail } from "@/lib/emailTemplates";
+import { documentIdForLink, processDocument } from "@/lib/server/approvals";
 import { logNotification } from "@/lib/server/sendGuard";
 import { appOrigin, clientIpKey, emailConfigured, rateLimiter, sendEmail, validEmail } from "@/lib/server/email";
 import { readJsonLimited } from "@/lib/server/readBody";
@@ -42,8 +43,23 @@ export async function POST(req: Request) {
   const body = read.value && typeof read.value === "object" ? read.value : {};
   const token = typeof body.token === "string" ? body.token.trim() : "";
   if (!TOKEN_RE.test(token)) return Response.json({ ok: false }, { status: 400 });
-  if (!emailConfigured() || !serviceConfigured()) return nothing();
+  if (!serviceConfigured()) return nothing();
   if (perIp.limited(clientIpKey(req)) || perToken.limited(token)) return Response.json({ ok: false }, { status: 429 });
+  // The follow-up (approved quote, deposit draft, job approved, the office told in the apps) runs alongside the
+  // email: it doesn't need email set up, and it runs once however often this is called (approvals.ts). Any
+  // failure is finished by the scheduled backstop.
+  const followUp = documentIdForLink(token).then((id) => (id ? processDocument(id) : null)).catch(() => null);
+  try {
+    return await answerEmail(req, token);
+  } finally {
+    await followUp;
+  }
+}
+
+/** The email to the office (and the client's signed copy), once per answer. */
+async function answerEmail(req: Request, token: string): Promise<Response> {
+  // Quietly send no email until email is set up.
+  if (!emailConfigured()) return nothing();
   // Links in the email need the site address (PINPLAN_APP_URL in production): without it, don't claim or send.
   const origin = appOrigin(req);
   if (!origin) {

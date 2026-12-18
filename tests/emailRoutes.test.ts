@@ -2,6 +2,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/server", () => ({ connection: async () => undefined }));
+// The follow-up to a client's answer (approved quote, deposit draft, bell) has its own tests (approvals.test.ts).
+const approvals = vi.hoisted(() => ({ proposals: [] as string[], docs: [] as string[] }));
+vi.mock("@/lib/server/approvals", () => ({
+  processProposal: async (id: string) => {
+    approvals.proposals.push(id);
+    return { status: "skipped" };
+  },
+  processDocument: async (id: string) => {
+    approvals.docs.push(id);
+    return { status: "skipped" };
+  },
+  documentIdForLink: async () => "doc-1",
+}));
 
 const SB = "https://sb.example.co";
 const RESEND = "https://api.resend.com/emails";
@@ -305,9 +318,12 @@ describe("POST /api/notify/proposal-response", () => {
     vi.resetModules();
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-key");
     vi.stubEnv("RESEND_API_KEY", "");
+    approvals.proposals = [];
     ({ POST } = await import("@/app/api/notify/proposal-response/route"));
     expect((await POST(req({ token: TOKEN }))).status).toBe(204);
     expect(calls).toHaveLength(0);
+    // Without email the approval is still followed up (the job, the deposit draft, the bell).
+    expect(approvals.proposals).toEqual([TOKEN]);
   });
 
   it("rejects a malformed token without looking anything up", async () => {

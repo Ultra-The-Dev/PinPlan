@@ -678,6 +678,17 @@ const shellSettings: Dictionary = {
   "None yet.": "Chưa có.",
   "Allowed {date}": "Cho phép ngày {date}",
   "Remove access": "Gỡ quyền truy cập",
+  "Notifications": "Thông báo",
+  "Mark all read": "Đánh dấu tất cả đã đọc",
+  "When a client approves or declines a quote, you'll see it here.": "Khi khách hàng duyệt hoặc từ chối báo giá, bạn sẽ thấy ở đây.",
+  "{n} new notification": {"other": "{n} thông báo mới"},
+  "the quote": "báo giá",
+  "{who} declined {what}": "{who} đã từ chối {what}",
+  "{who} approved {what}": "{who} đã duyệt {what}",
+  "Open the job to follow up.": "Mở công việc để liên hệ tiếp.",
+  "Paying by {method}": "Thanh toán bằng {method}",
+  "Job approved · deposit invoice drafted to check and send": "Công việc đã duyệt · hóa đơn đặt cọc nháp chờ kiểm tra và gửi",
+  "Job approved": "Công việc đã duyệt",
 };
 
 export default shellSettings;

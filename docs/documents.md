@@ -271,12 +271,39 @@ summary under a white cover (`Cover plain`) instead of the brand band. Grouping:
   when the quote already shows one price per section, or with only one category. Proposals sent before this show none.
 - After approving, the page shows the chosen method and how to pay (only that method's details, `shownPayment`), and
   the PDF button gives the signed copy (signature, name, time, payment method).
-- **Draft deposit invoice** (`useAutoDepositInvoice`, run from the Money tab): an accepted quote answered on or after
+- **Draft deposit invoice** (`autoDepositFor` in `src/lib/autoDeposit.ts`): an accepted quote answered on or after
   `AUTO_DEPOSIT_SINCE` with a deposit and no invoices yet gets a draft deposit invoice `deposit-<quoteId>` (never
-  sent; the office checks and sends it). It is made once; deleting it does not bring it back.
+  sent; the office checks and sends it). It is made once; deleting it does not bring it back. The server makes it
+  (below); the web's Money tab (`useAutoDepositInvoice`) still makes the same one if it gets there first.
 - **Emails**: the office email shows "Paying by"; once it is sent, the client gets a signed-copy email
   (`clientApprovedCopyEmail`) when the snapshot has their email and the company has a business email (reply-to).
 - Approved quotes show "Send to Billdu", which opens Money › Pricing at the Billdu section.
+
+### When a client answers (server: `src/lib/server/approvals.ts`, migration `20261218001000_approval_flow.sql`)
+
+The client page calls `/api/notify/proposal-response` or `/api/notify/document-response` right after the answer; a
+backstop (`/api/cron/approvals`, every 10 minutes from the Worker's cron) finishes any answer that wasn't. For an
+answer on or after `AUTO_DEPOSIT_SINCE`, once (`approval_processed_at`, stamped last and only by the server):
+
+1. a `/p` proposal becomes the job's approved quote `quote-from-<token>` (`quoteFromProposal`: the frozen lines, the
+   signature, the payment method), unless the office already handled it by hand (`approvalNeedsQuote`);
+2. the draft deposit invoice (above), from the deposit on the quote the client signed;
+3. the job goes from `estimate` to `approved`, and the options the client picked are switched on;
+4. a `notifications` row for the company owner and the team's owners and admins (`office_recipients`), shown by the
+   bell (web `NotificationBell`, iOS `NotificationsView`), and a phone banner (`src/lib/server/apns.ts`; needs
+   `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_KEY_P8`; iOS registers through `register_push_device`). Rows hold values
+   (`params`), never sentences: each app words them in its language, and banners use `loc-key`s from
+   `ios/PinPlan/Localizable.xcstrings`.
+
+Declines only do step 4. Every write is an insert that ignores rows already there, so a draft the office edited or
+deleted is never touched, and a rerun sends no second banner. A company whose subscription lapsed gets step 4 only.
+The email to the office and the client's signed copy are unchanged (they still need email set up; the steps above
+don't).
+
+**Signed copy on file**: when an office browser opens the job's Money tab, `useSignedCopy` files the signed quote PDF
+in the job's Files (`job_documents` id `signed-<quoteId>`, "Signed quote Q-0012 — Client — 2026-12-18.pdf"), once.
+PDFs are drawn in the browser (react-pdf on the Worker hasn't been tried), so until an office browser opens the job,
+the signed quote is in Money (with the signature) but not yet in Files; the iPad app doesn't file it itself.
 
 Office RPCs (`authenticated`): `issue_document(p_id) → number`, `document_numbering()`, `set_document_next_number`.
 

@@ -115,6 +115,9 @@ jobs:
           S_XERO_CLIENT_SECRET: ${{ secrets.XERO_CLIENT_SECRET }}
           S_BILLDU_API_KEY: ${{ secrets.BILLDU_API_KEY }}
           S_BILLDU_API_SECRET: ${{ secrets.BILLDU_API_SECRET }}
+          S_APNS_KEY_ID: ${{ secrets.APNS_KEY_ID }}
+          S_APNS_TEAM_ID: ${{ secrets.APNS_TEAM_ID }}
+          S_APNS_KEY_P8: ${{ secrets.APNS_KEY_P8 }}
         run: |
           umask 077
           node -e '

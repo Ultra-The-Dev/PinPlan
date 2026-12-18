@@ -678,6 +678,17 @@ const dict: Dictionary = {
   "None yet.": "暂无。",
   "Allowed {date}": "于 {date} 授权",
   "Remove access": "移除访问权限",
+  "Notifications": "通知",
+  "Mark all read": "全部标为已读",
+  "When a client approves or declines a quote, you'll see it here.": "客户批准或拒绝报价时，会显示在这里。",
+  "{n} new notification": {"other": "{n} 条新通知"},
+  "the quote": "报价",
+  "{who} declined {what}": "{who} 拒绝了 {what}",
+  "{who} approved {what}": "{who} 批准了 {what}",
+  "Open the job to follow up.": "打开工单进行跟进。",
+  "Paying by {method}": "付款方式：{method}",
+  "Job approved · deposit invoice drafted to check and send": "工单已批准 · 定金发票草稿待检查和发送",
+  "Job approved": "工单已批准",
 };
 
 export default dict;

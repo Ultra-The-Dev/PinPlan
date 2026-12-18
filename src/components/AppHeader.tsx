@@ -10,6 +10,7 @@ import { tourAnchor, type TourAnchorId } from "@/lib/tour/anchors";
 import AccountMenu from "./AccountMenu";
 import BillingBanner from "./BillingBanner";
 import { LogoMark } from "./marketing/Wordmark";
+import NotificationBell from "./NotificationBell";
 import SyncBadge from "./SyncBadge";
 
 export function Logo({ compact }: { compact?: boolean }) {
@@ -64,6 +65,7 @@ export default function AppHeader({ children }: { children?: React.ReactNode }) 
         })}
       </nav>
       <SyncBadge />
+      <NotificationBell />
       <AccountMenu />
     </header>
     <BillingBanner />

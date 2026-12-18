@@ -48,7 +48,9 @@ describe("schema version", () => {
     expect(schemaStatus("20261126001000_audit_hardening")).toBe("behind");
     // Tax per estimate line (labor untaxed) needs estimate_lines.taxable / labor.
     expect(schemaStatus("20261207001000_photo_videos")).toBe("behind");
-    expect(REQUIRED_SCHEMA_VERSION).toBe("20261217002000_client_payment_method");
+    // Clients' answers followed up on the server (notifications, push devices, processed stamps).
+    expect(schemaStatus("20261217002000_client_payment_method")).toBe("behind");
+    expect(REQUIRED_SCHEMA_VERSION).toBe("20261218001000_approval_flow");
     expect(schemaStatus(null)).toBe("behind"); // function missing: migration not run
     expect(schemaStatus(undefined)).toBe("unknown");
     expect(schemaStatus([])).toBe("unknown");

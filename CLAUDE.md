@@ -29,6 +29,8 @@ Full spec: `PLAN.md`. See also `AGENTS.md` (Next.js 16 — read `node_modules/ne
   and `src/app/api/scan` (Claude vision). Secrets never go to the browser.
 - Quotes / invoices / credit notes (Dexie `salesDocs`, `salesPayments`; `src/lib/documents.ts`, `src/components/documents/`):
   data model, numbering (given by the database when issued) and RPCs in `docs/documents.md`. Office only, like the estimate.
+  A client's approval is followed up on the server (`src/lib/server/approvals.ts`: approved quote, draft deposit invoice,
+  job approved, `notifications` bell + APNs banners), right away and by a 10-minute cron backstop.
 - **Navigation** (`docs/navigation.md`): job tabs Overview · Plan · Takeoff · Tasks · Photos · Money (office) · Field;
   phones get Plan · Tasks · Photos · Money (technicians: Field) · More. The plan is for devices: task pins and photo
   badges are Layers switches, off by default; no task creation on the plan; the device card links to its photos and

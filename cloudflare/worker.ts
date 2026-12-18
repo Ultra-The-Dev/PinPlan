@@ -8,6 +8,9 @@ interface Env {
   PINPLAN_APP_URL?: string;
 }
 
+/** Must match the first entry of "triggers.crons" in wrangler.jsonc. */
+const APPROVALS_CRON = "*/10 * * * *";
+
 /**
  * A ceiling for every /api/* request body, checked on the declared Content-Length before Next.js runs. The largest
  * legitimate body (photos for the AI daily summary, base64) is well under it. Routes open to the public read their
@@ -29,16 +32,18 @@ export default {
     return handler.fetch(request, env, ctx);
   },
 
-  async scheduled(_event: unknown, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) {
+  async scheduled(event: { cron?: string }, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) {
+    // Two schedules (wrangler.jsonc): clients' answers every 10 minutes, billing reminders once a day.
+    const job = event?.cron === APPROVALS_CRON ? "approvals" : "billing-reminders";
     if (!env.CRON_SECRET) {
-      console.warn("[cron] CRON_SECRET is not set: billing reminders skipped");
+      console.warn(`[cron] CRON_SECRET is not set: ${job} skipped`);
       return;
     }
     const base = (env.PINPLAN_APP_URL || "https://localhost").replace(/\/+$/, "");
-    const request = new Request(`${base}/api/cron/billing-reminders`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } });
+    const request = new Request(`${base}/api/cron/${job}`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } });
     ctx.waitUntil(
       handler.fetch(request, env, ctx).then(async (r: Response) => {
-        if (!r.ok) console.error("[cron] billing reminders failed", r.status, (await r.text()).slice(0, 300));
+        if (!r.ok) console.error(`[cron] ${job} failed`, r.status, (await r.text()).slice(0, 300));
       }),
     );
   },

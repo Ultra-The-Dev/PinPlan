@@ -4,25 +4,15 @@
 // and sends it. Once per quote (a fixed id, and never again after someone deletes it or bills the quote another way).
 // Runs in MoneyTab (office only).
 import { useEffect, useRef } from "react";
-import { AUTO_DEPOSIT_SINCE, autoDepositId } from "@/lib/clientApproval";
+import { autoDepositFor } from "@/lib/autoDeposit";
 import { db, nowIso } from "@/lib/db";
 import { saveDoc } from "@/lib/docActions";
-import { documentTotals, invoiceFromQuote, invoicesFromQuote, today } from "@/lib/documents";
+import { today } from "@/lib/documents";
 import { t } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import type { DocumentSettings, SalesDoc } from "@/lib/types";
 
-/** The deposit invoice to draft for this quote, or null (not client-approved since the feature, no deposit, already billed). */
-export function autoDepositFor(quote: SalesDoc, all: SalesDoc[], input: { now: string; day: string; settings: DocumentSettings }): SalesDoc | null {
-  if (quote.kind !== "quote" || quote.deleted || quote.status !== "accepted") return null;
-  const answered = quote.respondedAt ?? quote.options?.approval?.respondedAt ?? null;
-  if (!answered || answered < AUTO_DEPOSIT_SINCE) return null;
-  if (invoicesFromQuote(quote.id, all).length) return null;
-  const deposit = documentTotals(quote).deposit ?? 0;
-  if (!(deposit > 0) || !quote.deposit) return null;
-  const how = quote.deposit.type === "pct" ? { mode: "deposit" as const, pct: quote.deposit.value } : { mode: "amount" as const, amount: deposit };
-  return invoiceFromQuote(quote, how, { id: autoDepositId(quote.id), ...input, prior: [] });
-}
+export { autoDepositFor };
 
 export function useAutoDepositInvoice(docs: SalesDoc[] | null, ds: DocumentSettings) {
   const tried = useRef(new Set<string>());
