@@ -962,6 +962,7 @@ const dict: Dictionary = {
   "The quote is approved with today's date and time and the job moves to Approved. Nothing is sent to the client.": "Báo giá được duyệt với ngày giờ hôm nay và công việc chuyển sang Đã duyệt. Không gửi gì cho khách.",
   "(marked by the office {when})": "(văn phòng đánh dấu {when})",
   "Recorded {when}": "Ghi lúc {when}",
+  "Installed and fully paid": "Đã lắp đặt và thanh toán đủ",
 };
 
 export default dict;

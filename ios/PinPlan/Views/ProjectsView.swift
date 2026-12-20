@@ -383,12 +383,14 @@ private struct EmptyProjects: View {
 
 struct StatusChip: View {
     let status: ProjectStatus
+    /// Installed and fully paid (JobStage): shown as Complete.
+    var complete = false
     var body: some View {
         // Approved is teal (brand); quoting is amber, installed is pencil grey (reads in light and dark).
         let tint: Color = status == .estimate ? Color.orange : status == .approved ? Color.approved : Color.pencil
         HStack(spacing: 5) {
-            Circle().fill(tint).frame(width: 7, height: 7)
-            Text(status.title).font(.caption.weight(.medium)).foregroundStyle(.primary)
+            if complete { Image(systemName: "checkmark.circle.fill").font(.caption2).foregroundStyle(tint) } else { Circle().fill(tint).frame(width: 7, height: 7) }
+            Text(complete ? tr("Complete", context: "Job status") : status.title).font(.caption.weight(.medium)).foregroundStyle(.primary)
         }
     }
 }
@@ -413,7 +415,7 @@ private struct ProjectCard: View {
                 // A scaled-to-fill picture still catches taps outside its clipped frame (on the next card, or
                 // nowhere): the card itself takes the tap instead.
                 .allowsHitTesting(false)
-                StatusChip(status: p.status).padding(.horizontal, 8).padding(.vertical, 4)
+                StatusChip(status: p.status, complete: JobStage.isComplete(p.status, docs: bundle.salesDocs)).padding(.horizontal, 8).padding(.vertical, 4)
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6, style: .continuous)).padding(10)
             }
             VStack(alignment: .leading, spacing: 4) {

@@ -4,7 +4,9 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useJobDocs } from "@/lib/docActions";
 import { useT } from "@/lib/i18n";
+import { jobStage } from "@/lib/jobStage";
 import { loginHref } from "@/lib/oauthConsent";
 import { useEditor } from "@/lib/store";
 import { useSyncStatus } from "@/lib/sync";
@@ -12,7 +14,7 @@ import { useRole, useTeam } from "@/lib/team";
 import { can } from "@/lib/teamLogic";
 import { JOB_TABS, OFFICE_ONLY_TABS, phoneTabs, resolveJobTab, withParam } from "@/lib/tabRoutes";
 import type { ProjectStatus } from "@/lib/types";
-import { ChevronLeft, FileText } from "lucide-react";
+import { Check, ChevronLeft, FileText } from "lucide-react";
 import AppHeader, { Logo } from "./AppHeader";
 import SyncBadge from "./SyncBadge";
 import { JobTabBar, JobTabStrip } from "./nav/JobTabs";
@@ -66,6 +68,8 @@ export default function ProjectView() {
     if (id && resolved.redirect && mayRedirect) router.replace(`/project?${resolved.query}`);
   }, [id, resolved.redirect, resolved.query, mayRedirect, router]);
   const { loaded, project, load, updateProject, sheets } = useEditor();
+  // Complete: installed and fully paid (jobStage.ts), shown beside the stored status.
+  const { docs: jobDocs } = useJobDocs(project?.id);
 
   useEffect(() => {
     if (!id) return;
@@ -108,6 +112,7 @@ export default function ProjectView() {
   }
 
   const manage = tab === "plan" && view.get("manage") === "1";
+  const stage = jobStage(project.status, jobDocs ?? []);
 
   return (
     <>
@@ -130,7 +135,7 @@ export default function ProjectView() {
             <div className="flex min-w-0 items-center gap-1.5 text-xs text-slate-500 max-sm:text-[11px] max-sm:leading-tight">
               <span className="truncate">{project.clientName || t("No client")}</span>
               {/* Phones: a plain chip (the next step on Overview changes the status); a picker from sm up. */}
-              <span className={`chip shrink-0 px-1 py-0 text-[10px] leading-4 ring-1 sm:hidden ${STATUS_STYLE[project.status]}`}>{t(projectStatusLabel(project.status))}</span>
+              <span className={`chip shrink-0 px-1 py-0 text-[10px] leading-4 ring-1 sm:hidden ${statusChip(stage)}`}>{t(projectStatusLabel(stage))}</span>
             </div>
           </div>
           <select
@@ -139,12 +144,18 @@ export default function ProjectView() {
             onChange={(e) => updateProject({ status: e.target.value as ProjectStatus })}
             aria-label={t("Job status")}
           >
-            {(Object.keys(PROJECT_STATUS_LABEL) as ProjectStatus[]).map((st) => (
+            {/* Only stored statuses: Complete follows from the invoices being paid. */}
+            {(["estimate", "approved", "installed"] as const satisfies readonly ProjectStatus[]).map((st) => (
               <option key={st} value={st}>
                 {t(PROJECT_STATUS_LABEL[st])}
               </option>
             ))}
           </select>
+          {stage === "complete" && (
+            <span className={`chip hidden shrink-0 sm:inline-flex ${statusChip("complete")}`} title={t("Installed and fully paid")}>
+              <Check className="h-3 w-3" /> {t("Complete")}
+            </span>
+          )}
         </div>
         {/* Tablets in portrait: the tabs get their own row, so the job name keeps its room. Desktop: the tabs, Manage
             sheets and the sync badge stay together (one group that moves to the second row as a whole). */}

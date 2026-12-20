@@ -282,6 +282,10 @@ summary under a white cover (`Cover plain`) instead of the brand band. Grouping:
   draft deposit invoice as a client's approval (`approvedAt` reads the stamp), and the job moves from Quoting to
   Approved. Nothing is sent. If the client later signs that link, the server adds the signature, answer time and
   payment method to the same quote (no second quote or deposit).
+- **Complete** (`src/lib/jobStage.ts`, iOS `PinPlanCore/JobStage.swift`): jobs go Quoting › Approved › Installed ›
+  Complete. Complete is not stored (no new job status, so older apps and the database are unchanged): an installed job
+  shows it once it has invoices, none a draft, all paid, and every approved quote billed to its total. The jobs list
+  has a Complete tab (shown once a job is complete); the job's status picker still offers only the stored three.
 - **Emails**: the office email shows "Paying by"; once it is sent, the client gets a signed-copy email
   (`clientApprovedCopyEmail`) when the snapshot has their email and the company has a business email (reply-to).
 - Approved quotes show "Send to Billdu", which opens Money › Pricing at the Billdu section.

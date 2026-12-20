@@ -53,7 +53,7 @@ describe("colour tokens", () => {
   });
   it("map / dot hex values match the 600 tokens", () => {
     for (const t of tones) expect(TONE_HEX[t].toLowerCase()).toBe(token(`${t}-600`).toLowerCase());
-    expect(new Set(Object.values(PROJECT_STATUS_HEX)).size).toBe(3);
+    expect(new Set(Object.values(PROJECT_STATUS_HEX)).size).toBe(4);
   });
   it("text greys and the action blue pass AA", () => {
     for (const ground of ["#ffffff", token("slate-50")]) {

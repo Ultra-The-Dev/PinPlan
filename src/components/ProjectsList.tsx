@@ -15,14 +15,14 @@ import { can } from "@/lib/teamLogic";
 import { toast } from "@/lib/toast";
 import { SHEET_THUMB } from "@/lib/thumbs";
 import { useThumbUrl } from "@/lib/useImage";
-import type { Project, ProjectStatus } from "@/lib/types";
+import { jobStage, type JobStage } from "@/lib/jobStage";
+import type { Project } from "@/lib/types";
 import JobsViewToggle from "./nav/JobsViewToggle";
 import Modal from "./ui/Modal";
 import { useTemplateStart } from "./templates/TemplatePicker";
 import { startTour } from "./tour/startTour";
 import { tourAnchor } from "@/lib/tour/anchors";
 
-const STATUS_STYLE: Record<ProjectStatus, string> = { estimate: statusChip("estimate"), approved: statusChip("approved"), installed: statusChip("installed") };
 
 interface Row extends Project {
   sheetCount: number;
@@ -30,6 +30,8 @@ interface Row extends Project {
   ledFt: number;
   photoCount: number;
   coverImageId: string | null;
+  /** Quoting › Approved › Installed › Complete (installed and fully paid: jobStage.ts). */
+  stage: JobStage;
 }
 
 async function fetchRows(): Promise<Row[]> {
@@ -42,6 +44,7 @@ async function fetchRows(): Promise<Row[]> {
       const markers = (await d.markers.where("projectId").equals(p.id).toArray()).filter((m) => !m.deleted);
       const runs = (await d.runs.where("projectId").equals(p.id).toArray()).filter((r) => !r.deleted && r.kind !== "wire" && !r.tentative);
       const ledFt = runs.reduce((n, r) => n + (r.kind === "stair" ? (r.typedFt ?? (r.steps ?? 0) * (r.lfPerStep ?? 0)) : (r.typedFt ?? r.measuredFt ?? 0)), 0);
+      const docs = await d.salesDocs.where("projectId").equals(p.id).toArray();
       const photos = (await d.photos.where("projectId").equals(p.id).toArray()).filter((x) => !x.deleted).sort((a, b) => b.takenAt.localeCompare(a.takenAt));
       return {
         ...p,
@@ -52,6 +55,7 @@ async function fetchRows(): Promise<Row[]> {
         photoCount: photos.length,
         // Cover: the first plan sheet, else the newest job photo.
         coverImageId: sheets[0]?.imageId ?? photos[0]?.imageId ?? null,
+        stage: jobStage(p.status, docs),
       };
     }),
   );
@@ -64,7 +68,7 @@ export default function ProjectsList() {
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState({ clientName: "", address: "", clientEmail: "", clientPhone: "" });
   const [q, setQ] = useState("");
-  const [status, setStatus] = useState<ProjectStatus | "all">("all");
+  const [status, setStatus] = useState<JobStage | "all">("all");
   const [label, setLabel] = useState<string | null>(null);
   const role = useRole();
   const t = useT();
@@ -130,10 +134,11 @@ export default function ProjectsList() {
   }
 
   const filtered = rows?.filter(
-    (r) => (status === "all" || r.status === status) && (!label || (r.labels ?? []).includes(label)) && `${r.clientName} ${r.address} ${(r.labels ?? []).join(" ")}`.toLowerCase().includes(q.toLowerCase()),
+    (r) => (status === "all" || r.stage === status) && (!label || (r.labels ?? []).includes(label)) && `${r.clientName} ${r.address} ${(r.labels ?? []).join(" ")}`.toLowerCase().includes(q.toLowerCase()),
   );
   const allLabels = rows ? [...new Set(rows.flatMap((r) => r.labels ?? []))].sort() : [];
-  const totals = rows ? { all: rows.length, estimate: rows.filter((r) => r.status === "estimate").length, approved: rows.filter((r) => r.status === "approved").length, installed: rows.filter((r) => r.status === "installed").length } : null;
+  const STAGES = ["estimate", "approved", "installed", "complete"] as const;
+  const totals = rows ? { all: rows.length, ...Object.fromEntries(STAGES.map((s) => [s, rows.filter((r) => r.stage === s).length])) } as Record<"all" | JobStage, number> : null;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
@@ -161,7 +166,7 @@ export default function ProjectsList() {
       {rows && rows.length > 0 && (
         <div className="mb-5 flex flex-wrap items-center gap-3">
           <div className="seg">
-            {(["all", "estimate", "approved", "installed"] as const).map((s) => (
+            {(["all", ...STAGES] as const).filter((s) => s !== "complete" || totals!.complete > 0).map((s) => (
               <button key={s} className={`tab h-7 ${status === s ? "tab-active" : ""}`} onClick={() => setStatus(s)}>
                 {s === "all" ? t("All") : t(projectStatusLabel(s))} <span className="text-xs text-slate-400">{totals![s]}</span>
               </button>
@@ -309,7 +314,7 @@ function ProjectCard({ p, onDelete, prices }: { p: Row; onDelete?: () => void; p
               <FileText className="h-10 w-10" />
             </div>
           )}
-          <span className={`chip absolute top-3 left-3 ${STATUS_STYLE[p.status]}`}>{t(projectStatusLabel(p.status))}</span>
+          <span className={`chip absolute top-3 left-3 ${statusChip(p.stage)}`}>{t(projectStatusLabel(p.stage))}</span>
         </div>
         <div className="p-4">
           <div className="truncate font-semibold text-slate-900">{p.address || t("Untitled job")}</div>

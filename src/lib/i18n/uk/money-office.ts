@@ -1046,6 +1046,7 @@ const dict: Dictionary = {
   "The quote is approved with today's date and time and the job moves to Approved. Nothing is sent to the client.": "Кошторис схвалено з сьогоднішньою датою й часом, робота переходить у «Схвалено». Клієнту нічого не надсилається.",
   "(marked by the office {when})": "(позначено офісом {when})",
   "Recorded {when}": "Записано {when}",
+  "Installed and fully paid": "Встановлено й повністю оплачено",
 };
 
 export default dict;

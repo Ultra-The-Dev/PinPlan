@@ -1047,6 +1047,7 @@ const dict: Dictionary = {
   "The quote is approved with today's date and time and the job moves to Approved. Nothing is sent to the client.": "Wycena zostaje zatwierdzona z dzisiejszą datą i godziną, a zlecenie przechodzi do „Zatwierdzone”. Nic nie jest wysyłane do klienta.",
   "(marked by the office {when})": "(oznaczone przez biuro {when})",
   "Recorded {when}": "Zapisano {when}",
+  "Installed and fully paid": "Zainstalowane i w pełni opłacone",
 };
 
 export default dict;

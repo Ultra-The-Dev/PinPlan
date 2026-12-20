@@ -16,6 +16,9 @@ struct JobView: View {
                 Picker("Status", selection: Binding(get: { p.status }, set: { v in model.editSilently { $0.project.status = v } })) {
                     ForEach(ProjectStatus.allCases, id: \.self) { Text(tr($0.rawValue.capitalized, context: "Job status")).tag($0) }
                 }
+                if JobStage.isComplete(p.status, docs: model.bundle.salesDocs) {
+                    LabeledContent { Label(tr("Complete", context: "Job status"), systemImage: "checkmark.circle.fill").foregroundStyle(Color.approved) } label: { Text("Installed and fully paid") }
+                }
             }
             Section(sentence: String(localized: "Client")) {
                 LabeledContent("Name") { CommitField(title: String(localized: "Name"), value: p.clientName) { v in model.editSilently { $0.project.clientName = v } }.multilineTextAlignment(.trailing) }

@@ -43,6 +43,7 @@ export const STATUS_TONE: Record<string, StatusTone> = {
   estimate: "warn",
   approved: "ok",
   installed: "ok",
+  complete: "ok",
   // Quotes / invoices / credit notes
   draft: "neutral",
   ready: "warn",
@@ -77,6 +78,7 @@ export const PROJECT_STATUS_HEX = {
   estimate: TONE_HEX.warn,
   approved: "#14A391",
   installed: "#075A51",
+  complete: "#5F718B",
 } as const;
 
 /** What a job's stage is called on screen. The stored value "estimate" stays (sync, iOS, the database); people see
@@ -85,6 +87,7 @@ export const PROJECT_STATUS_LABEL = {
   estimate: msg("Quoting"),
   approved: msg("Approved"),
   installed: msg("Installed"),
+  complete: msg("Complete"),
 } as const satisfies Record<keyof typeof PROJECT_STATUS_HEX, string>;
 
 /** The label for a job status in the app's language; an unknown one (synced from a newer app) shows as stored,
