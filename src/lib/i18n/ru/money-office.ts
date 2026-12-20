@@ -1046,6 +1046,7 @@ const moneyOffice: Dictionary = {
   "The quote is approved with today's date and time, the job moves to Approved, and the {amount} deposit invoice is drafted for you to check. Nothing is sent to the client.": "Смета одобрена с сегодняшней датой и временем, работа переходит в «Одобрено», а счёт на аванс {amount} подготовлен для проверки. Клиенту ничего не отправляется.",
   "The quote is approved with today's date and time and the job moves to Approved. Nothing is sent to the client.": "Смета одобрена с сегодняшней датой и временем, работа переходит в «Одобрено». Клиенту ничего не отправляется.",
   "(marked by the office {when})": "(отмечено офисом {when})",
+  "Recorded {when}": "Записано {when}",
 };
 
 export default moneyOffice;

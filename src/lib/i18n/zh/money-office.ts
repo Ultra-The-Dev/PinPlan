@@ -901,6 +901,7 @@ const moneyOffice: Dictionary = {
   "The quote is approved with today's date and time, the job moves to Approved, and the {amount} deposit invoice is drafted for you to check. Nothing is sent to the client.": "报价以今天的日期和时间批准，项目转为“已批准”，并起草 {amount} 的定金发票供您检查。不会向客户发送任何内容。",
   "The quote is approved with today's date and time and the job moves to Approved. Nothing is sent to the client.": "报价以今天的日期和时间批准，项目转为“已批准”。不会向客户发送任何内容。",
   "(marked by the office {when})": "（办公室于 {when} 标记）",
+  "Recorded {when}": "记录于 {when}",
 };
 
 export default moneyOffice;

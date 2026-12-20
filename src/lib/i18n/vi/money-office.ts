@@ -961,6 +961,7 @@ const dict: Dictionary = {
   "The quote is approved with today's date and time, the job moves to Approved, and the {amount} deposit invoice is drafted for you to check. Nothing is sent to the client.": "Báo giá được duyệt với ngày giờ hôm nay, công việc chuyển sang Đã duyệt và hóa đơn đặt cọc {amount} được soạn sẵn để bạn kiểm tra. Không gửi gì cho khách.",
   "The quote is approved with today's date and time and the job moves to Approved. Nothing is sent to the client.": "Báo giá được duyệt với ngày giờ hôm nay và công việc chuyển sang Đã duyệt. Không gửi gì cho khách.",
   "(marked by the office {when})": "(văn phòng đánh dấu {when})",
+  "Recorded {when}": "Ghi lúc {when}",
 };
 
 export default dict;

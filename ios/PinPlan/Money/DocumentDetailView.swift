@@ -81,6 +81,7 @@ struct DocumentDetailView: View {
                     LabeledContent { Text(SalesDocs.money(d.balanceDue, currency: d.currency)).bold().monospacedDigit() } label: { Text("Balance due").bold() }
                 }
             }
+            if d.kind == .invoice, d.status != .draft { paymentsSection(d) }
             if !actions.isEmpty {
                 Section {
                     ForEach(actions, id: \.self) { a in actionButton(a, d) }
@@ -157,6 +158,28 @@ struct DocumentDetailView: View {
                 case .create:
                     Button { invoicing = true } label: { Label("Create invoice", systemImage: "doc.badge.plus") }
                 }
+            }
+        }
+    }
+
+    /// Like the web's payments list: the day it was paid, how, the amount, and when it was recorded.
+    @ViewBuilder private func paymentsSection(_ d: SalesDoc) -> some View {
+        let list = model.bundle.salesPayments.filter { $0.documentId == d.id && $0.deleted != true }.sorted { ($0.date, $0.createdAt) < ($1.date, $1.createdAt) }
+        Section(sentence: String(localized: "Payments")) {
+            if list.isEmpty { Text("No payments yet.").foregroundStyle(.secondary) }
+            ForEach(list) { p in
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline) {
+                        let how = tr(AppDocs.paymentMethods.first { $0.id == p.method }?.label ?? p.method)
+                        Text(verbatim: "\(p.date) · \(p.amount < 0 ? String(localized: "Refund") + " · " : "")\(how)\((p.reference ?? "").isEmpty ? "" : " #\(p.reference ?? "")")")
+                        Spacer()
+                        Text(SalesDocs.money(p.amount, currency: d.currency)).monospacedDigit()
+                    }
+                    if let note = p.note, !note.isEmpty { Text(verbatim: note).font(.caption).foregroundStyle(.secondary) }
+                    if !p.createdAt.hasPrefix("1970") { Text("Recorded \(Self.stamp(p.createdAt))").font(.caption).foregroundStyle(.secondary) }
+                }
+                .strikethrough(p.voided == true)
+                .foregroundStyle(p.voided == true ? .secondary : .primary)
             }
         }
     }

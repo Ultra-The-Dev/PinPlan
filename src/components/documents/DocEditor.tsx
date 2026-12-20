@@ -686,6 +686,9 @@ export default function DocEditor({ doc, payments, allDocs, settings, business, 
                         {p.voided ? <Undo2 /> : <Ban />} {p.voided ? t("Restore") : t("Void payment")}
                       </button>
                     )}
+                    {p.createdAt && !p.createdAt.startsWith("1970") && (
+                      <span className="w-full text-xs text-slate-400 no-underline">{t("Recorded {when}", { when: fmtDateTime(p.createdAt) })}</span>
+                    )}
                   </li>
                 ))}
                 {credits.map((c) => (
