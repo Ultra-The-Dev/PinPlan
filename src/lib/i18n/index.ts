@@ -165,6 +165,11 @@ export function fmtTime(d: DateIn, opts: Intl.DateTimeFormatOptions = { hour: "n
   return fmtDate(d, opts, locale);
 }
 
+/** A date and time of day, e.g. "Dec 20, 2026, 5:02 PM": when something was marked (a payment, an approval). */
+export function fmtDateTime(d: DateIn, locale = getLocale()): string {
+  return fmtDate(d, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }, locale);
+}
+
 /** A number with the language's separators, e.g. "1,234.5" / "1 234,5". */
 export function fmtNumber(n: number, opts?: Intl.NumberFormatOptions, locale = getLocale()): string {
   return new Intl.NumberFormat(intlTag(locale), opts).format(n);

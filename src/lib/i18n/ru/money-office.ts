@@ -1037,6 +1037,15 @@ const moneyOffice: Dictionary = {
   "Changes here are for this client only. Your usual validity and deposit are in Settings.": "Изменения здесь — только для этого клиента. Обычный срок и аванс задаются в настройках.",
   "valid {n} day": {"one": "действует {n} день", "few": "действует {n} дня", "many": "действует {n} дней", "other": "действует {n} дня"},
   "You have unsaved invoicing changes. Leave without saving?": "Есть несохранённые изменения настроек счетов. Уйти без сохранения?",
+  "Marked approved — the deposit invoice is drafted for you to check": "Отмечено как одобренное — счёт на аванс подготовлен, проверьте его",
+  "Marked approved by the office {when}": "Отмечено как одобренное офисом {when}",
+  "How the client said yes (optional)": "Как клиент согласился (необязательно)",
+  "OK'd by text": "Согласовано по SMS",
+  "How they'll pay (optional)": "Как будут платить (необязательно)",
+  "Not said": "Не сказано",
+  "The quote is approved with today's date and time, the job moves to Approved, and the {amount} deposit invoice is drafted for you to check. Nothing is sent to the client.": "Смета одобрена с сегодняшней датой и временем, работа переходит в «Одобрено», а счёт на аванс {amount} подготовлен для проверки. Клиенту ничего не отправляется.",
+  "The quote is approved with today's date and time and the job moves to Approved. Nothing is sent to the client.": "Смета одобрена с сегодняшней датой и временем, работа переходит в «Одобрено». Клиенту ничего не отправляется.",
+  "(marked by the office {when})": "(отмечено офисом {when})",
 };
 
 export default moneyOffice;

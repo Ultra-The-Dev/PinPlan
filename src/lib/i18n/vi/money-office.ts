@@ -952,6 +952,15 @@ const dict: Dictionary = {
   "Changes here are for this client only. Your usual validity and deposit are in Settings.": "Thay đổi ở đây chỉ áp dụng cho khách hàng này. Thời hạn và tiền cọc thường dùng nằm trong Cài đặt.",
   "valid {n} day": {"other": "hiệu lực {n} ngày"},
   "You have unsaved invoicing changes. Leave without saving?": "Bạn có thay đổi cài đặt hóa đơn chưa lưu. Rời đi mà không lưu?",
+  "Marked approved — the deposit invoice is drafted for you to check": "Đã đánh dấu duyệt — hóa đơn đặt cọc đã được soạn để bạn kiểm tra",
+  "Marked approved by the office {when}": "Văn phòng đã đánh dấu duyệt {when}",
+  "How the client said yes (optional)": "Khách đồng ý bằng cách nào (không bắt buộc)",
+  "OK'd by text": "Đồng ý qua tin nhắn",
+  "How they'll pay (optional)": "Khách sẽ trả bằng gì (không bắt buộc)",
+  "Not said": "Chưa nói",
+  "The quote is approved with today's date and time, the job moves to Approved, and the {amount} deposit invoice is drafted for you to check. Nothing is sent to the client.": "Báo giá được duyệt với ngày giờ hôm nay, công việc chuyển sang Đã duyệt và hóa đơn đặt cọc {amount} được soạn sẵn để bạn kiểm tra. Không gửi gì cho khách.",
+  "The quote is approved with today's date and time and the job moves to Approved. Nothing is sent to the client.": "Báo giá được duyệt với ngày giờ hôm nay và công việc chuyển sang Đã duyệt. Không gửi gì cho khách.",
+  "(marked by the office {when})": "(văn phòng đánh dấu {when})",
 };
 
 export default dict;

@@ -892,6 +892,15 @@ const moneyOffice: Dictionary = {
   "Changes here are for this client only. Your usual validity and deposit are in Settings.": "此处的更改仅适用于此客户。常用有效期和定金在设置中。",
   "valid {n} day": {"other": "有效期 {n} 天"},
   "You have unsaved invoicing changes. Leave without saving?": "您有未保存的开票设置更改。不保存就离开吗？",
+  "Marked approved — the deposit invoice is drafted for you to check": "已标记为批准——定金发票已起草，请检查",
+  "Marked approved by the office {when}": "办公室于 {when} 标记为批准",
+  "How the client said yes (optional)": "客户如何同意（可选）",
+  "OK'd by text": "短信确认",
+  "How they'll pay (optional)": "付款方式（可选）",
+  "Not said": "未说明",
+  "The quote is approved with today's date and time, the job moves to Approved, and the {amount} deposit invoice is drafted for you to check. Nothing is sent to the client.": "报价以今天的日期和时间批准，项目转为“已批准”，并起草 {amount} 的定金发票供您检查。不会向客户发送任何内容。",
+  "The quote is approved with today's date and time and the job moves to Approved. Nothing is sent to the client.": "报价以今天的日期和时间批准，项目转为“已批准”。不会向客户发送任何内容。",
+  "(marked by the office {when})": "（办公室于 {when} 标记）",
 };
 
 export default moneyOffice;

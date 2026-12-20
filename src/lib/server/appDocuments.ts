@@ -2,6 +2,7 @@
 // never writes sales_documents itself: it asks here, and this runs the web's own code (documents.ts,
 // docFromEstimate.ts) as the signed-in person (their token, RLS), so numbering, money, snapshots and link hashes
 // are the same on every device. The app pulls the result with its next sync; each answer also carries the document.
+import { autoDepositFor } from "@/lib/autoDeposit";
 import { quoteFromEstimate, type QuoteBuildOptions } from "@/lib/docFromEstimate";
 import {
   buildDocSnapshot,
@@ -9,6 +10,7 @@ import {
   invoicesFromQuote,
   invoiceFromQuote,
   newDocument,
+  proposalQuoteId,
   snapshotHash,
   today,
   wasSent,
@@ -17,8 +19,9 @@ import {
 } from "@/lib/documents";
 import { toLocal, toRemote } from "@/lib/syncMap";
 import type { BusinessSettings, DocClient, DocLine, DocPayment, PaymentMethod, SalesDoc } from "@/lib/types";
-import { jobOrFail, requireOffice, stableId, type McpContext } from "./mcp/context";
-import { newToken } from "@/lib/proposal";
+import { companyOf, jobOrFail, requireOffice, stableId, type McpContext } from "./mcp/context";
+import { markQuoteApproved, quoteFromOfficeApproval } from "@/lib/officeApproval";
+import { newToken, type ProposalSnapshot } from "@/lib/proposal";
 import { ToolError, type McpData } from "./mcp/data";
 import { pricedJob } from "./mcp/quotes";
 
@@ -366,7 +369,7 @@ export async function recordPaymentAction(ctx: McpContext, input: { invoiceId: s
  * by phone or text): only the status changes (and a date if it had none). A quote the client signed on its link is
  * locked, and an approved one can't be marked declined.
  */
-export async function answerQuote(ctx: McpContext, input: { id: string; accepted: boolean }): Promise<AppDocResult> {
+export async function answerQuote(ctx: McpContext, input: { id: string; accepted: boolean; note?: string | null; paymentMethod?: string | null }): Promise<AppDocResult & { deposit?: SalesDoc | null }> {
   await requireOffice(ctx);
   const { doc, stamp } = await docOrFail(ctx, input.id);
   if (doc.kind !== "quote") throw new ToolError("Only quotes are approved or declined.", "invalid");
@@ -374,9 +377,52 @@ export async function answerQuote(ctx: McpContext, input: { id: string; accepted
   const want = input.accepted ? "accepted" : "declined";
   if (doc.status === want) return { document: doc };
   if (doc.status === "accepted") throw new ToolError("This quote is already approved.", "invalid");
-  const now = nowOf(ctx).toISOString();
-  const saved = await patchDoc(ctx, { ...doc, status: want, issueDate: doc.issueDate || today(nowOf(ctx)) }, ["status", "issueDate"], stamp, now);
-  return { document: saved };
+  const now = nowOf(ctx);
+  const at = now.toISOString();
+  if (!input.accepted) {
+    const saved = await patchDoc(ctx, { ...doc, status: want, issueDate: doc.issueDate || today(now) }, ["status", "issueDate"], stamp, at);
+    return { document: saved };
+  }
+  // Mark approved: the same follow-up as a client's approval (officeApproval.ts): stamped, deposit drafted, job approved.
+  const approved = markQuoteApproved({ ...doc, issueDate: doc.issueDate || today(now) }, { at, note: input.note, paymentMethod: input.paymentMethod });
+  const saved = await patchDoc(ctx, approved, ["status", "issueDate", "options"], stamp, at);
+  const deposit = await afterOfficeApproval(ctx, saved, at);
+  return { document: saved, deposit };
+}
+
+/** A client link (proposal) the office marks approved: the link's approved quote, its deposit draft, the job approved. */
+export async function approveProposal(ctx: McpContext, input: { proposalId: string; note?: string | null; paymentMethod?: string | null }): Promise<AppDocResult & { deposit?: SalesDoc | null }> {
+  await requireOffice(ctx);
+  const rows = await ctx.data.rows(`/rest/v1/proposals?id=eq.${enc(input.proposalId)}&select=id,project_id,snapshot,status&limit=1`, "client link");
+  const p = rows[0] as { id: string; project_id: string; snapshot: ProposalSnapshot; status: string } | undefined;
+  if (!p) throw new ToolError("No such client link that you can see.", "not_found");
+  if (p.snapshot?.kind === "review") throw new ToolError("A plan review isn't a quote.", "invalid");
+  const id = proposalQuoteId(p.id);
+  const prior = await ctx.data.document(id);
+  if (prior) return { document: prior, created: false };
+  if (p.status !== "sent" && p.status !== "viewed") throw new ToolError("The client has already answered this link (or it was withdrawn).", "invalid");
+  const project = await jobOrFail(ctx, p.project_id);
+  const [owner, { documents }] = await Promise.all([companyOf(ctx), ctx.data.settings()]);
+  const cat = await ctx.data.catalog(owner);
+  const now = nowOf(ctx);
+  const at = now.toISOString();
+  const base = newDocument({ id, kind: "quote", project, settings: documents, now: at, day: today(now) });
+  const quote = withTotals(quoteFromOfficeApproval(base, { id: p.id, snapshot: p.snapshot }, { at, note: input.note, paymentMethod: input.paymentMethod }, { types: cat.catalog, products: cat.products }));
+  const outcome = await insertRow(ctx.data, "sales_documents", toRemote("salesDocs", quote as unknown as Rec), "quote");
+  const saved = (await ctx.data.document(id)) ?? quote;
+  const deposit = outcome === "inserted" ? await afterOfficeApproval(ctx, saved, at) : null;
+  return { document: saved, created: outcome === "inserted", deposit };
+}
+
+/** After the office approves a quote: the draft deposit invoice (once, by its fixed id) and the job moved to Approved. */
+async function afterOfficeApproval(ctx: McpContext, quote: SalesDoc, at: string): Promise<SalesDoc | null> {
+  const [all, { documents }] = await Promise.all([jobDocs(ctx.data, quote.projectId), ctx.data.settings()]);
+  const draft = autoDepositFor(quote, all.filter((d) => d.id !== quote.id).concat(quote), { now: at, day: at.slice(0, 10), settings: documents });
+  let deposit: SalesDoc | null = null;
+  if (draft && (await insertRow(ctx.data, "sales_documents", toRemote("salesDocs", draft as unknown as Rec), "invoice")) === "inserted") deposit = (await ctx.data.document(draft.id)) ?? draft;
+  // Only a job still in Quoting moves (an installed job stays where it is).
+  await ctx.data.patch("projects", `id=eq.${enc(quote.projectId)}&status=eq.estimate`, { status: "approved", updated_at: at }, "job").catch(() => undefined);
+  return deposit;
 }
 
 /** Void a finalized document (its number stays used; its client link stops working). Drafts are deleted instead. */

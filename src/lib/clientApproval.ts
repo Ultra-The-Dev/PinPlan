@@ -44,8 +44,8 @@ export function recordedMethod(m: string | null | undefined): PaymentMethod | nu
 export const missingNewArgs = (message: string) => /could not find the function|schema cache|does not exist|PGRST202/i.test(message);
 
 /** How the client said they'd pay for an approved quote: from its link (/d), or the proposal it was made from (/p). */
-export function clientPayMethodOf(doc: { paymentMethod?: string | null; options?: { approval?: { paymentMethod?: string | null } | null; clientPayMethod?: string | null } | null }): ClientPayMethod | null {
-  const m = doc.paymentMethod ?? doc.options?.approval?.paymentMethod ?? doc.options?.clientPayMethod ?? null;
+export function clientPayMethodOf(doc: { paymentMethod?: string | null; options?: { approval?: { paymentMethod?: string | null } | null; officeApproval?: { paymentMethod?: string | null } | null; clientPayMethod?: string | null } | null }): ClientPayMethod | null {
+  const m = doc.paymentMethod ?? doc.options?.approval?.paymentMethod ?? doc.options?.officeApproval?.paymentMethod ?? doc.options?.clientPayMethod ?? null;
   return CLIENT_PAY_METHODS.some((x) => x.id === m) ? (m as ClientPayMethod) : null;
 }
 

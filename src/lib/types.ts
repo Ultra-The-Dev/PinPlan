@@ -655,6 +655,15 @@ export interface DocOptions {
   approval?: DocApproval | null;
   /** Invoices: how the client said they'd pay when approving the quote (clientApproval.ts), shown on the invoice. */
   clientPayMethod?: string | null;
+  /** Quotes the office marked approved (the client said yes by phone, text or in person): officeApproval.ts. */
+  officeApproval?: OfficeApproval | null;
+}
+
+/** "Mark approved" by the office: when, how the client said yes, and how they'll pay. */
+export interface OfficeApproval {
+  at: string;
+  note: string | null;
+  paymentMethod: string | null;
 }
 
 /** The client's answer on a proposal link, carried by the approved quote made from it. */

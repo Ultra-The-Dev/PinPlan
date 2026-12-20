@@ -154,6 +154,27 @@ describe("server follow-up to a client's answer", () => {
     expect(db.proposals[0].approval_processed_at).toBeTruthy();
   });
 
+  it("a link the office already marked approved gets the client's signature, with no second quote or deposit", async () => {
+    const approval = { source: "proposal", proposalId: "prop-token-0000000000001", signerName: null, respondedAt: null, signature: null, chosenOptions: [], clientNote: null, total: null };
+    db.sales_documents = [
+      {
+        id: "quote-from-prop-token-0000000000001", project_id: "job1", owner_id: "owner-user", kind: "quote", status: "accepted", deleted: false, number: "Q-7",
+        lines: [], signature: null, responded_at: null, updated_at: "2026-12-18T10:00:00.000Z", created_at: "2026-12-18T10:00:00.000Z",
+        options: { approval, officeApproval: { at: "2026-12-18T10:00:00.000Z", note: "OK'd by text", paymentMethod: "check" } },
+      },
+      { id: "deposit-quote-from-prop-token-0000000000001", project_id: "job1", owner_id: "owner-user", kind: "invoice", status: "draft", deleted: false, converted_from: "quote-from-prop-token-0000000000001", lines: [] },
+    ];
+    db.projects[0].status = "approved";
+    const { processProposal } = await import("@/lib/server/approvals");
+    expect((await processProposal("prop-token-0000000000001")).status).toBe("done");
+    expect(db.sales_documents).toHaveLength(2);
+    const quote = db.sales_documents[0];
+    expect(quote).toMatchObject({ signature: "data:image/png;base64,AAAA", signer_name: "Test Client", responded_at: RESPONDED, payment_method: "zelle" });
+    const opts = quote.options as { approval: Row; officeApproval: Row };
+    expect(opts.officeApproval.note).toBe("OK'd by text");
+    expect(opts.approval).toMatchObject({ signerName: "Test Client", respondedAt: RESPONDED, chosenOptions: ["opt:door"], paymentMethod: "zelle" });
+  });
+
   it("runs once: a second call (reload, the backstop) changes nothing and sends nothing", async () => {
     const { processProposal, processPending } = await import("@/lib/server/approvals");
     await processProposal("prop-token-0000000000001");

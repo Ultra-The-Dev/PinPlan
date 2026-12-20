@@ -30,20 +30,20 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { jobHref } from "@/lib/tabRoutes";
 import { useBilldu } from "@/lib/useBilldu";
 import { apiFetch } from "@/lib/api";
-import { DOCS_EVENT, deleteDraft, issueDoc, linkIsStale, markSent, publishLink, recordPayment, saveDoc, voidDoc, voidPayment } from "@/lib/docActions";
+import { approveQuoteByOffice, DOCS_EVENT, deleteDraft, issueDoc, linkIsStale, markSent, publishLink, recordPayment, saveDoc, voidDoc, voidPayment } from "@/lib/docActions";
 import { buildDocSnapshot, clientDirectory, displayStatus, docName, documentTotals, documentUrl, dueDateFor, formatDocDate, formatDocMoney, invoicesFromQuote, lineId, PAYMENT_METHODS, PAYMENT_TERMS, payUrl, termsLabel, today, wasSent, type InvoiceMode } from "@/lib/documents";
 import { isOnlinePayment } from "@/lib/onlinePay";
 import { safeSignature } from "@/lib/signatureImage";
 import { downloadBlob, slug } from "@/lib/download";
 import { emailEnabled } from "@/lib/emailClient";
-import { fmtDate, useT } from "@/lib/i18n";
+import { fmtDate, fmtDateTime, useT } from "@/lib/i18n";
 import { supabaseConfigured } from "@/lib/supabase";
 import { useSyncStatus } from "@/lib/sync";
 import { toast } from "@/lib/toast";
 import { groupLinesByCategory } from "@/lib/docFromEstimate";
 import { useEditor } from "@/lib/store";
 import type { BusinessSettings, DocClient, DocPayment, DocumentSettings, Project, SalesDoc } from "@/lib/types";
-import { EmailDialog, PaymentDialog, type EmailKind } from "./DocDialogs";
+import { ApproveDialog, EmailDialog, PaymentDialog, type EmailKind } from "./DocDialogs";
 import DocView from "./DocView";
 import LineEditor from "./LineEditor";
 import { KindChip, Menu, Modal, parseAmount, StatusChip } from "./ui";
@@ -71,7 +71,7 @@ export default function DocEditor({ doc, payments, allDocs, settings, business, 
   const [busy, setBusy] = useState<string | null>(null);
   const [preview, setPreview] = useState(false);
   const [showPreview, setShowPreview] = useState(true);
-  const [dialog, setDialog] = useState<null | "payment" | { email: EmailKind } | "client">(null);
+  const [dialog, setDialog] = useState<null | "payment" | "approve" | { email: EmailKind } | "client">(null);
   const [canEmail, setCanEmail] = useState(false);
   const online = useSyncStatus((s) => s.online && s.signedIn);
   const origin = typeof window === "undefined" ? "" : window.location.origin;
@@ -152,6 +152,7 @@ export default function DocEditor({ doc, payments, allDocs, settings, business, 
   const signature = safeSignature(draft.signature ?? approval?.signature ?? null);
   const respondedAt = draft.respondedAt ?? approval?.respondedAt ?? null;
   const clientNote = draft.clientNote ?? approval?.clientNote ?? null;
+  const officeMark = draft.options?.officeApproval ?? null;
   const payBy = clientPayLabel(clientPayMethodOf(draft));
   const billdu = useBilldu();
   const signed = isQuote && draft.status === "accepted" && !!respondedAt;
@@ -246,6 +247,15 @@ export default function DocEditor({ doc, payments, allDocs, settings, business, 
       downloadBlob(blob, `${slug(draft.number || `${kindLabel}-${project.address || project.clientName}`)}.pdf`);
     });
 
+  // The client said yes by phone, text or in person: approve, draft the deposit and approve the job (officeApproval.ts).
+  const approveByOffice = (a: { note: string; paymentMethod: string | null }) =>
+    run("answer", async () => {
+      const r = await approveQuoteByOffice(await current(), { at: new Date().toISOString(), note: a.note, paymentMethod: a.paymentMethod }, { all: allDocs, settings });
+      setDraft(r.quote);
+      setDialog(null);
+      toast(r.deposit ? t("Marked approved — the deposit invoice is drafted for you to check") : t("Marked approved"), "success");
+    });
+
   const markAnswer = (accepted: boolean) => run("answer", async () => {
     const d = await flush({ ...(await current()), status: accepted ? "accepted" : "declined", issueDate: draft.issueDate || today() });
     setDraft(d);
@@ -320,7 +330,7 @@ export default function DocEditor({ doc, payments, allDocs, settings, business, 
             !unsent && !handedOver && draft.status !== "void" && { label: t("Mark as sent"), icon: <Send />, hint: t("You gave the client the PDF yourself"), onClick: sentByHand },
             isInvoice && !unsent && !locked && { label: t("Record payment"), icon: <HandCoins />, onClick: () => setDialog("payment") },
             isInvoice && !unsent && !locked && handedOver && draft.balanceDue > 0 && canEmail && { label: t("Send payment reminder"), icon: <Mail />, onClick: () => setDialog({ email: "reminder" }) },
-            isQuote && !locked && draft.status !== "accepted" && { label: t("Mark approved"), icon: <CircleCheck />, onClick: () => markAnswer(true) },
+            isQuote && !locked && draft.status !== "accepted" && { label: t("Mark approved"), icon: <CircleCheck />, onClick: () => setDialog("approve") },
             isQuote && !locked && draft.status !== "declined" && draft.status !== "accepted" && { label: t("Mark declined"), icon: <CircleX />, onClick: () => markAnswer(false) },
             isQuote && draft.status !== "void" && { label: t("Create invoice…"), icon: <FilePlus2 />, onClick: () => actions.convert(draft) },
             isInvoice && !unsent && !locked && { label: t("Credit note…"), icon: <FileMinus />, onClick: () => actions.credit(draft) },
@@ -368,11 +378,16 @@ export default function DocEditor({ doc, payments, allDocs, settings, business, 
           <div className="min-w-0 flex-1">
             <div className="font-semibold">
               {signerName ? t("Approved by {name}", { name: signerName }) : t("Approved")}
-              {respondedAt ? ` ${t("on {date}", { date: fmtDate(respondedAt) })}` : ` ${t("(marked by the office)")}`}
+              {respondedAt
+                ? ` ${t("on {date}", { date: fmtDate(respondedAt) })}`
+                : officeMark
+                  ? ` ${t("(marked by the office {when})", { when: fmtDateTime(officeMark.at) })}`
+                  : ` ${t("(marked by the office)")}`}
               {approval?.source === "proposal" ? ` ${t("on the client link")}` : ""}
             </div>
             {payBy && <div className="mt-0.5">{t("Paying by: {method}", { method: t(payBy) })}</div>}
             {clientNote && <div className="mt-0.5">“{clientNote}”</div>}
+            {!clientNote && officeMark?.note && <div className="mt-0.5">“{officeMark.note}”</div>}
             {signed && <div className="mt-0.5 text-xs text-emerald-800/80">{t("The approved copy can’t be edited. Duplicate it to make changes.")}</div>}
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -804,6 +819,14 @@ export default function DocEditor({ doc, payments, allDocs, settings, business, 
               window.dispatchEvent(new Event(DOCS_EVENT));
             })
           }
+        />
+      )}
+      {dialog === "approve" && (
+        <ApproveDialog
+          name={docName(draft, settings)}
+          deposit={depositAmount ? money(depositAmount) : null}
+          onClose={() => setDialog(null)}
+          onSave={approveByOffice}
         />
       )}
       {dialog && typeof dialog === "object" && "email" in dialog && <EmailDialog doc={draft} settings={settings} kind={dialog.email} onClose={() => setDialog(null)} onSend={sendEmail} />}

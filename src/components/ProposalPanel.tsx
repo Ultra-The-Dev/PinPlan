@@ -6,14 +6,16 @@ import { Ban, Check, Copy, ExternalLink, FileSignature, HandCoins, Mail, Refresh
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useJobDocs } from "@/lib/docActions";
+import { approveQuoteByOffice, useJobDocs } from "@/lib/docActions";
+import { ApproveDialog } from "@/components/documents/DocDialogs";
 import { quoteForProposal } from "@/lib/docFromEstimate";
 import { useDocSettings } from "@/lib/docSettings";
-import { approvalNeedsQuote, docName, documentTotals, formatDocMoney, normalizeDocSettings } from "@/lib/documents";
+import { approvalNeedsQuote, docName, documentTotals, formatDocMoney, newDocument, normalizeDocSettings, proposalQuoteId } from "@/lib/documents";
 import { formatMoney, type Estimate } from "@/lib/estimate";
 import { buildSnapshot, newToken, proposalUrl, type ProposalSnapshot } from "@/lib/proposal";
 import { explainCloudError } from "@/lib/cloudCheck";
-import { fmtDate, msg, t as tr, useT } from "@/lib/i18n";
+import { fmtDate, fmtDateTime, msg, t as tr, useT } from "@/lib/i18n";
+import { quoteFromOfficeApproval } from "@/lib/officeApproval";
 import { listProposals, publishProposal, revokeProposal, type ProposalRow } from "@/lib/proposalCloud";
 import { safeSignature } from "@/lib/signatureImage";
 import { useEditor } from "@/lib/store";
@@ -37,7 +39,7 @@ const when = (iso: string | null) => (iso ? fmtDate(iso, { month: "short", day: 
 export default function ProposalPanel({ estimate, takeoff, pricing, openForm = 0 }: { estimate: Estimate; takeoff: Takeoff; pricing: PricingSettings; /** Bumped by "Send to client" at the top of the page. */ openForm?: number }) {
   const t = useT();
   const router = useRouter();
-  const { project, sheets, markers, runs, closets, catalog, settings } = useEditor();
+  const { project, sheets, markers, runs, closets, catalog, products, settings } = useEditor();
   const { signedIn, userId, authReady } = useSyncStatus();
   const liveDocSettings = useDocSettings();
   const ds = liveDocSettings ?? normalizeDocSettings(settings?.documents, settings?.pricing.currency);
@@ -53,6 +55,8 @@ export default function ProposalPanel({ estimate, takeoff, pricing, openForm = 0
   // The validity and deposit fields stay folded away (the company defaults apply) until "Change" opens them.
   const [terms, setTerms] = useState(false);
   const [plans, setPlans] = useState(true);
+  // "Mark approved" on a link the client hasn't answered (they said yes by phone, text or in person).
+  const [approving, setApproving] = useState<ProposalRow | null>(null);
   const panel = useRef<HTMLElement>(null);
 
   // "Send to client" at the top of the page opens the form here.
@@ -212,6 +216,26 @@ export default function ProposalPanel({ estimate, takeoff, pricing, openForm = 0
   const old = (rows ?? []).filter((r) => r.status === "revoked");
   const fmtDoc = (x: number) => formatDocMoney(x, ds.currency, ds.locale);
 
+  // The approved quote the office would make for a link: the same quote (quote-from-<link>) a client's approval makes.
+  const officeQuote = (r: ProposalRow, at: string, a: { note?: string | null; paymentMethod?: string | null } = {}) =>
+    quoteFromOfficeApproval(
+      newDocument({ id: proposalQuoteId(r.id), kind: "quote", project, settings: ds, now: at, day: at.slice(0, 10) }),
+      r,
+      { at, ...a },
+      catalog.length ? { types: catalog, products } : undefined,
+    );
+  async function approveLink(r: ProposalRow, a: { note: string; paymentMethod: string | null }) {
+    setApproving(null);
+    const at = new Date().toISOString();
+    try {
+      const input = { at, note: a.note, paymentMethod: a.paymentMethod };
+      const { deposit } = await approveQuoteByOffice(officeQuote(r, at, input), input, { all: docs ?? [], settings: ds });
+      toast(deposit ? t("Marked approved — the deposit invoice is drafted for you to check") : t("Marked approved"), "success");
+    } catch (e) {
+      toast(t("Couldn't save the approved quote: {error}", { error: (e as Error).message }), "error");
+    }
+  }
+
   return (
     <section ref={panel} className="card scroll-mt-4 p-5">
       {header}
@@ -219,6 +243,11 @@ export default function ProposalPanel({ estimate, takeoff, pricing, openForm = 0
       {live.map((r) => {
         const q = r.status === "accepted" && docs ? quoteForProposal(docs, r.id) : null;
         const dep = q ? documentTotals(q).deposit : null;
+        // Approved by the office while the link is still open (the client's signature joins it if they sign later).
+        const open = r.status === "sent" || r.status === "viewed";
+        const byOffice = open && docs ? quoteForProposal(docs, r.id) : null;
+        const officeMark = byOffice?.options?.officeApproval ?? null;
+        const officeDep = byOffice ? documentTotals(byOffice).deposit : null;
         return (
           <div key={r.id} className="mb-3 space-y-2.5 rounded-xl p-3 ring-1 ring-slate-200">
             <div className="flex flex-wrap items-center gap-2">
@@ -259,6 +288,24 @@ export default function ProposalPanel({ estimate, takeoff, pricing, openForm = 0
                 )}
               </div>
             )}
+            {byOffice && (
+              <div className="space-y-1.5 text-sm">
+                <p>
+                  <Check className="mr-1 inline h-4 w-4 text-emerald-600" />
+                  {officeMark ? t("Marked approved by the office {when}", { when: fmtDateTime(officeMark.at) }) : t("Approved")}
+                </p>
+                {officeMark?.note && <p className="text-xs text-slate-500">{t("Note: “{note}”", { note: officeMark.note })}</p>}
+                {clientPayLabel(officeMark?.paymentMethod) && <p className="text-xs text-slate-600">{t("Paying by: {method}", { method: t(clientPayLabel(officeMark?.paymentMethod)!) })}</p>}
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button className="btn btn-sm btn-brand" onClick={() => bill(byOffice, officeDep ? "deposit" : "balance")}>
+                    <HandCoins /> {officeDep ? t("Bill the deposit ({amount})", { amount: fmtDoc(officeDep) }) : t("Create invoice")}
+                  </button>
+                  <Link href={jobHref(project.id, "money", { step: "quote", doc: byOffice.id })} className="text-xs font-medium text-brand-600 hover:underline">
+                    {t("Approved quote {name}", { name: docName(byOffice, ds) })}
+                  </Link>
+                </div>
+              </div>
+            )}
             {r.status === "declined" && (
               <p className="text-sm text-slate-600">
                 {r.client_note
@@ -279,7 +326,12 @@ export default function ProposalPanel({ estimate, takeoff, pricing, openForm = 0
               <a className="btn btn-sm" href={link(r.id)} target="_blank" rel="noreferrer">
                 <ExternalLink /> {t("Open link")}
               </a>
-              {(r.status === "sent" || r.status === "viewed") && (
+              {open && docs && !byOffice && (
+                <button className="btn btn-sm" onClick={() => setApproving(r)}>
+                  <Check /> {t("Mark approved")}
+                </button>
+              )}
+              {open && !byOffice && (
                 <button
                   className="btn btn-sm btn-ghost text-slate-500"
                   onClick={async () => {
@@ -295,6 +347,18 @@ export default function ProposalPanel({ estimate, takeoff, pricing, openForm = 0
           </div>
         );
       })}
+
+      {approving && (
+        <ApproveDialog
+          name={approving.snapshot.title}
+          deposit={(() => {
+            const d = documentTotals(officeQuote(approving, new Date().toISOString())).deposit;
+            return d ? fmtDoc(d) : null;
+          })()}
+          onClose={() => setApproving(null)}
+          onSave={(a) => void approveLink(approving, a)}
+        />
+      )}
 
       {!form ? (
         <button className={`btn w-full ${live.length ? "" : "btn-brand"}`} onClick={() => setForm(true)} disabled={!estimate.lines.length}>

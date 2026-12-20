@@ -275,6 +275,13 @@ summary under a white cover (`Cover plain`) instead of the brand band. Grouping:
   `AUTO_DEPOSIT_SINCE` with a deposit and no invoices yet gets a draft deposit invoice `deposit-<quoteId>` (never
   sent; the office checks and sends it). It is made once; deleting it does not bring it back. The server makes it
   (below); the web's Money tab (`useAutoDepositInvoice`) still makes the same one if it gets there first.
+- **Mark approved by the office** (`src/lib/officeApproval.ts`; the client said yes by phone, text or in person): on a
+  quote (DocEditor) or on a client link not answered yet (ProposalPanel, which makes the link's own quote
+  `quote-from-<token>` with the optional items as sent). A dialog asks, optionally, how the client said yes and how
+  they'll pay; the quote gets `options.officeApproval {at, note, paymentMethod}` (the time it was marked), the same
+  draft deposit invoice as a client's approval (`approvedAt` reads the stamp), and the job moves from Quoting to
+  Approved. Nothing is sent. If the client later signs that link, the server adds the signature, answer time and
+  payment method to the same quote (no second quote or deposit).
 - **Emails**: the office email shows "Paying by"; once it is sent, the client gets a signed-copy email
   (`clientApprovedCopyEmail`) when the snapshot has their email and the company has a business email (reply-to).
 - Approved quotes show "Send to Billdu", which opens Money › Pricing at the Billdu section.
@@ -369,8 +376,10 @@ on the web:
   the database numbers it, publish a `document_links` row from `buildDocSnapshot`, revoke the old link),
   `invoice_from_quote {id, requestId, how: deposit|progress {pct} | amount {amount} | full | final}`,
   `record_payment {id, requestId, amount, date, method, reference?, note?}` (the money trigger works out the
-  invoice), `answer {id, accepted}` (the web's Mark approved / Mark declined: status only; not on a quote the client
-  signed, and an approved quote isn't declined), `void {id}`, `delete {id}`. `requestId` makes a retry find what the first try made. Answers
+  invoice), `answer {id, accepted, note?, paymentMethod?}` (the web's Mark approved / Mark declined; approving stamps
+  `officeApproval`, drafts the deposit invoice and approves the job, answering `{document, deposit}`; an approved
+  quote isn't declined), `approve_proposal {id, note?, paymentMethod?}` (Mark approved on a client link: its quote,
+  deposit and job, as on the web), `void {id}`, `delete {id}`. `requestId` makes a retry find what the first try made. Answers
   `{document, url?, created?}`; the app keeps `document` at once (`EditorModel.applyServerDocument`) and syncs.
 - Emailing the link is the web's `POST /api/documents/email`.
 - App code: `ios/PinPlan/Money/` (`QuotesInvoicesView`, `DocumentDetailView`, `DocumentEditView`,

@@ -3,6 +3,7 @@
 import { requireOffice } from "@/lib/server/auth";
 import {
   answerQuote,
+  approveProposal,
   createBlank,
   createQuote,
   deleteDraftAction,
@@ -81,7 +82,10 @@ export async function POST(req: Request): Promise<Response> {
         );
       case "answer":
         if (!id || typeof body.accepted !== "boolean") break;
-        return json(await answerQuote(ctx, { id, accepted: body.accepted }));
+        return json(await answerQuote(ctx, { id, accepted: body.accepted, note: str(body.note, 500) || null, paymentMethod: str(body.paymentMethod, 20) || null }));
+      case "approve_proposal":
+        if (!id) break;
+        return json(await approveProposal(ctx, { proposalId: id, note: str(body.note, 500) || null, paymentMethod: str(body.paymentMethod, 20) || null }));
       case "void":
         if (!id) break;
         return json(await voidDocument(ctx, { id }));

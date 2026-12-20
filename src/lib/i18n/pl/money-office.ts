@@ -1037,6 +1037,15 @@ const dict: Dictionary = {
   "Changes here are for this client only. Your usual validity and deposit are in Settings.": "Zmiany tutaj dotyczą tylko tego klienta. Zwykły termin i zaliczkę ustawisz w Ustawieniach.",
   "valid {n} day": {"one": "ważna {n} dzień", "few": "ważna {n} dni", "many": "ważna {n} dni", "other": "ważna {n} dnia"},
   "You have unsaved invoicing changes. Leave without saving?": "Masz niezapisane zmiany ustawień faktur. Wyjść bez zapisywania?",
+  "Marked approved — the deposit invoice is drafted for you to check": "Oznaczono jako zatwierdzoną — faktura zaliczkowa czeka na sprawdzenie",
+  "Marked approved by the office {when}": "Oznaczono jako zatwierdzoną przez biuro {when}",
+  "How the client said yes (optional)": "Jak klient się zgodził (opcjonalnie)",
+  "OK'd by text": "Zgoda SMS-em",
+  "How they'll pay (optional)": "Jak zapłaci (opcjonalnie)",
+  "Not said": "Nie podano",
+  "The quote is approved with today's date and time, the job moves to Approved, and the {amount} deposit invoice is drafted for you to check. Nothing is sent to the client.": "Wycena zostaje zatwierdzona z dzisiejszą datą i godziną, zlecenie przechodzi do „Zatwierdzone”, a faktura zaliczkowa na {amount} czeka na sprawdzenie. Nic nie jest wysyłane do klienta.",
+  "The quote is approved with today's date and time and the job moves to Approved. Nothing is sent to the client.": "Wycena zostaje zatwierdzona z dzisiejszą datą i godziną, a zlecenie przechodzi do „Zatwierdzone”. Nic nie jest wysyłane do klienta.",
+  "(marked by the office {when})": "(oznaczone przez biuro {when})",
 };
 
 export default dict;

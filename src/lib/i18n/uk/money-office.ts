@@ -1036,6 +1036,15 @@ const dict: Dictionary = {
   "Changes here are for this client only. Your usual validity and deposit are in Settings.": "Зміни тут — лише для цього клієнта. Звичайний термін і аванс задаються в налаштуваннях.",
   "valid {n} day": {"one": "дійсний {n} день", "few": "дійсний {n} дні", "many": "дійсний {n} днів", "other": "дійсний {n} дня"},
   "You have unsaved invoicing changes. Leave without saving?": "Є незбережені зміни налаштувань рахунків. Піти без збереження?",
+  "Marked approved — the deposit invoice is drafted for you to check": "Позначено як схвалене — рахунок на аванс підготовлено, перевірте його",
+  "Marked approved by the office {when}": "Позначено як схвалене офісом {when}",
+  "How the client said yes (optional)": "Як клієнт погодився (необов’язково)",
+  "OK'd by text": "Погоджено в SMS",
+  "How they'll pay (optional)": "Як платитимуть (необов’язково)",
+  "Not said": "Не сказано",
+  "The quote is approved with today's date and time, the job moves to Approved, and the {amount} deposit invoice is drafted for you to check. Nothing is sent to the client.": "Кошторис схвалено з сьогоднішньою датою й часом, робота переходить у «Схвалено», а рахунок на аванс {amount} підготовлено для перевірки. Клієнту нічого не надсилається.",
+  "The quote is approved with today's date and time and the job moves to Approved. Nothing is sent to the client.": "Кошторис схвалено з сьогоднішньою датою й часом, робота переходить у «Схвалено». Клієнту нічого не надсилається.",
+  "(marked by the office {when})": "(позначено офісом {when})",
 };
 
 export default dict;

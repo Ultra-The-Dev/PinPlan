@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { adjustAmount, canAddChangeOrders, docName, documentTotals, formatDocMoney, PAYMENT_METHODS, today } from "@/lib/documents";
 import type { BillableChange, InvoiceMode } from "@/lib/documents";
 import type { QuoteBuildOptions } from "@/lib/docFromEstimate";
+import { CLIENT_PAY_METHODS } from "@/lib/clientApproval";
 import { msg, useT } from "@/lib/i18n";
 import type { DocGrouping, DocumentSettings, PaymentMethod, SalesDoc } from "@/lib/types";
 import { Modal, parseAmount } from "./ui";
@@ -358,6 +359,54 @@ export function EmailDialog({ doc, settings, kind: initial, onClose, onSend }: {
           <button className="btn btn-brand flex-1" disabled={busy || !to.trim()}>
             {busy ? t("Sending…") : t("Send email")}
           </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/**
+ * "Mark approved" by the office (the client said yes by phone, text or in person): how they said yes and how they'll
+ * pay, both optional. Saving approves the quote, drafts the deposit invoice and approves the job (officeApproval.ts).
+ */
+export function ApproveDialog({ name, deposit, onClose, onSave }: { name: string; deposit: string | null; onClose: () => void; onSave: (a: { note: string; paymentMethod: string | null }) => void }) {
+  const t = useT();
+  const [note, setNote] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<string>("");
+  return (
+    <Modal title={t("Mark approved")} description={name} onClose={onClose}>
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSave({ note: note.trim(), paymentMethod: paymentMethod || null });
+        }}
+      >
+        <label className="block text-sm">
+          <span className="label">{t("How the client said yes (optional)")}</span>
+          <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("OK'd by text")} maxLength={500} autoFocus />
+        </label>
+        <label className="block text-sm">
+          <span className="label">{t("How they'll pay (optional)")}</span>
+          <select className="input" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
+            <option value="">{t("Not said")}</option>
+            {CLIENT_PAY_METHODS.map((m) => (
+              <option key={m.id} value={m.id}>
+                {t(m.label)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="text-xs text-slate-500">
+          {deposit
+            ? t("The quote is approved with today's date and time, the job moves to Approved, and the {amount} deposit invoice is drafted for you to check. Nothing is sent to the client.", { amount: deposit })
+            : t("The quote is approved with today's date and time and the job moves to Approved. Nothing is sent to the client.")}
+        </p>
+        <div className="flex gap-2 pt-1">
+          <button type="button" className="btn" onClick={onClose}>
+            {t("Cancel")}
+          </button>
+          <button className="btn btn-brand flex-1">{t("Mark approved")}</button>
         </div>
       </form>
     </Modal>

@@ -1015,6 +1015,15 @@ const moneyOffice: Dictionary = {
   "Changes here are for this client only. Your usual validity and deposit are in Settings.": "As alterações aqui valem só para este cliente. A validade e o sinal habituais ficam em Configurações.",
   "valid {n} day": {"one": "válido por {n} dia", "other": "válido por {n} dias"},
   "You have unsaved invoicing changes. Leave without saving?": "Você tem alterações de faturamento não salvas. Sair sem salvar?",
+  "Marked approved — the deposit invoice is drafted for you to check": "Marcado como aprovado — a fatura do sinal está pronta para você conferir",
+  "Marked approved by the office {when}": "Marcado como aprovado pelo escritório {when}",
+  "How the client said yes (optional)": "Como o cliente aprovou (opcional)",
+  "OK'd by text": "Aprovado por mensagem",
+  "How they'll pay (optional)": "Como vai pagar (opcional)",
+  "Not said": "Não informado",
+  "The quote is approved with today's date and time, the job moves to Approved, and the {amount} deposit invoice is drafted for you to check. Nothing is sent to the client.": "O orçamento é aprovado com a data e hora de hoje, o serviço passa para Aprovado e a fatura do sinal de {amount} fica em rascunho para você conferir. Nada é enviado ao cliente.",
+  "The quote is approved with today's date and time and the job moves to Approved. Nothing is sent to the client.": "O orçamento é aprovado com a data e hora de hoje e o serviço passa para Aprovado. Nada é enviado ao cliente.",
+  "(marked by the office {when})": "(marcado pelo escritório {when})",
 };
 
 export default moneyOffice;

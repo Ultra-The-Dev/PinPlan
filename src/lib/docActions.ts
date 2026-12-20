@@ -2,13 +2,16 @@
 // Saving quotes / invoices / credit notes and payments on this device (they sync like the rest of the job), issuing
 // them (the cloud gives the number), publishing client links, and the live lists the screens read.
 import { useCallback, useEffect, useState } from "react";
+import { autoDepositFor } from "./autoDeposit";
 import { missingNewArgs } from "./clientApproval";
 import { db, getAllDocs, getProjectDocs, newId, nowIso, put, remove } from "./db";
 import { buildDocSnapshot, documentUrl, formatDocNumber, snapshotHash, today, withTotals, type DocSnapshot } from "./documents";
 import { msg, t } from "./i18n";
+import { markQuoteApproved, type OfficeApprovalInput } from "./officeApproval";
 import { newToken } from "./proposal";
 import type { PayOnlineState } from "./onlinePay";
 import { getSupabase, supabaseConfigured } from "./supabase";
+import { useEditor } from "./store";
 import { SYNCED_EVENT, useSyncStatus } from "./sync";
 import { useTeam } from "./team";
 import { can } from "./teamLogic";
@@ -374,4 +377,30 @@ export function useJobDocs(projectId: string | undefined) {
 /** Every document on this device. */
 export function useAllDocs() {
   return useDocsQuery(undefined, true);
+}
+
+/**
+ * The office's "Mark approved" on a quote (officeApproval.ts): the quote approved with the time, the deposit invoice
+ * drafted (the same fixed id as a client's approval, so never two), and the job moved to Approved. Returns the draft
+ * deposit invoice, when one was made.
+ */
+export async function approveQuoteByOffice(quote: SalesDoc, input: OfficeApprovalInput, ctx: { all: SalesDoc[]; settings: DocumentSettings }): Promise<{ quote: SalesDoc; deposit: SalesDoc | null }> {
+  const saved = await saveDoc(markQuoteApproved(quote, input));
+  const others = ctx.all.filter((d) => d.id !== saved.id).concat(saved);
+  const draft = autoDepositFor(saved, others, { now: input.at, day: input.at.slice(0, 10), settings: ctx.settings });
+  const deposit = draft && !(await db().salesDocs.get(draft.id)) ? await saveDoc(draft) : null;
+  await approveJob(saved.projectId);
+  return { quote: saved, deposit };
+}
+
+/** A job still in Quoting moves to Approved (through the editor when it's the open job, so the screen follows). */
+export async function approveJob(projectId: string | null | undefined): Promise<void> {
+  if (!projectId) return;
+  const ed = useEditor.getState();
+  if (ed.project?.id === projectId) {
+    if (ed.project.status === "estimate") await ed.updateProject({ status: "approved" });
+    return;
+  }
+  const p = await db().projects.get(projectId);
+  if (p && !p.deleted && p.status === "estimate") await put("projects", { ...p, status: "approved" });
 }

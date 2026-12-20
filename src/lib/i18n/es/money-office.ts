@@ -1014,6 +1014,15 @@ const dict: Dictionary = {
   "Changes here are for this client only. Your usual validity and deposit are in Settings.": "Los cambios aquí son solo para este cliente. Tu validez y anticipo habituales están en Configuración.",
   "valid {n} day": {"one": "válida {n} día", "other": "válida {n} días"},
   "You have unsaved invoicing changes. Leave without saving?": "Tienes cambios sin guardar en la facturación. ¿Salir sin guardar?",
+  "Marked approved — the deposit invoice is drafted for you to check": "Marcado como aprobado: la factura del anticipo está lista para que la revises",
+  "Marked approved by the office {when}": "Marcado como aprobado por la oficina {when}",
+  "How the client said yes (optional)": "Cómo dijo que sí el cliente (opcional)",
+  "OK'd by text": "Aprobado por mensaje",
+  "How they'll pay (optional)": "Cómo va a pagar (opcional)",
+  "Not said": "Sin indicar",
+  "The quote is approved with today's date and time, the job moves to Approved, and the {amount} deposit invoice is drafted for you to check. Nothing is sent to the client.": "El presupuesto queda aprobado con la fecha y hora de hoy, el trabajo pasa a Aprobado y la factura del anticipo de {amount} queda en borrador para que la revises. No se envía nada al cliente.",
+  "The quote is approved with today's date and time and the job moves to Approved. Nothing is sent to the client.": "El presupuesto queda aprobado con la fecha y hora de hoy y el trabajo pasa a Aprobado. No se envía nada al cliente.",
+  "(marked by the office {when})": "(marcado por la oficina {when})",
 };
 
 export default dict;

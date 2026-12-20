@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { buildDocSnapshot, documentTotals, snapshotHash } from "@/lib/documents";
 import {
   answerQuote,
+  approveProposal,
   cleanPatch,
   createBlank,
   createQuote,
@@ -152,6 +153,53 @@ describe("app quotes", () => {
     expect((await answerQuote(ctx, { id: q2.id, accepted: true })).document.status).toBe("accepted");
     const { document: inv } = await createBlank(ctx, { jobId: "p1", requestId: "a3", kind: "invoice" });
     await fails(answerQuote(ctx, { id: inv.id, accepted: true }), /Only quotes/);
+  });
+
+  it("Mark approved with a note and payment method drafts the deposit invoice and approves the job, once", async () => {
+    const { document: d } = await createBlank(ctx, { jobId: "p1", requestId: "c1", kind: "quote" });
+    await saveDocument(ctx, { id: d.id, patch: { lines: [{ id: "l1", kind: "item", description: "Camera", qty: 4, unitPrice: 250, taxable: false }], deposit: { type: "pct", value: 10 } } });
+    const sent = (await sendDocument(ctx, { id: d.id, origin: SITE })).document;
+    const ok = await answerQuote(ctx, { id: sent.id, accepted: true, note: " OK'd by text ", paymentMethod: "check" });
+    expect(ok.document.status).toBe("accepted");
+    expect(ok.document.options?.officeApproval).toMatchObject({ note: "OK'd by text", paymentMethod: "check" });
+    expect(ok.document.options?.officeApproval?.at).toMatch(/^2026-12-17T15:00/);
+    expect(ok.deposit?.id).toBe(`deposit-${sent.id}`);
+    expect(stored(`deposit-${sent.id}`)).toMatchObject({ kind: "invoice", status: "draft", total: 100, convertedFrom: sent.id });
+    expect(state.tables.projects[0].status).toBe("approved");
+    expect((await answerQuote(ctx, { id: sent.id, accepted: true })).deposit).toBeUndefined();
+    expect(state.tables.sales_documents.filter((r) => r.kind === "invoice")).toHaveLength(1);
+  });
+
+  it("approves a client link for the client: the link's quote, its deposit, the job approved", async () => {
+    state.tables.proposals = [
+      {
+        id: "tok-0000000000000000001",
+        project_id: "p1",
+        status: "viewed",
+        snapshot: {
+          title: "Quote — 1 Main St", createdAt: "2026-12-16T12:00:00.000Z", validUntil: null, currency: "USD", taxPct: 0, detail: "lines", depositPct: 20, terms: "",
+          client: { name: "Acme Homes", email: "", phone: "", address: "1 Main St" },
+          lines: [
+            { key: "dev:cam-indoor", description: "Camera", qty: 5, unit: "ea", unitPrice: 120, total: 600, group: "devices" },
+            { key: "opt:extra", description: "Extra", qty: 1, unit: "ea", unitPrice: 50, total: 50, group: "devices", optional: true, included: false },
+          ],
+        },
+      },
+    ];
+    const r = await approveProposal(ctx, { proposalId: "tok-0000000000000000001", note: "In person", paymentMethod: "cash" });
+    expect(r.document.id).toBe("quote-from-tok-0000000000000000001");
+    expect(r.document).toMatchObject({ status: "accepted", total: 600 });
+    expect(r.document.options?.approval?.proposalId).toBe("tok-0000000000000000001");
+    expect(r.document.options?.officeApproval?.paymentMethod).toBe("cash");
+    expect(r.deposit?.total).toBe(120);
+    expect(state.tables.projects[0].status).toBe("approved");
+    // Again: the same quote, nothing new.
+    const again = await approveProposal(ctx, { proposalId: "tok-0000000000000000001" });
+    expect(again.created).toBe(false);
+    expect(state.tables.sales_documents).toHaveLength(2);
+    state.tables.proposals[0].status = "declined";
+    state.tables.proposals[0].id = "tok-0000000000000000002";
+    await fails(approveProposal(ctx, { proposalId: "tok-0000000000000000002" }), /already answered/);
   });
 
   it("deletes drafts (soft)", async () => {

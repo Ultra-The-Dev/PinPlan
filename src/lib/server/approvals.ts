@@ -262,6 +262,33 @@ export async function processProposal(id: string): Promise<ApprovalResult> {
         docs = await jobDocs(job.project.id);
         quote = docs.find((d) => d.id === quoteId) ?? (saved === "exists" ? null : saved);
       }
+      if (quote && !quote.deleted && quote.options?.officeApproval && !quote.signature && p.status === "accepted") {
+        // The office marked the link approved before the client signed it: the signature joins that quote (its lines
+        // stay as the office approved them).
+        const approval = {
+          ...(quote.options.approval ?? {}),
+          source: "proposal" as const,
+          proposalId: p.id,
+          signerName: p.client_name,
+          respondedAt: p.responded_at,
+          signature: p.signature,
+          chosenOptions: p.chosen_options ?? quote.options.approval?.chosenOptions ?? [],
+          clientNote: p.client_note,
+          total: p.accepted_total,
+          ...(p.payment_method ? { paymentMethod: p.payment_method } : {}),
+        };
+        const options = { ...quote.options, approval };
+        await patch("sales_documents", `id=eq.${enc(quote.id)}&signature=is.null`, {
+          signer_name: p.client_name,
+          signature: p.signature,
+          responded_at: p.responded_at,
+          client_note: p.client_note,
+          ...(p.payment_method ? { payment_method: p.payment_method } : {}),
+          options,
+          updated_at: new Date().toISOString(),
+        });
+        quote = { ...quote, signerName: p.client_name, signature: p.signature, respondedAt: p.responded_at, options };
+      }
       if (quote && !quote.deleted) {
         result.quoteId = quote.id;
         params.quoteId = quote.id;
