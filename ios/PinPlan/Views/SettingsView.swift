@@ -530,12 +530,17 @@ struct QuoteSettingsView: View {
     @State private var days = 0.0
     @State private var status: String?
     @State private var saving = false
+    @State private var unreadable = false
 
-    private var edited: QuoteDefaults { QuoteDefaults(depositPct: deposit, validDays: Int(days.rounded())) }
+    private var edited: QuoteDefaults { QuoteDefaults(depositPct: deposit, validDays: Int(min(3650, max(0, days.isFinite ? days : 0)).rounded())) }
 
     var body: some View {
         SentenceForm {
-            if loaded == nil {
+            if unreadable {
+                Section {
+                    Text("Couldn't read your company's quote settings. Check the connection and open this page again.").foregroundStyle(.secondary)
+                }
+            } else if loaded == nil {
                 Section { ProgressView() }
             } else {
                 Section {
@@ -551,7 +556,7 @@ struct QuoteSettingsView: View {
         }
         .navigationTitle("Quotes")
         .task {
-            let d = await app.cloud.quoteDefaults() ?? .builtIn
+            guard let d = await app.cloud.quoteDefaults() else { unreadable = true; return }
             loaded = d
             deposit = d.depositPct
             days = Double(d.validDays)

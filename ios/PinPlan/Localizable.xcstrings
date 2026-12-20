@@ -558,6 +558,98 @@
         }
       }
     },
+    "Couldn't read your company's quote settings. Check the connection and open this page again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer la configuración de cotizaciones de tu empresa. Revisa la conexión y vuelve a abrir esta página."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się wczytać ustawień wycen firmy. Sprawdź połączenie i otwórz tę stronę ponownie."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler as configurações de orçamento da sua empresa. Verifique a conexão e abra esta página de novo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось загрузить настройки смет вашей компании. Проверьте подключение и откройте эту страницу снова."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вдалося завантажити налаштування кошторисів вашої компанії. Перевірте з’єднання і відкрийте цю сторінку знову."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không đọc được cài đặt báo giá của công ty. Kiểm tra kết nối rồi mở lại trang này."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取您公司的报价单设置。请检查网络连接后重新打开此页面。"
+          }
+        }
+      }
+    },
+    "Couldn't read your usual deposit and validity. Check the connection, or set them with Change." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron leer tu anticipo y validez habituales. Revisa la conexión o fíjalos con Cambiar."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się wczytać zwykłej zaliczki i ważności. Sprawdź połączenie albo ustaw je przyciskiem Zmień."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler seu sinal e validade habituais. Verifique a conexão ou defina-os em Alterar."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось загрузить ваш обычный аванс и срок. Проверьте подключение или задайте их кнопкой «Изменить»."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вдалося завантажити ваш звичайний аванс і термін. Перевірте з’єднання або задайте їх кнопкою «Змінити»."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không đọc được tiền cọc và thời hạn thường dùng. Kiểm tra kết nối, hoặc đặt bằng nút Thay đổi."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取您的常用定金和有效期。请检查网络连接，或用“更改”来设置。"
+          }
+        }
+      }
+    },
     "Create invoice" : {
       "localizations" : {
         "es" : {
@@ -1156,6 +1248,52 @@
         }
       }
     },
+    "Open Northpin on the web once to set up quotes and invoices, then try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Northpin en la web una vez para configurar cotizaciones y facturas, y vuelve a intentarlo."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwórz raz Northpin w przeglądarce, aby skonfigurować wyceny i faktury, i spróbuj ponownie."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra o Northpin na web uma vez para configurar orçamentos e faturas e tente de novo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Откройте Northpin на сайте один раз, чтобы настроить сметы и счета, и попробуйте снова."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Відкрийте Northpin на сайті один раз, щоб налаштувати кошториси й рахунки, і спробуйте знову."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở Northpin trên web một lần để thiết lập báo giá và hóa đơn, rồi thử lại."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先在网页上打开一次 Northpin 来设置报价单和发票，然后重试。"
+          }
+        }
+      }
+    },
     "Open the approved quote" : {
       "localizations" : {
         "es" : {
@@ -1382,6 +1520,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "报价单：定金和有效期"
+          }
+        }
+      }
+    },
+    "Reading your usual deposit and validity…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leyendo tu anticipo y validez habituales…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wczytywanie zwykłej zaliczki i ważności…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lendo seu sinal e validade habituais…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Загружаем ваш обычный аванс и срок…"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Завантажуємо ваш звичайний аванс і термін…"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang đọc tiền cọc và thời hạn thường dùng…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在读取您的常用定金和有效期…"
           }
         }
       }

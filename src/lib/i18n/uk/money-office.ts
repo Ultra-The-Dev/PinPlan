@@ -1035,6 +1035,7 @@ const dict: Dictionary = {
   "(your defaults)": "(ваші налаштування)",
   "Changes here are for this client only. Your usual validity and deposit are in Settings.": "Зміни тут — лише для цього клієнта. Звичайний термін і аванс задаються в налаштуваннях.",
   "valid {n} day": {"one": "дійсний {n} день", "few": "дійсний {n} дні", "many": "дійсний {n} днів", "other": "дійсний {n} дня"},
+  "You have unsaved invoicing changes. Leave without saving?": "Є незбережені зміни налаштувань рахунків. Піти без збереження?",
 };
 
 export default dict;

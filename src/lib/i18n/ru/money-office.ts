@@ -1036,6 +1036,7 @@ const moneyOffice: Dictionary = {
   "(your defaults)": "(ваши настройки)",
   "Changes here are for this client only. Your usual validity and deposit are in Settings.": "Изменения здесь — только для этого клиента. Обычный срок и аванс задаются в настройках.",
   "valid {n} day": {"one": "действует {n} день", "few": "действует {n} дня", "many": "действует {n} дней", "other": "действует {n} дня"},
+  "You have unsaved invoicing changes. Leave without saving?": "Есть несохранённые изменения настроек счетов. Уйти без сохранения?",
 };
 
 export default moneyOffice;

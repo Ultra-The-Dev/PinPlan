@@ -951,6 +951,7 @@ const dict: Dictionary = {
   "(your defaults)": "(mặc định của bạn)",
   "Changes here are for this client only. Your usual validity and deposit are in Settings.": "Thay đổi ở đây chỉ áp dụng cho khách hàng này. Thời hạn và tiền cọc thường dùng nằm trong Cài đặt.",
   "valid {n} day": {"other": "hiệu lực {n} ngày"},
+  "You have unsaved invoicing changes. Leave without saving?": "Bạn có thay đổi cài đặt hóa đơn chưa lưu. Rời đi mà không lưu?",
 };
 
 export default dict;

@@ -54,8 +54,9 @@ struct ClientProposalView: View {
         }
         .navigationTitle("Quote for the client")
         .task {
+            async let d = app.cloud.quoteDefaults()
             await refresh()
-            if let d = await app.cloud.quoteDefaults() { defaults = d }
+            if let d = await d { defaults = d }
         }
         .refreshable { await refresh() }
     }
@@ -88,12 +89,18 @@ struct ClientProposalView: View {
 
     private var usual: QuoteDefaults { defaults ?? .builtIn }
 
-    private static func number(_ s: String) -> Double? { Double(s.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")) }
+    private static func number(_ s: String) -> Double? {
+        Double(s.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")).flatMap { $0.isFinite ? $0 : nil }
+    }
+
+    /// Whole days, 0…3650 (a pasted huge number mustn't crash the conversion).
+    private static func dayCount(_ v: Double?) -> Int? { v.map { Int(min(3650, max(0, $0)).rounded()) } }
 
     /// "Deposit 10% · valid 30 days (your defaults)": what the client link will use unless "Change" is tapped.
     private var termsSummary: String {
+        if defaults == nil, deposit == nil, validDays == nil { return String(localized: "Reading your usual deposit and validity…") }
         let dep = Self.number(deposit ?? usual.depositText) ?? 0
-        let days = Int((Self.number(validDays ?? usual.validText) ?? 0).rounded())
+        let days = Self.dayCount(Self.number(validDays ?? usual.validText)) ?? 0
         let a = dep > 0 ? String(localized: "Deposit \(dep.clean)%") : String(localized: "No deposit")
         let b = days > 0 ? String(localized: "valid \(days) days") : String(localized: "no expiry")
         let mine = deposit == nil && validDays == nil ? " " + String(localized: "(your defaults)") : ""
@@ -174,6 +181,14 @@ struct ClientProposalView: View {
         problem = nil
         busy = String(localized: "Preparing…")
         defer { busy = nil }
+        // Never fall back to the built-in 50% / 30 days unseen: read the company's values first.
+        if defaults == nil, deposit == nil || validDays == nil {
+            defaults = await app.cloud.quoteDefaults()
+            if defaults == nil {
+                problem = String(localized: "Couldn't read your usual deposit and validity. Check the connection, or set them with Change.")
+                return
+            }
+        }
         let b = model.bundle, catalog = app.catalog, store = app.store
         let pricing = model.pricing
         let est = b.estimate(catalog: catalog, products: app.products, pricing: pricing)
@@ -187,8 +202,8 @@ struct ClientProposalView: View {
         let open = (rows ?? []).filter { $0.status == "sent" || $0.status == "viewed" }.map(\.id)
         let business = app.business
         let origin = app.settings.serverURL
-        let dep = Self.number(deposit ?? usual.depositText)
-        let days = Self.number(validDays ?? usual.validText).map { Int($0.rounded()) }.flatMap { $0 > 0 ? $0 : nil }
+        let dep = Self.number(deposit ?? usual.depositText).map { min(100, max(0, $0)) }
+        let days = Self.dayCount(Self.number(validDays ?? usual.validText)).flatMap { $0 > 0 ? $0 : nil }
         do {
             try await app.cloud.publishProposal(token: token, projectId: b.project.id, images: images, build: { urls in
                 Proposals.snapshot(bundle: b, catalog: catalog, takeoff: takeoff, estimate: est, business: business, currency: pricing.currency,

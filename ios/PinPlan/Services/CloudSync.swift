@@ -995,12 +995,10 @@ final class CloudSync {
         let row = try await firstRow("document_settings", columns: "config", client: client, token: tok)
         let now = isoNow()
         let config = d.merged(into: row?["config"] as? [String: Any], now: now)
-        if row == nil {
-            try await client.insertIfMissing("document_settings", conflict: "owner_id", row: ["owner_id": owner, "config": config, "updated_at": now], token: tok)
-        } else {
-            let n = try await client.updateCounting("document_settings", filter: "owner_id=eq." + owner, values: ["config": config, "updated_at": now], select: "owner_id", token: tok)
-            if n == 0 { throw SupabaseClient.Failure(message: String(localized: "Only the owner or an admin can change this.")) }
-        }
+        // No company invoicing settings yet: the web sets them up (with every default) the first time it syncs.
+        guard row != nil else { throw SupabaseClient.Failure(message: String(localized: "Open Northpin on the web once to set up quotes and invoices, then try again.")) }
+        let n = try await client.updateCounting("document_settings", filter: "owner_id=eq." + owner, values: ["config": config, "updated_at": now], select: "owner_id", token: tok)
+        if n == 0 { throw SupabaseClient.Failure(message: String(localized: "Only the owner or an admin can change this.")) }
     }
 
     /// Phone banners go to this device for the signed-in account.

@@ -1013,6 +1013,7 @@ const dict: Dictionary = {
   "(your defaults)": "(tu configuración)",
   "Changes here are for this client only. Your usual validity and deposit are in Settings.": "Los cambios aquí son solo para este cliente. Tu validez y anticipo habituales están en Configuración.",
   "valid {n} day": {"one": "válida {n} día", "other": "válida {n} días"},
+  "You have unsaved invoicing changes. Leave without saving?": "Tienes cambios sin guardar en la facturación. ¿Salir sin guardar?",
 };
 
 export default dict;

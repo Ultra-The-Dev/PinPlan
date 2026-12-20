@@ -53,9 +53,25 @@ export default function DocSettingsPanel() {
       e.preventDefault();
       e.returnValue = "";
     };
+    // A link inside the app (the header, the settings menu) leaves without a page unload: ask on those clicks too.
+    // Capture phase on the document runs before the app's own link handlers.
+    const leave = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!a || a.target === "_blank") return;
+      const to = new URL(a.href, window.location.href);
+      if (to.pathname === window.location.pathname && to.search === window.location.search) return;
+      if (window.confirm(t("You have unsaved invoicing changes. Leave without saving?"))) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
     window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [unsaved]);
+    document.addEventListener("click", leave, true);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      document.removeEventListener("click", leave, true);
+    };
+  }, [unsaved, t]);
   if (!s) return <p className="text-sm text-slate-500">{t("Loading…")}</p>;
 
   const dirty = JSON.stringify(s) !== orig;

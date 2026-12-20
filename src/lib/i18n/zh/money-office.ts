@@ -891,6 +891,7 @@ const moneyOffice: Dictionary = {
   "(your defaults)": "（您的默认设置）",
   "Changes here are for this client only. Your usual validity and deposit are in Settings.": "此处的更改仅适用于此客户。常用有效期和定金在设置中。",
   "valid {n} day": {"other": "有效期 {n} 天"},
+  "You have unsaved invoicing changes. Leave without saving?": "您有未保存的开票设置更改。不保存就离开吗？",
 };
 
 export default moneyOffice;
