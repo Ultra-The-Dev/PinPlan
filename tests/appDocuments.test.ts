@@ -166,8 +166,13 @@ describe("app quotes", () => {
     expect(ok.deposit?.id).toBe(`deposit-${sent.id}`);
     expect(stored(`deposit-${sent.id}`)).toMatchObject({ kind: "invoice", status: "draft", total: 100, convertedFrom: sent.id });
     expect(state.tables.projects[0].status).toBe("approved");
-    expect((await answerQuote(ctx, { id: sent.id, accepted: true })).deposit).toBeUndefined();
+    expect((await answerQuote(ctx, { id: sent.id, accepted: true })).deposit).toBeNull();
     expect(state.tables.sales_documents.filter((r) => r.kind === "invoice")).toHaveLength(1);
+    // A retry after the first call stopped before the deposit and the job: it finishes them, once.
+    state.tables.sales_documents = state.tables.sales_documents.filter((r) => r.kind !== "invoice");
+    state.tables.projects[0].status = "estimate";
+    expect((await answerQuote(ctx, { id: sent.id, accepted: true })).deposit?.id).toBe(`deposit-${sent.id}`);
+    expect(state.tables.projects[0].status).toBe("approved");
   });
 
   it("approves a client link for the client: the link's quote, its deposit, the job approved", async () => {

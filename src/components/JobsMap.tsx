@@ -13,8 +13,9 @@ import { mapTiles } from "@/lib/endpoints";
 import { filterJobs, isPlaced, jobLabelList, jobTitle, labelOptions, statusCounts } from "@/lib/jobFilters";
 import type { Project, ProjectStatus } from "@/lib/types";
 
-const COLOR: Record<ProjectStatus, string> = { ...PROJECT_STATUS_HEX };
-const STATUSES = Object.keys(COLOR) as ProjectStatus[];
+// Stored statuses only (Complete is worked out from invoices on the jobs list, not here).
+const STATUSES = ["estimate", "approved", "installed"] as const satisfies readonly ProjectStatus[];
+const COLOR: Record<ProjectStatus, string> = { estimate: PROJECT_STATUS_HEX.estimate, approved: PROJECT_STATUS_HEX.approved, installed: PROJECT_STATUS_HEX.installed };
 
 /** Popup body built with DOM nodes (job text is user input, so never innerHTML). */
 function popup(j: Project): HTMLElement {

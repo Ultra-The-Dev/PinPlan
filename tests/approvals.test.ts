@@ -173,6 +173,12 @@ describe("server follow-up to a client's answer", () => {
     const opts = quote.options as { approval: Row; officeApproval: Row };
     expect(opts.officeApproval.note).toBe("OK'd by text");
     expect(opts.approval).toMatchObject({ signerName: "Test Client", respondedAt: RESPONDED, chosenOptions: ["opt:door"], paymentMethod: "zelle" });
+    // The backstop doesn't take the signed quote for a second answer (no second bell or banner).
+    const { processPending } = await import("@/lib/server/approvals");
+    const sent = pushes.length;
+    const pending = await processPending();
+    expect([...pending.proposals, ...pending.quotes]).toEqual([]);
+    expect(pushes).toHaveLength(sent);
   });
 
   it("runs once: a second call (reload, the backstop) changes nothing and sends nothing", async () => {

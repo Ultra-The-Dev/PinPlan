@@ -375,7 +375,11 @@ export async function answerQuote(ctx: McpContext, input: { id: string; accepted
   if (doc.kind !== "quote") throw new ToolError("Only quotes are approved or declined.", "invalid");
   if (doc.status === "void") throw new ToolError("This document is void.", "invalid");
   const want = input.accepted ? "accepted" : "declined";
-  if (doc.status === want) return { document: doc };
+  if (doc.status === want) {
+    // A retry after a dropped connection: finish what the first call may not have (each step happens only once).
+    if (input.accepted && doc.options?.officeApproval) return { document: doc, deposit: await afterOfficeApproval(ctx, doc, nowOf(ctx).toISOString()) };
+    return { document: doc };
+  }
   if (doc.status === "accepted") throw new ToolError("This quote is already approved.", "invalid");
   const now = nowOf(ctx);
   const at = now.toISOString();
@@ -399,7 +403,11 @@ export async function approveProposal(ctx: McpContext, input: { proposalId: stri
   if (p.snapshot?.kind === "review") throw new ToolError("A plan review isn't a quote.", "invalid");
   const id = proposalQuoteId(p.id);
   const prior = await ctx.data.document(id);
-  if (prior) return { document: prior, created: false };
+  if (prior) {
+    // A retry: finish the deposit and the job if the first call stopped after the quote.
+    const deposit = prior.options?.officeApproval && !prior.deleted ? await afterOfficeApproval(ctx, prior, nowOf(ctx).toISOString()) : null;
+    return { document: prior, created: false, deposit };
+  }
   if (p.status !== "sent" && p.status !== "viewed") throw new ToolError("The client has already answered this link (or it was withdrawn).", "invalid");
   const project = await jobOrFail(ctx, p.project_id);
   const [owner, { documents }] = await Promise.all([companyOf(ctx), ctx.data.settings()]);

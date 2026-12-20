@@ -286,6 +286,8 @@ export async function processProposal(id: string): Promise<ApprovalResult> {
           ...(p.payment_method ? { payment_method: p.payment_method } : {}),
           options,
           updated_at: new Date().toISOString(),
+          // The signature is this link's answer (handled here): the backstop must not take it for a second one.
+          approval_processed_at: new Date().toISOString(),
         });
         quote = { ...quote, signerName: p.client_name, signature: p.signature, respondedAt: p.responded_at, options };
       }
