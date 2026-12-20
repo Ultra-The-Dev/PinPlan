@@ -92,6 +92,8 @@ public struct SalesDoc: Codable, Hashable, Identifiable, Sendable {
     public var signerName: String?
     public var signature: String?
     public var clientNote: String?
+    /// How the client said they'll pay when they approved (zelle, check, wire, cash). Read only: set by the client's page.
+    public var paymentMethod: String?
     public var paidAt: String?
     public var voidedAt: String?
     public var createdAt: String
@@ -110,7 +112,7 @@ public struct SalesDoc: Codable, Hashable, Identifiable, Sendable {
         case id, projectId, kind, title, number, status, issueDate, dueDate, validUntil, termsDays, client, lines, discount, taxes, fees, deposit
         case deductions, currency, notes, terms, footer, internalNotes, options, subtotal, discountTotal, taxTotal, total, amountPaid, balanceDue
         case source, convertedFrom, invoiceType, billedPct, shareToken, shareHash, sentAt, viewedAt, respondedAt, signerName, signature
-        case clientNote, paidAt, voidedAt, createdAt, updatedAt, deleted
+        case clientNote, paymentMethod, paidAt, voidedAt, createdAt, updatedAt, deleted
     }
 
     public init(from decoder: Decoder) throws {
@@ -156,6 +158,7 @@ public struct SalesDoc: Codable, Hashable, Identifiable, Sendable {
         signerName = c.loose(String.self, .signerName)
         signature = c.loose(String.self, .signature)
         clientNote = c.loose(String.self, .clientNote)
+        paymentMethod = c.loose(String.self, .paymentMethod)
         paidAt = c.loose(String.self, .paidAt)
         voidedAt = c.loose(String.self, .voidedAt)
         createdAt = c.looseString(.createdAt)

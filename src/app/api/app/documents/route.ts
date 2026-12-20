@@ -2,6 +2,7 @@
 // only; everything runs as the caller (their token, RLS) through src/lib/server/appDocuments.ts.
 import { requireOffice } from "@/lib/server/auth";
 import {
+  answerQuote,
   createBlank,
   createQuote,
   deleteDraftAction,
@@ -78,6 +79,9 @@ export async function POST(req: Request): Promise<Response> {
             note: str(body.note, 2000) || null,
           }),
         );
+      case "answer":
+        if (!id || typeof body.accepted !== "boolean") break;
+        return json(await answerQuote(ctx, { id, accepted: body.accepted }));
       case "void":
         if (!id) break;
         return json(await voidDocument(ctx, { id }));

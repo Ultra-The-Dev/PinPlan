@@ -14,6 +14,7 @@ struct DocumentDetailView: View {
     @State private var paying = false
     @State private var confirmVoid = false
     @State private var confirmDelete = false
+    @State private var confirmAnswer: Bool?
     @State private var working = false
     @State private var error: String?
 
@@ -42,7 +43,13 @@ struct DocumentDetailView: View {
                 if d.kind == .quote, let v = d.validUntil, !v.isEmpty { LabeledContent("Valid until", value: v) }
                 if d.kind == .invoice, let v = d.dueDate, !v.isEmpty { LabeledContent("Due", value: v) }
                 if let t = SalesDocs.invoiceTypeText(d) { LabeledContent("Type", value: t) }
-                if let signer = d.signerName, !signer.isEmpty, d.status == .accepted { LabeledContent("Approved by", value: signer) }
+            }
+            if d.kind == .quote, d.status == .accepted { approvedSection(d) }
+            if d.kind == .quote, d.status == .declined {
+                Section {
+                    let who = (d.signerName ?? "").isEmpty ? String(localized: "Declined") : String(localized: "Declined by \(d.signerName ?? "")")
+                    Label(who + ((d.clientNote ?? "").isEmpty ? "." : ": “\(d.clientNote ?? "")”"), systemImage: "xmark.seal").foregroundStyle(.red)
+                }
             }
             Section(sentence: String(localized: "Lines")) {
                 let lines = d.lines.map(DocLineDraft.init(json:))
@@ -96,6 +103,14 @@ struct DocumentDetailView: View {
         .confirmationDialog("Void \(SalesDocs.name(d))?", isPresented: $confirmVoid, titleVisibility: .visible) {
             Button("Void", role: .destructive) { perform(AppDocs.void(d)) }
         } message: { Text("Its number stays used and the client's link stops working. This can't be undone.") }
+        .confirmationDialog(confirmAnswer == true ? LocalizedStringKey("Mark this quote approved?") : LocalizedStringKey("Mark this quote declined?"),
+                            isPresented: Binding(get: { confirmAnswer != nil }, set: { if !$0 { confirmAnswer = nil } }), titleVisibility: .visible) {
+            if let yes = confirmAnswer {
+                Button(yes ? LocalizedStringKey("Mark approved") : LocalizedStringKey("Mark declined"), role: yes ? nil : .destructive) { perform(AppDocs.answer(d, accepted: yes)) }
+            }
+        } message: {
+            Text(confirmAnswer == true ? LocalizedStringKey("For when the client said yes by phone, text or in person.") : LocalizedStringKey("For when the client said no by phone, text or in person."))
+        }
         .confirmationDialog("Delete this draft?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { perform(AppDocs.delete(d), leave: true) }
         }
@@ -106,10 +121,46 @@ struct DocumentDetailView: View {
         case .edit: Button { editing = true } label: { Label("Edit", systemImage: "pencil") }
         case .send: Button { sending = true } label: { Label(d.status == .draft ? "Finalize and send" : "Send to client", systemImage: "paperplane") }
         case .resend: Button { sending = true } label: { Label("Send again", systemImage: "paperplane") }
+        case .markApproved: Button { confirmAnswer = true } label: { Label("Mark approved", systemImage: "checkmark.circle") }
+        case .markDeclined: Button { confirmAnswer = false } label: { Label("Mark declined", systemImage: "xmark.circle") }
         case .makeInvoice: Button { invoicing = true } label: { Label("Make an invoice", systemImage: "doc.badge.plus") }
         case .recordPayment: Button { paying = true } label: { Label("Record a payment", systemImage: "dollarsign.circle") }
         case .void: Button(role: .destructive) { confirmVoid = true } label: { Label("Void", systemImage: "xmark.circle") }
         case .delete: Button(role: .destructive) { confirmDelete = true } label: { Label("Delete draft", systemImage: "trash") }
+        }
+    }
+
+    /// Like the web's approved banner: who approved and when (or that the office marked it), how they'll pay, their note,
+    /// and the next bill: the deposit until something is billed, then the rest.
+    @ViewBuilder private func approvedSection(_ d: SalesDoc) -> some View {
+        Section {
+            let signer = d.signerName ?? ""
+            let who = signer.isEmpty ? String(localized: "Approved") : String(localized: "Approved by \(signer)")
+            let when = (d.respondedAt ?? "").isEmpty ? String(localized: "(marked by the office)") : String(localized: "on \(FieldDocs.localDay(d.respondedAt ?? ""))")
+            Label(who + " " + when, systemImage: "checkmark.seal.fill").foregroundStyle(Color.approved)
+            if let pay = Self.payLabel(d.paymentMethod) { LabeledContent("Paying by", value: pay) }
+            if let note = d.clientNote, !note.isEmpty { Text(verbatim: "“\(note)”").font(.callout) }
+            if let next = AppDocs.nextBill(d, in: model.bundle.salesDocs) {
+                switch next {
+                case .deposit(let amount):
+                    Button { invoicing = true } label: { Label("Bill the deposit (\(SalesDocs.money(amount, currency: d.currency)))", systemImage: "banknote") }
+                case .rest:
+                    Button { invoicing = true } label: { Label("Bill the rest", systemImage: "doc.badge.plus") }
+                case .create:
+                    Button { invoicing = true } label: { Label("Create invoice", systemImage: "doc.badge.plus") }
+                }
+            }
+        }
+    }
+
+    /// The client's choice on the approval page (clientApproval.ts CLIENT_PAY_METHODS).
+    private static func payLabel(_ id: String?) -> String? {
+        switch id {
+        case "zelle": return "Zelle"
+        case "check": return String(localized: "Check")
+        case "wire": return String(localized: "Wire / bank transfer")
+        case "cash": return String(localized: "Cash")
+        default: return nil
         }
     }
 

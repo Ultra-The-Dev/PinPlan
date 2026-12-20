@@ -71,11 +71,18 @@ final class DocEditingTests: XCTestCase {
 
     func testActionsFollowTheServerRules() throws {
         var q = try quote()
-        XCTAssertEqual(AppDocs.actions(q), [.edit, .send, .delete])
+        XCTAssertEqual(AppDocs.actions(q), [.edit, .send, .markApproved, .markDeclined, .delete])
         q.status = .sent; q.number = "Q-1"
-        XCTAssertEqual(AppDocs.actions(q), [.edit, .send, .makeInvoice, .void], "finalized, not sent yet: still editable")
+        XCTAssertEqual(AppDocs.actions(q), [.edit, .send, .markApproved, .markDeclined, .makeInvoice, .void], "finalized, not sent yet: still editable")
         q.shareToken = "tok"
-        XCTAssertEqual(AppDocs.actions(q), [.resend, .makeInvoice, .void])
+        XCTAssertEqual(AppDocs.actions(q), [.resend, .markApproved, .markDeclined, .makeInvoice, .void])
+        q.status = .declined
+        XCTAssertEqual(AppDocs.actions(q), [.resend, .markApproved, .void], "a declined quote can still be approved")
+        q.status = .accepted
+        XCTAssertEqual(AppDocs.actions(q), [.resend, .makeInvoice, .void], "approved by the office: not declined after")
+        q.respondedAt = "2026-12-18T10:00:00Z"
+        XCTAssertTrue(AppDocs.signedByClient(q))
+        XCTAssertEqual(AppDocs.actions(q), [.resend, .makeInvoice, .void], "signed on the link: locked")
         var inv = SalesDoc(id: "i", projectId: "p1", kind: .invoice, status: .sent, total: 100)
         inv.shareToken = "t2"; inv.amountPaid = 40
         XCTAssertEqual(AppDocs.actions(inv), [.resend, .recordPayment])
@@ -83,6 +90,20 @@ final class DocEditingTests: XCTestCase {
         XCTAssertEqual(AppDocs.actions(inv), [])
         XCTAssertEqual(AppDocs.depositPct(try quote()), 30)
         XCTAssertEqual(AppDocs.linkURL(origin: "https://northpin.app/", token: "abc"), "https://northpin.app/d?t=abc")
+    }
+
+    func testNextBillLikeTheWebBanner() throws {
+        var q = try quote()
+        XCTAssertNil(AppDocs.nextBill(q, in: [q]), "not approved")
+        q.status = .accepted
+        XCTAssertEqual(AppDocs.nextBill(q, in: [q]), .deposit((q.total * 30).rounded() / 100))
+        q.deposit = nil
+        XCTAssertEqual(AppDocs.nextBill(q, in: [q]), .create)
+        var inv = SalesDoc(id: "i", projectId: "p1", kind: .invoice, status: .draft, total: 10)
+        inv.convertedFrom = q.id
+        XCTAssertEqual(AppDocs.nextBill(q, in: [q, inv]), .rest)
+        XCTAssertEqual(AppDocs.answer(q, accepted: true)["action"] as? String, "answer")
+        XCTAssertEqual(AppDocs.answer(q, accepted: false)["accepted"] as? Bool, false)
     }
 
     func testRequestBodies() throws {

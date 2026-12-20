@@ -369,14 +369,18 @@ on the web:
   the database numbers it, publish a `document_links` row from `buildDocSnapshot`, revoke the old link),
   `invoice_from_quote {id, requestId, how: deposit|progress {pct} | amount {amount} | full | final}`,
   `record_payment {id, requestId, amount, date, method, reference?, note?}` (the money trigger works out the
-  invoice), `void {id}`, `delete {id}`. `requestId` makes a retry find what the first try made. Answers
+  invoice), `answer {id, accepted}` (the web's Mark approved / Mark declined: status only; not on a quote the client
+  signed, and an approved quote isn't declined), `void {id}`, `delete {id}`. `requestId` makes a retry find what the first try made. Answers
   `{document, url?, created?}`; the app keeps `document` at once (`EditorModel.applyServerDocument`) and syncs.
 - Emailing the link is the web's `POST /api/documents/email`.
 - App code: `ios/PinPlan/Money/` (`QuotesInvoicesView`, `DocumentDetailView`, `DocumentEditView`,
   `DocumentSheets`, `DocumentsService`); the pure part (editable fields that keep every line key the web wrote, the
   change to send, request bodies, which actions to offer) is `ios/PinPlanCore/Sources/PinPlanCore/DocEditing.swift`
-  with `DocEditingTests`. Needs a connection. Credit notes, change orders, several taxes on one document and
-  document settings stay on the web.
+  with `DocEditingTests`. Needs a connection. An approved quote shows the web's banner (who approved and when, how
+  they'll pay, the client's note, then Bill the deposit / Bill the rest); an approved client link opens the approved
+  quote the server made from it (`quote-from-<link>`). The company's usual deposit and quote validity are read and
+  saved in `document_settings.config` (`QuoteDefaults`, Settings › Quotes). Credit notes, change orders, several taxes
+  on one document and the rest of the document settings stay on the web.
 - The company details in an app-published snapshot come from `company_settings` (name, address, phone, email,
   website, terms, logo). Colours and tagline live on each web device, so the web may offer "Update link" for a link
   the app published.

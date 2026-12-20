@@ -4,6 +4,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildDocSnapshot, documentTotals, snapshotHash } from "@/lib/documents";
 import {
+  answerQuote,
   cleanPatch,
   createBlank,
   createQuote,
@@ -133,6 +134,24 @@ describe("app quotes", () => {
     const v = await voidDocument(ctx, { id: d.id });
     expect(v.document.status).toBe("void");
     expect(state.tables.document_links.find((l) => l.id === again.document.shareToken)!.status).toBe("revoked");
+  });
+
+  it("marks a quote approved or declined like the web's Mark approved / Mark declined", async () => {
+    const { document: d } = await createBlank(ctx, { jobId: "p1", requestId: "a1", kind: "quote" });
+    const sent = (await sendDocument(ctx, { id: d.id, origin: SITE })).document;
+    const ok = await answerQuote(ctx, { id: sent.id, accepted: true });
+    expect(ok.document.status).toBe("accepted");
+    expect(ok.document.issueDate).toBe(sent.issueDate);
+    expect(stored(sent.id).respondedAt ?? null).toBeNull();
+    // Again is a no-op; an approved quote isn't marked declined.
+    expect((await answerQuote(ctx, { id: sent.id, accepted: true })).document.status).toBe("accepted");
+    await fails(answerQuote(ctx, { id: sent.id, accepted: false }), /already approved/);
+    // A declined quote can still be approved later; invoices aren't quotes.
+    const { document: q2 } = await createBlank(ctx, { jobId: "p1", requestId: "a2", kind: "quote" });
+    expect((await answerQuote(ctx, { id: q2.id, accepted: false })).document.status).toBe("declined");
+    expect((await answerQuote(ctx, { id: q2.id, accepted: true })).document.status).toBe("accepted");
+    const { document: inv } = await createBlank(ctx, { jobId: "p1", requestId: "a3", kind: "invoice" });
+    await fails(answerQuote(ctx, { id: inv.id, accepted: true }), /Only quotes/);
   });
 
   it("deletes drafts (soft)", async () => {

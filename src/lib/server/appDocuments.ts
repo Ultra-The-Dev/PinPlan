@@ -361,6 +361,24 @@ export async function recordPaymentAction(ctx: McpContext, input: { invoiceId: s
   return { document: after.doc, paymentId: id };
 }
 
+/**
+ * The office marks a quote approved or declined, as the web's "Mark approved" / "Mark declined" do (the client said so
+ * by phone or text): only the status changes (and a date if it had none). A quote the client signed on its link is
+ * locked, and an approved one can't be marked declined.
+ */
+export async function answerQuote(ctx: McpContext, input: { id: string; accepted: boolean }): Promise<AppDocResult> {
+  await requireOffice(ctx);
+  const { doc, stamp } = await docOrFail(ctx, input.id);
+  if (doc.kind !== "quote") throw new ToolError("Only quotes are approved or declined.", "invalid");
+  if (doc.status === "void") throw new ToolError("This document is void.", "invalid");
+  const want = input.accepted ? "accepted" : "declined";
+  if (doc.status === want) return { document: doc };
+  if (doc.status === "accepted") throw new ToolError("This quote is already approved.", "invalid");
+  const now = nowOf(ctx).toISOString();
+  const saved = await patchDoc(ctx, { ...doc, status: want, issueDate: doc.issueDate || today(nowOf(ctx)) }, ["status", "issueDate"], stamp, now);
+  return { document: saved };
+}
+
 /** Void a finalized document (its number stays used; its client link stops working). Drafts are deleted instead. */
 export async function voidDocument(ctx: McpContext, input: { id: string }): Promise<AppDocResult> {
   await requireOffice(ctx);

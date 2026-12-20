@@ -184,7 +184,7 @@ extension JSONValue {
 // MARK: what the app may do with a document (the server checks again)
 
 public enum AppDocAction: String, Sendable {
-    case edit, send, resend, makeInvoice, recordPayment, void, delete
+    case edit, send, resend, markApproved, markDeclined, makeInvoice, recordPayment, void, delete
 }
 
 public enum AppDocs {
@@ -202,10 +202,35 @@ public enum AppDocs {
         var out: [AppDocAction] = []
         if canEdit(d) { out.append(.edit) }
         if d.kind != .creditNote { out.append(d.shareToken == nil ? .send : .resend) }
+        // As the web's menu: not on a quote the client signed on its link (locked), nor twice.
+        if d.kind == .quote, !signedByClient(d) {
+            if d.status != .accepted { out.append(.markApproved) }
+            if d.status != .accepted, d.status != .declined { out.append(.markDeclined) }
+        }
         if d.kind == .quote, d.status != .draft, d.status != .declined { out.append(.makeInvoice) }
         if d.kind == .invoice, d.status != .draft, d.status != .paid { out.append(.recordPayment) }
         if d.status == .draft { out.append(.delete) } else if !(d.kind == .invoice && d.amountPaid > 0) { out.append(.void) }
         return out
+    }
+
+    /// Approved by the client on its link (signed): locked, like the web's editor.
+    public static func signedByClient(_ d: SalesDoc) -> Bool { d.kind == .quote && d.status == .accepted && !(d.respondedAt ?? "").isEmpty }
+
+    /// What the approved quote's banner offers, like the web's: bill the deposit (until something is billed), then the rest.
+    public enum NextBill: Equatable, Sendable { case deposit(Double), rest, create }
+
+    public static func nextBill(_ quote: SalesDoc, in all: [SalesDoc]) -> NextBill? {
+        guard quote.kind == .quote, quote.status == .accepted, quote.deleted != true else { return nil }
+        if !invoices(from: quote, in: all).isEmpty { return .rest }
+        if let a = depositAmount(quote), a > 0 { return .deposit(a) }
+        return .create
+    }
+
+    /// The deposit a quote asks for, in money (a percent of its total, or a set amount).
+    public static func depositAmount(_ quote: SalesDoc) -> Double? {
+        guard let a = DocAdjust(json: quote.deposit), a.value > 0 else { return nil }
+        let v = a.isPct ? quote.total * a.value / 100 : min(a.value, quote.total)
+        return (v * 100).rounded() / 100
     }
 
     /// The client link for a published document.
@@ -220,6 +245,8 @@ public enum AppDocs {
     public static func save(_ d: SalesDoc, patch: [String: Any]) -> [String: Any] { ["action": "save", "id": d.id, "stamp": d.updatedAt, "patch": patch] }
     public static func send(_ d: SalesDoc) -> [String: Any] { ["action": "send", "id": d.id] }
     public static func void(_ d: SalesDoc) -> [String: Any] { ["action": "void", "id": d.id] }
+    /// "Mark approved" / "Mark declined": the client said so by phone or text.
+    public static func answer(_ d: SalesDoc, accepted: Bool) -> [String: Any] { ["action": "answer", "id": d.id, "accepted": accepted] }
     public static func delete(_ d: SalesDoc) -> [String: Any] { ["action": "delete", "id": d.id] }
 
     public enum InvoiceHow: Hashable, Sendable {

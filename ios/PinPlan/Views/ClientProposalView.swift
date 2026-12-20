@@ -100,6 +100,13 @@ struct ClientProposalView: View {
         return a + " · " + b + mine
     }
 
+    private func approvedQuoteLabel(_ q: SalesDoc) -> String {
+        if case .deposit(let amount)? = AppDocs.nextBill(q, in: model.bundle.salesDocs) {
+            return String(localized: "Bill the deposit (\(SalesDocs.money(amount, currency: q.currency)))")
+        }
+        return String(localized: "Open the approved quote")
+    }
+
     private func statusText(_ r: CloudSync.ProposalRow) -> String {
         switch r.status {
         case "sent": return String(localized: "Sent — not opened yet")
@@ -119,7 +126,14 @@ struct ClientProposalView: View {
             if let sig = r.signature, let data = Data(base64Encoded: String(sig.split(separator: ",").last ?? "")), let img = UIImage(data: data) {
                 Image(uiImage: img).resizable().scaledToFit().frame(maxHeight: 60).background(.white)
             }
-            if let d = r.snapshot.depositPct { Text("Next: send the \(d.clean)% deposit invoice from Money.").font(.caption).foregroundStyle(.secondary) }
+            // The approved quote the server made from this link (documents.ts proposalQuoteId): bill from it, like the web.
+            if let q = model.bundle.salesDocs.first(where: { $0.id == "quote-from-" + r.id && $0.deleted != true }) {
+                NavigationLink { DocumentDetailView(model: model, documentId: q.id) } label: {
+                    Label(approvedQuoteLabel(q), systemImage: "doc.text")
+                }
+            } else if let d = r.snapshot.depositPct {
+                Text("Next: send the \(d.clean)% deposit invoice from Money.").font(.caption).foregroundStyle(.secondary)
+            }
         }
         if r.status == "declined" { Text("\(r.client_name ?? String(localized: "The client")) declined\(r.client_note.map { ": “\($0)”" } ?? ".")") }
         if let url = link(r.id) {

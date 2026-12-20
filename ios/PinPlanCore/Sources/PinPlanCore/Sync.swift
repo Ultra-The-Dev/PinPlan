@@ -125,7 +125,7 @@ public enum SyncMap {
             ("balanceDue", "balance_due"), ("source", "source"), ("convertedFrom", "converted_from"), ("invoiceType", "invoice_type"),
             ("billedPct", "billed_pct"), ("shareToken", "share_token"), ("shareHash", "share_hash"), ("sentAt", "sent_at"), ("viewedAt", "viewed_at"),
             ("respondedAt", "responded_at"), ("signerName", "signer_name"), ("signature", "signature"), ("clientNote", "client_note"),
-            ("paidAt", "paid_at"), ("voidedAt", "voided_at"),
+            ("paymentMethod", "payment_method"), ("paidAt", "paid_at"), ("voidedAt", "voided_at"),
         ]),
         .salesPayments: TableSpec(remote: "sales_document_payments", conflict: "id", columns: child + [
             ("documentId", "document_id"), ("amount", "amount"), ("date", "paid_on"), ("method", "method"), ("reference", "reference"),
