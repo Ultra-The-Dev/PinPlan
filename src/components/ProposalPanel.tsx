@@ -45,12 +45,13 @@ export default function ProposalPanel({ estimate, takeoff, pricing, openForm = 0
   const [rows, setRows] = useState<ProposalRow[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [form, setForm] = useState(false);
-  const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
   // Blank = the company's defaults (Settings → Quotes & invoices); typing a value changes it for this job's link only.
   const [validDays, setValidDays] = useState<string | null>(null);
   const [detail, setDetail] = useState<ProposalSnapshot["detail"]>("lines");
   const [deposit, setDeposit] = useState<string | null>(null);
+  // The validity and deposit fields stay folded away (the company defaults apply) until "Change" opens them.
+  const [terms, setTerms] = useState(false);
   const [plans, setPlans] = useState(true);
   const panel = useRef<HTMLElement>(null);
 
@@ -146,6 +147,9 @@ export default function ProposalPanel({ estimate, takeoff, pricing, openForm = 0
   };
   const validValue = validDays ?? String(ds.quoteValidDays || "");
   const depositValue = deposit ?? (ds.depositPct ? String(ds.depositPct) : "");
+  const termsSummary = (dep: number | null, days: number | null) =>
+    [dep ? t("Deposit {pct}%", { pct: dep }) : t("No deposit"), days ? t.tn("valid {n} day", "valid {n} days", days) : t("no expiry")].join(" · ") +
+    (deposit == null && validDays == null ? ` ${t("(your defaults)")}` : "");
 
   async function publish() {
     if (!project || !userId || !settings) return;
@@ -166,7 +170,7 @@ export default function ProposalPanel({ estimate, takeoff, pricing, openForm = 0
         build: (images) =>
           buildSnapshot({
             project, sheets, catalog, takeoff, estimate, business: settings.business, currency: pricing.currency, taxPct: pricing.taxPct,
-            title: title.trim() || `Quote — ${project.address || project.clientName || "your project"}`, message, validDays: n(validValue), detail, depositPct: n(depositValue), images, origin: window.location.origin,
+            message, validDays: n(validValue), detail, depositPct: n(depositValue), images, origin: window.location.origin,
             changeTerms: ds.changeTerms, askPaymentMethod: ds.askPaymentMethod, laborMode: pricing.laborMode,
           }),
       });
@@ -299,29 +303,36 @@ export default function ProposalPanel({ estimate, takeoff, pricing, openForm = 0
       ) : (
         <div className="space-y-3">
           <label className="block text-sm">
-            <span className="label">{t("Title")}</span>
-            <input className="input" placeholder={`Quote — ${project.address || project.clientName}`} value={title} onChange={(e) => setTitle(e.target.value)} />
-          </label>
-          <label className="block text-sm">
             <span className="label">{t("Message to the client")}</span>
             <textarea className="input min-h-20" placeholder={t("Thanks for the walkthrough. Here's the system we discussed…")} value={message} onChange={(e) => setMessage(e.target.value)} />
           </label>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="text-sm">
-              <span className="label">{t("Valid for (days)")}</span>
-              <input className="input text-right" inputMode="numeric" placeholder={t("no limit")} value={validValue} onChange={(e) => setValidDays(e.target.value)} />
-            </label>
-            <label className="text-sm">
-              <span className="label">{t("Deposit %")}</span>
-              <input className="input text-right" inputMode="decimal" placeholder={t("none")} value={depositValue} onChange={(e) => setDeposit(e.target.value)} />
-            </label>
-          </div>
-          <p className="-mt-1 text-xs text-slate-500">
-            {t("Your usual validity and deposit come from Settings; changes here are for this job only.")}{" "}
-            <Link href="/settings#invoicing" className="underline">
-              {t("Settings → Quotes & invoices")}
-            </Link>
-          </p>
+          {terms ? (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="text-sm">
+                  <span className="label">{t("Valid for (days)")}</span>
+                  <input className="input text-right" inputMode="numeric" placeholder={t("no limit")} value={validValue} onChange={(e) => setValidDays(e.target.value)} />
+                </label>
+                <label className="text-sm">
+                  <span className="label">{t("Deposit %")}</span>
+                  <input className="input text-right" inputMode="decimal" placeholder={t("none")} value={depositValue} onChange={(e) => setDeposit(e.target.value)} />
+                </label>
+              </div>
+              <p className="-mt-1 text-xs text-slate-500">
+                {t("Changes here are for this client only. Your usual validity and deposit are in Settings.")}{" "}
+                <Link href="/settings#invoicing" className="underline">
+                  {t("Settings → Quotes & invoices")}
+                </Link>
+              </p>
+            </>
+          ) : (
+            <div className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm ring-1 ring-slate-200">
+              <span className="min-w-0 flex-1">{termsSummary(n(depositValue), n(validValue))}</span>
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setTerms(true)}>
+                {t("Change")}
+              </button>
+            </div>
+          )}
           <label className="block text-sm">
             <span className="label">{t("Prices shown")}</span>
             <select className="input" value={detail} onChange={(e) => setDetail(e.target.value as ProposalSnapshot["detail"])}>

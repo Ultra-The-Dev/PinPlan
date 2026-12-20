@@ -1008,6 +1008,12 @@ const moneyOffice: Dictionary = {
   "The client approved — a deposit invoice is drafted for you to check and send": "O cliente aprovou: uma fatura de sinal está em rascunho para revisar e enviar",
   "Wire / bank transfer": "Transferência bancária",
   "Not sure yet": "Ainda não sei",
+  "Deposit {pct}%": "Sinal {pct}%",
+  "No deposit": "Sem sinal",
+  "no expiry": "sem validade",
+  "(your defaults)": "(suas configurações)",
+  "Changes here are for this client only. Your usual validity and deposit are in Settings.": "As alterações aqui valem só para este cliente. A validade e o sinal habituais ficam em Configurações.",
+  "valid {n} day": {"one": "válido por {n} dia", "other": "válido por {n} dias"},
 };
 
 export default moneyOffice;

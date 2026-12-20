@@ -1030,6 +1030,12 @@ const moneyOffice: Dictionary = {
   "The client approved — a deposit invoice is drafted for you to check and send": "Клиент утвердил — черновик счёта на аванс готов, проверьте и отправьте",
   "Wire / bank transfer": "Банковский перевод",
   "Not sure yet": "Пока не решил",
+  "Deposit {pct}%": "Аванс {pct}%",
+  "No deposit": "Без аванса",
+  "no expiry": "без срока",
+  "(your defaults)": "(ваши настройки)",
+  "Changes here are for this client only. Your usual validity and deposit are in Settings.": "Изменения здесь — только для этого клиента. Обычный срок и аванс задаются в настройках.",
+  "valid {n} day": {"one": "действует {n} день", "few": "действует {n} дня", "many": "действует {n} дней", "other": "действует {n} дня"},
 };
 
 export default moneyOffice;

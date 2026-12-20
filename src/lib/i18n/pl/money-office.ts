@@ -1030,6 +1030,12 @@ const dict: Dictionary = {
   "The client approved — a deposit invoice is drafted for you to check and send": "Klient zaakceptował — szkic faktury zaliczkowej czeka na sprawdzenie i wysłanie",
   "Wire / bank transfer": "Przelew bankowy",
   "Not sure yet": "Jeszcze nie wiem",
+  "Deposit {pct}%": "Zaliczka {pct}%",
+  "No deposit": "Bez zaliczki",
+  "no expiry": "bez terminu",
+  "(your defaults)": "(Twoje ustawienia)",
+  "Changes here are for this client only. Your usual validity and deposit are in Settings.": "Zmiany tutaj dotyczą tylko tego klienta. Zwykły termin i zaliczkę ustawisz w Ustawieniach.",
+  "valid {n} day": {"one": "ważna {n} dzień", "few": "ważna {n} dni", "many": "ważna {n} dni", "other": "ważna {n} dnia"},
 };
 
 export default dict;

@@ -10,10 +10,13 @@ struct ClientProposalView: View {
     @State private var problem: String?
     @State private var busy: String?
     @State private var showForm = false
-    @State private var title = ""
     @State private var message = ""
-    @State private var validDays = 30
-    @State private var deposit = "50"
+    /// The company's usual deposit and validity (Settings › Quotes & invoices); nil until read (the web's defaults meanwhile).
+    @State private var defaults: QuoteDefaults?
+    /// Typed for this client only; nil = the company's usual value.
+    @State private var validDays: String?
+    @State private var deposit: String?
+    @State private var showTerms = false
     @State private var detail: ProposalSnapshot.Detail = .lines
     @State private var plans = true
 
@@ -50,15 +53,30 @@ struct ClientProposalView: View {
             if let problem { Section { Text(problem).foregroundStyle(.red).font(.callout) } }
         }
         .navigationTitle("Quote for the client")
-        .task { await refresh() }
+        .task {
+            await refresh()
+            if let d = await app.cloud.quoteDefaults() { defaults = d }
+        }
         .refreshable { await refresh() }
     }
 
     @ViewBuilder private var form: some View {
-        TextField("Title (optional)", text: $title)
         TextField("Message to the client", text: $message, axis: .vertical).lineLimit(3...8)
-        Stepper("Valid for \(validDays) days", value: $validDays, in: 7...120, step: 7)
-        LabeledContent("Deposit %") { TextField("none", text: $deposit).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
+        if showTerms {
+            LabeledContent("Valid for (days)") {
+                TextField("no limit", text: Binding(get: { validDays ?? usual.validText }, set: { validDays = $0 })).keyboardType(.numberPad).multilineTextAlignment(.trailing)
+            }
+            LabeledContent("Deposit %") {
+                TextField("none", text: Binding(get: { deposit ?? usual.depositText }, set: { deposit = $0 })).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+            }
+            Text("Changes here are for this client only. Your usual validity and deposit are in Settings.").font(.caption).foregroundStyle(.secondary)
+        } else {
+            HStack {
+                Text(termsSummary).font(.callout)
+                Spacer()
+                Button("Change") { showTerms = true }.buttonStyle(.borderless)
+            }
+        }
         Picker("Prices shown", selection: $detail) { Text("Every line").tag(ProposalSnapshot.Detail.lines); Text("Section totals").tag(ProposalSnapshot.Detail.sections) }
         Toggle("Include the marked-up plans", isOn: $plans)
         HStack {
@@ -66,6 +84,20 @@ struct ClientProposalView: View {
             Spacer()
             Button { Task { await publish() } } label: { Text(busy ?? String(localized: "Get client link")) }.buttonStyle(.borderedProminent).disabled(busy != nil)
         }
+    }
+
+    private var usual: QuoteDefaults { defaults ?? .builtIn }
+
+    private static func number(_ s: String) -> Double? { Double(s.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")) }
+
+    /// "Deposit 10% · valid 30 days (your defaults)": what the client link will use unless "Change" is tapped.
+    private var termsSummary: String {
+        let dep = Self.number(deposit ?? usual.depositText) ?? 0
+        let days = Int((Self.number(validDays ?? usual.validText) ?? 0).rounded())
+        let a = dep > 0 ? String(localized: "Deposit \(dep.clean)%") : String(localized: "No deposit")
+        let b = days > 0 ? String(localized: "valid \(days) days") : String(localized: "no expiry")
+        let mine = deposit == nil && validDays == nil ? " " + String(localized: "(your defaults)") : ""
+        return a + " · " + b + mine
     }
 
     private func statusText(_ r: CloudSync.ProposalRow) -> String {
@@ -141,11 +173,12 @@ struct ClientProposalView: View {
         let open = (rows ?? []).filter { $0.status == "sent" || $0.status == "viewed" }.map(\.id)
         let business = app.business
         let origin = app.settings.serverURL
-        let dep = Double(deposit.replacingOccurrences(of: ",", with: "."))
+        let dep = Self.number(deposit ?? usual.depositText)
+        let days = Self.number(validDays ?? usual.validText).map { Int($0.rounded()) }.flatMap { $0 > 0 ? $0 : nil }
         do {
             try await app.cloud.publishProposal(token: token, projectId: b.project.id, images: images, build: { urls in
                 Proposals.snapshot(bundle: b, catalog: catalog, takeoff: takeoff, estimate: est, business: business, currency: pricing.currency,
-                                   taxPct: pricing.taxPct, title: title, message: message, validDays: validDays, detail: detail, depositPct: dep, images: urls, origin: origin)
+                                   taxPct: pricing.taxPct, message: message, validDays: days, detail: detail, depositPct: dep, images: urls, origin: origin)
             }, withdraw: open, progress: { busy = $0 })
             showForm = false
             if let url = link(token) { PrivateClipboard.copy(url); model.say(String(localized: "Client link ready — copied")) }

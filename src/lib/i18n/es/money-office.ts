@@ -1007,6 +1007,12 @@ const dict: Dictionary = {
   "The client approved — a deposit invoice is drafted for you to check and send": "El cliente aprobó: hay una factura de anticipo en borrador para revisar y enviar",
   "Wire / bank transfer": "Transferencia bancaria",
   "Not sure yet": "Aún no lo sé",
+  "Deposit {pct}%": "Anticipo {pct}%",
+  "No deposit": "Sin anticipo",
+  "no expiry": "sin vencimiento",
+  "(your defaults)": "(tu configuración)",
+  "Changes here are for this client only. Your usual validity and deposit are in Settings.": "Los cambios aquí son solo para este cliente. Tu validez y anticipo habituales están en Configuración.",
+  "valid {n} day": {"one": "válida {n} día", "other": "válida {n} días"},
 };
 
 export default dict;

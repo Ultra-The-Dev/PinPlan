@@ -202,7 +202,7 @@ public enum Proposals {
         let p = b.project
         let t0 = title.trimmingCharacters(in: .whitespaces)
         return ProposalSnapshot(
-            title: t0.isEmpty ? "\(review ? "Preliminary plan" : "Proposal") — \(p.address.isEmpty ? (p.clientName.isEmpty ? "your project" : p.clientName) : p.address)" : t0,
+            title: t0.isEmpty ? "\(review ? "Preliminary plan" : "Quote") — \(p.address.isEmpty ? (p.clientName.isEmpty ? "your project" : p.clientName) : p.address)" : t0,
             message: message.trimmingCharacters(in: .whitespacesAndNewlines), createdAt: iso.string(from: now),
             validUntil: review ? nil : validDays.flatMap { $0 > 0 ? day.string(from: now.addingTimeInterval(Double($0) * 86400)) : nil },
             currency: currency, taxPct: review ? 0 : taxPct, detail: detail, depositPct: review ? nil : depositPct.flatMap { $0 > 0 && $0 < 100 ? $0 : nil },

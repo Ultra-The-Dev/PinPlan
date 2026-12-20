@@ -885,6 +885,12 @@ const moneyOffice: Dictionary = {
   "The client approved — a deposit invoice is drafted for you to check and send": "客户已批准——定金发票草稿已生成，请检查后发送",
   "Wire / bank transfer": "电汇 / 银行转账",
   "Not sure yet": "还不确定",
+  "Deposit {pct}%": "定金 {pct}%",
+  "No deposit": "无定金",
+  "no expiry": "不过期",
+  "(your defaults)": "（您的默认设置）",
+  "Changes here are for this client only. Your usual validity and deposit are in Settings.": "此处的更改仅适用于此客户。常用有效期和定金在设置中。",
+  "valid {n} day": {"other": "有效期 {n} 天"},
 };
 
 export default moneyOffice;

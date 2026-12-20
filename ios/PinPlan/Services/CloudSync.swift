@@ -977,6 +977,32 @@ final class CloudSync {
         _ = try? await client.updateCounting("notifications", filter: "id=in.(\(list))&read_at=is.null", values: ["read_at": isoNow()], select: "id", token: tok)
     }
 
+    /// The company's usual deposit and quote validity (office only; the same setting as the web's Settings › Quotes &
+    /// invoices). nil when signed out, offline or a technician: the caller keeps what it had.
+    func quoteDefaults() async -> QuoteDefaults? {
+        guard let client, session != nil, role != .tech, let tok = try? await token() else { return nil }
+        let row: [String: Any]?
+        do { row = try await firstRow("document_settings", columns: "config", client: client, token: tok) } catch { return nil }
+        return QuoteDefaults(config: row?["config"] as? [String: Any])
+    }
+
+    /// Save them for the whole company. The rest of the invoicing settings are kept; the new date makes every device and
+    /// the web take this copy.
+    func saveQuoteDefaults(_ d: QuoteDefaults) async throws {
+        guard let client, session != nil else { throw SupabaseClient.Failure(message: String(localized: "Cloud sync isn't connected.")) }
+        let tok = try await token()
+        let owner: String = try await companyOwner(client: client, token: tok)
+        let row = try await firstRow("document_settings", columns: "config", client: client, token: tok)
+        let now = isoNow()
+        let config = d.merged(into: row?["config"] as? [String: Any], now: now)
+        if row == nil {
+            try await client.insertIfMissing("document_settings", conflict: "owner_id", row: ["owner_id": owner, "config": config, "updated_at": now], token: tok)
+        } else {
+            let n = try await client.updateCounting("document_settings", filter: "owner_id=eq." + owner, values: ["config": config, "updated_at": now], select: "owner_id", token: tok)
+            if n == 0 { throw SupabaseClient.Failure(message: String(localized: "Only the owner or an admin can change this.")) }
+        }
+    }
+
     /// Phone banners go to this device for the signed-in account.
     func registerPush(deviceToken: String) async {
         guard let client, session != nil, let tok = try? await token() else { return }

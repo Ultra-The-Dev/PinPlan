@@ -1029,6 +1029,12 @@ const dict: Dictionary = {
   "The client approved — a deposit invoice is drafted for you to check and send": "Клієнт затвердив — чернетка рахунку на аванс готова, перевірте й надішліть",
   "Wire / bank transfer": "Банківський переказ",
   "Not sure yet": "Ще не вирішив",
+  "Deposit {pct}%": "Аванс {pct}%",
+  "No deposit": "Без авансу",
+  "no expiry": "без терміну",
+  "(your defaults)": "(ваші налаштування)",
+  "Changes here are for this client only. Your usual validity and deposit are in Settings.": "Зміни тут — лише для цього клієнта. Звичайний термін і аванс задаються в налаштуваннях.",
+  "valid {n} day": {"one": "дійсний {n} день", "few": "дійсний {n} дні", "many": "дійсний {n} днів", "other": "дійсний {n} дня"},
 };
 
 export default dict;

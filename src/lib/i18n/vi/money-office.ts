@@ -945,6 +945,12 @@ const dict: Dictionary = {
   "The client approved — a deposit invoice is drafted for you to check and send": "Khách đã duyệt — hóa đơn đặt cọc nháp đã sẵn sàng để kiểm tra và gửi",
   "Wire / bank transfer": "Chuyển khoản ngân hàng",
   "Not sure yet": "Chưa chắc",
+  "Deposit {pct}%": "Đặt cọc {pct}%",
+  "No deposit": "Không đặt cọc",
+  "no expiry": "không hết hạn",
+  "(your defaults)": "(mặc định của bạn)",
+  "Changes here are for this client only. Your usual validity and deposit are in Settings.": "Thay đổi ở đây chỉ áp dụng cho khách hàng này. Thời hạn và tiền cọc thường dùng nằm trong Cài đặt.",
+  "valid {n} day": {"other": "hiệu lực {n} ngày"},
 };
 
 export default dict;

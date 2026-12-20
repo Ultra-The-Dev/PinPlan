@@ -45,6 +45,17 @@ export default function DocSettingsPanel() {
   useEffect(() => {
     if (cloud) void fetchNumbering().then(setNums);
   }, [cloud]);
+  // Leaving with unsaved changes (a closed tab or a reload) asks first: a deposit typed but never saved was easy to lose.
+  const unsaved = !!s && JSON.stringify(s) !== orig;
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsaved]);
   if (!s) return <p className="text-sm text-slate-500">{t("Loading…")}</p>;
 
   const dirty = JSON.stringify(s) !== orig;

@@ -90,6 +90,19 @@ export async function pullDocSettings(): Promise<void> {
     return;
   }
   if (!local?.updatedAt || Date.parse(remoteAt) > Date.parse(local.updatedAt)) await writeLocal({ ...remote, updatedAt: remoteAt }, true);
+  // This device saved newer settings that never reached the company copy (offline, or the upload failed): send them now,
+  // keeping their date, so every device ends up with the same deposit, terms and numbering.
+  else if (saved && Date.parse(local!.updatedAt!) > Date.parse(remoteAt)) await pushSaved(sb, normalizeDocSettings(local!));
+}
+
+async function pushSaved(sb: NonNullable<Awaited<ReturnType<typeof signedIn>>>, doc: DocumentSettings): Promise<void> {
+  try {
+    const owner = await sb.rpc("my_billing_owner");
+    if (owner.error || !owner.data) return;
+    await sb.from("document_settings").upsert({ owner_id: owner.data, config: doc, updated_at: doc.updatedAt }, { onConflict: "owner_id" });
+  } catch {
+    /* offline, or not allowed: the next sync tries again */
+  }
 }
 
 export interface Numbering {

@@ -68,6 +68,9 @@ struct SettingsView: View {
                         Text(app.checklistTemplates.isEmpty ? "Built-in only" : "\(app.checklistTemplates.count) saved")
                     } label: { Label("Checklist templates", systemImage: "checklist") }
                 }
+                if app.cloud.can(.prices) && app.cloud.signedIn {
+                    NavigationLink { QuoteSettingsView() } label: { Label("Quotes: deposit and validity", systemImage: "doc.text") }
+                }
                 if app.cloud.can(.prices) {
                     NavigationLink { BillduSettingsView() } label: { Label("Billdu", systemImage: "paperplane") }
                 }
@@ -514,6 +517,58 @@ private struct StatusRow: View {
                 Text(title)
                 if let detail { Text(detail).font(.footnote).foregroundStyle(.secondary) }
             }
+        }
+    }
+}
+
+/// The company's usual deposit and quote validity, shared with the web's Settings › Quotes & invoices. New client links
+/// start from these. Saved for the whole company (owner and admins); saved when leaving the page too.
+struct QuoteSettingsView: View {
+    @Environment(AppModel.self) private var app
+    @State private var loaded: QuoteDefaults?
+    @State private var deposit = 0.0
+    @State private var days = 0.0
+    @State private var status: String?
+    @State private var saving = false
+
+    private var edited: QuoteDefaults { QuoteDefaults(depositPct: deposit, validDays: Int(days.rounded())) }
+
+    var body: some View {
+        SentenceForm {
+            if loaded == nil {
+                Section { ProgressView() }
+            } else {
+                Section {
+                    LabeledContent("Deposit on quotes (%)") { DoubleField(value: $deposit) }
+                    LabeledContent("Quotes valid for (days)") { DoubleField(value: $days) }
+                } footer: { Text("For the whole company, on the web too. 0 = no deposit / no expiry. A client link can still change them for one client.") }
+                Section {
+                    Button { Task { await save() } } label: { Text(saving ? String(localized: "Saving…") : String(localized: "Save")) }
+                        .disabled(saving || edited == loaded)
+                    if let status { Text(status).font(.callout).foregroundStyle(.secondary) }
+                }
+            }
+        }
+        .navigationTitle("Quotes")
+        .task {
+            let d = await app.cloud.quoteDefaults() ?? .builtIn
+            loaded = d
+            deposit = d.depositPct
+            days = Double(d.validDays)
+        }
+        .onDisappear { if loaded != nil, edited != loaded { Task { await save() } } }
+    }
+
+    private func save() async {
+        saving = true
+        defer { saving = false }
+        let d = edited
+        do {
+            try await app.cloud.saveQuoteDefaults(d)
+            loaded = d
+            status = String(localized: "Saved for your company")
+        } catch {
+            status = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }
     }
 }
