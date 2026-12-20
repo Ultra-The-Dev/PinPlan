@@ -225,3 +225,63 @@ struct RecordPaymentSheet: View {
         }
     }
 }
+
+/// "Mark approved" by the office (the client said yes by phone, text or in person), like the web's dialog: how they said
+/// yes and how they'll pay, both optional. The server stamps the time, drafts the deposit invoice and approves the job.
+struct ApproveSheet: View {
+    let model: EditorModel
+    /// What is approved (the quote's name or the link's title).
+    let name: String
+    /// The deposit the draft invoice will be for, when there is one.
+    let deposit: String?
+    /// The request for the server, from the note and payment method.
+    let request: (_ note: String, _ paymentMethod: String?) -> [String: Any]
+    @Environment(\.dismiss) private var dismiss
+    @State private var note = ""
+    @State private var method = ""
+    @State private var working = false
+    @State private var error: String?
+
+    var body: some View {
+        SentenceForm {
+            Section {
+                TextField("OK'd by text", text: $note, axis: .vertical)
+            } header: { Text("How the client said yes (optional)") }
+            Section {
+                Picker("How they'll pay (optional)", selection: $method) {
+                    Text("Not said").tag("")
+                    ForEach(OfficeApproval.payMethods, id: \.self) { m in Text(DocumentDetailView.payLabel(m) ?? m).tag(m) }
+                }
+            } footer: {
+                if let deposit {
+                    Text("The quote is approved with today's date and time, the job moves to Approved, and the \(deposit) deposit invoice is drafted for you to check. Nothing is sent to the client.")
+                } else {
+                    Text("The quote is approved with today's date and time and the job moves to Approved. Nothing is sent to the client.")
+                }
+            }
+            Section {
+                Button { save() } label: { HStack { Text("Mark approved"); Spacer(); if working { ProgressView() } } }
+                    .disabled(working)
+            }
+        }
+        .navigationTitle(Text(verbatim: name))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        .alert("Couldn't do that", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(error ?? "") }
+    }
+
+    private func save() {
+        working = true
+        Task {
+            defer { working = false }
+            do {
+                let r = try await DocumentsService.run(request(note, method.isEmpty ? nil : method), model: model)
+                DocumentsService.approveJobHere(model)
+                model.say(r.deposit != nil ? String(localized: "Marked approved — the deposit invoice is drafted for you to check") : String(localized: "Marked approved"))
+                dismiss()
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+}

@@ -106,6 +106,30 @@ final class DocEditingTests: XCTestCase {
         XCTAssertEqual(AppDocs.answer(q, accepted: false)["accepted"] as? Bool, false)
     }
 
+    func testMarkApprovedByTheOffice() throws {
+        var q = try quote()
+        let body = AppDocs.approve(q, note: "  OK'd by text ", paymentMethod: "check")
+        XCTAssertEqual(body["action"] as? String, "answer")
+        XCTAssertEqual(body["accepted"] as? Bool, true)
+        XCTAssertEqual(body["note"] as? String, "OK'd by text")
+        XCTAssertEqual(body["paymentMethod"] as? String, "check")
+        let bare = AppDocs.approve(q, note: " ", paymentMethod: "bitcoin")
+        XCTAssertNil(bare["note"])
+        XCTAssertNil(bare["paymentMethod"])
+        let link = AppDocs.approveProposal(id: "tok", note: "", paymentMethod: "cash")
+        XCTAssertEqual(link["action"] as? String, "approve_proposal")
+        XCTAssertEqual(link["id"] as? String, "tok")
+        XCTAssertEqual(link["paymentMethod"] as? String, "cash")
+        XCTAssertNil(OfficeApproval(q))
+        q.options = .object(["officeApproval": .object(["at": .string("2026-12-19T18:30:00.000Z"), "note": .string("In person"), "paymentMethod": .string("zelle")])])
+        let o = try XCTUnwrap(OfficeApproval(q))
+        XCTAssertEqual(o.at, "2026-12-19T18:30:00.000Z")
+        XCTAssertEqual(o.note, "In person")
+        XCTAssertEqual(o.paymentMethod, "zelle")
+        let r = try JSONDecoder().decode(AppDocResult.self, from: Data(#"{"document":{"id":"q1","projectId":"p1","kind":"quote","status":"accepted"},"deposit":{"id":"deposit-q1","projectId":"p1","kind":"invoice","status":"draft"}}"#.utf8))
+        XCTAssertEqual(r.deposit?.id, "deposit-q1")
+    }
+
     func testRequestBodies() throws {
         let q = try quote()
         XCTAssertEqual(AppDocs.invoice(from: q, how: .remaining, requestId: "r")["how"] as? [String: String], ["mode": "final"])

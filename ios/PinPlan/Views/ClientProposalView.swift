@@ -19,6 +19,8 @@ struct ClientProposalView: View {
     @State private var showTerms = false
     @State private var detail: ProposalSnapshot.Detail = .lines
     @State private var plans = true
+    /// "Mark approved" on a link the client hasn't answered (they said yes by phone, text or in person).
+    @State private var approving: CloudSync.ProposalRow?
 
     private var serverReady: Bool { !app.settings.serverURL.trimmingCharacters(in: .whitespaces).isEmpty }
     private func link(_ id: String) -> URL? { URL(string: Proposals.url(base: app.settings.serverURL, token: id)) }
@@ -59,6 +61,13 @@ struct ClientProposalView: View {
             if let d = await d { defaults = d }
         }
         .refreshable { await refresh() }
+        .sheet(item: $approving) { r in
+            NavigationStack {
+                ApproveSheet(model: model, name: r.snapshot.title, deposit: r.snapshot.depositPct.flatMap { $0 > 0 ? "\($0.clean)%" : nil }) { note, method in
+                    AppDocs.approveProposal(id: r.id, note: note, paymentMethod: method)
+                }
+            }
+        }
     }
 
     @ViewBuilder private var form: some View {
@@ -142,6 +151,19 @@ struct ClientProposalView: View {
                 Text("Next: send the \(d.clean)% deposit invoice from Money.").font(.caption).foregroundStyle(.secondary)
             }
         }
+        if r.status == "sent" || r.status == "viewed" {
+            // Approved by the office while the link stays open (a later signature joins the same quote).
+            if let q = model.bundle.salesDocs.first(where: { $0.id == "quote-from-" + r.id && $0.deleted != true }) {
+                let office = OfficeApproval(q)
+                Label(office.map { String(localized: "Marked approved by the office \(DocumentDetailView.stamp($0.at))") } ?? String(localized: "Approved"), systemImage: "checkmark.seal.fill")
+                    .foregroundStyle(Color.approved)
+                NavigationLink { DocumentDetailView(model: model, documentId: q.id) } label: {
+                    Label(approvedQuoteLabel(q), systemImage: "doc.text")
+                }
+            } else {
+                Button { approving = r } label: { Label("Mark approved", systemImage: "checkmark.circle") }
+            }
+        }
         if r.status == "declined" { Text("\(r.client_name ?? String(localized: "The client")) declined\(r.client_note.map { ": “\($0)”" } ?? ".")") }
         if let url = link(r.id) {
             ShareLink(item: url, subject: Text(r.snapshot.title), message: Text(verbatim: "Here is your quote — you can review it and approve it online:")) {
@@ -150,7 +172,7 @@ struct ClientProposalView: View {
             Button { PrivateClipboard.copy(url); model.say(String(localized: "Link copied")) } label: { Label("Copy link", systemImage: "doc.on.doc") }
             Link(destination: url) { Label("Open", systemImage: "safari") }
         }
-        if r.status == "sent" || r.status == "viewed" {
+        if r.status == "sent" || r.status == "viewed", !model.bundle.salesDocs.contains(where: { $0.id == "quote-from-" + r.id && $0.deleted != true }) {
             Button("Withdraw", role: .destructive) { Task { try? await app.cloud.withdrawProposal(r.id); await refresh() } }
         }
     }

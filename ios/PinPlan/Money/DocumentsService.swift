@@ -41,6 +41,7 @@ enum DocumentsService {
         if body["action"] as? String == "create_quote" { try await syncFirst(model.app.cloud) }
         let r = try await api.documentAction(body)
         if let d = r.document { model.applyServerDocument(d) }
+        if let d = r.deposit { model.applyServerDocument(d) }
         model.app.cloud.kick()
         return r
     }
@@ -52,6 +53,11 @@ enum DocumentsService {
         if let e = cloud.lastError {
             throw Failure(message: String(localized: "This job couldn't sync first, so the quote would miss your latest changes. \(e)"))
         }
+    }
+
+    /// After Mark approved: the server moved the job from Quoting to Approved; this device shows it now too.
+    static func approveJobHere(_ model: EditorModel) {
+        if model.bundle.project.status == .estimate { model.editSilently { $0.project.status = .approved; $0.project.updatedAt = isoNow() } }
     }
 
     /// A fresh id for one tap, so a retry after a dropped connection doesn't make a second document or payment.

@@ -247,6 +247,22 @@ public enum AppDocs {
     public static func void(_ d: SalesDoc) -> [String: Any] { ["action": "void", "id": d.id] }
     /// "Mark approved" / "Mark declined": the client said so by phone or text.
     public static func answer(_ d: SalesDoc, accepted: Bool) -> [String: Any] { ["action": "answer", "id": d.id, "accepted": accepted] }
+    /// Mark approved by the office (officeApproval.ts): the server stamps the time, drafts the deposit invoice and moves
+    /// the job to Approved. The note and payment method are optional (blank = left out).
+    public static func approve(_ d: SalesDoc, note: String, paymentMethod: String?) -> [String: Any] {
+        officeFields(["action": "answer", "id": d.id, "accepted": true], note: note, paymentMethod: paymentMethod)
+    }
+    /// Mark approved on a client link the client hasn't answered: its quote (quote-from-<link>), deposit and job.
+    public static func approveProposal(id: String, note: String, paymentMethod: String?) -> [String: Any] {
+        officeFields(["action": "approve_proposal", "id": id], note: note, paymentMethod: paymentMethod)
+    }
+    private static func officeFields(_ body: [String: Any], note: String, paymentMethod: String?) -> [String: Any] {
+        var out = body
+        let n = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !n.isEmpty { out["note"] = String(n.prefix(500)) }
+        if let m = paymentMethod, OfficeApproval.payMethods.contains(m) { out["paymentMethod"] = m }
+        return out
+    }
     public static func delete(_ d: SalesDoc) -> [String: Any] { ["action": "delete", "id": d.id] }
 
     public enum InvoiceHow: Hashable, Sendable {
@@ -291,9 +307,28 @@ public enum AppDocs {
     }
 }
 
+/// "Mark approved" by the office, kept in the quote's options (web: officeApproval.ts): when, how the client said yes,
+/// how they'll pay.
+public struct OfficeApproval: Hashable, Sendable {
+    /// clientApproval.ts CLIENT_PAY_METHODS, in that order.
+    public static let payMethods = ["zelle", "check", "wire", "cash"]
+    public let at: String
+    public let note: String?
+    public let paymentMethod: String?
+
+    public init?(_ d: SalesDoc) {
+        guard case .object(let o)? = d.options, case .object(let a)? = o["officeApproval"], case .string(let at)? = a["at"], !at.isEmpty else { return nil }
+        self.at = at
+        if case .string(let n)? = a["note"], !n.isEmpty { note = n } else { note = nil }
+        if case .string(let m)? = a["paymentMethod"], Self.payMethods.contains(m) { paymentMethod = m } else { paymentMethod = nil }
+    }
+}
+
 /// The server's answer to every action.
 public struct AppDocResult: Decodable, Sendable {
     public let document: SalesDoc?
+    /// Mark approved: the deposit invoice drafted with it, when there is one.
+    public let deposit: SalesDoc?
     public let url: String?
     public let created: Bool?
     public let deleted: Bool?

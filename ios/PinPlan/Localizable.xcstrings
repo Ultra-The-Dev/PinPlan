@@ -48,6 +48,52 @@
         }
       }
     },
+    "(marked by the office %@)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(marcado por la oficina %@)"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(oznaczone przez biuro %@)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(marcado pelo escritório %@)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(отмечено офисом %@)"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(позначено офісом %@)"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(văn phòng đánh dấu %@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（办公室于 %@ 标记）"
+          }
+        }
+      }
+    },
     "(marked by the office)" : {
       "localizations" : {
         "es" : {
@@ -558,6 +604,52 @@
         }
       }
     },
+    "Couldn't do that" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo hacer"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не получилось"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вдалося"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không làm được"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法完成"
+          }
+        }
+      }
+    },
     "Couldn't read your company's quote settings. Check the connection and open this page again." : {
       "localizations" : {
         "es" : {
@@ -972,6 +1064,98 @@
         }
       }
     },
+    "How the client said yes (optional)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cómo dijo que sí el cliente (opcional)"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jak klient się zgodził (opcjonalnie)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Como o cliente aprovou (opcional)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Как клиент согласился (необязательно)"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Як клієнт погодився (необов’язково)"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khách đồng ý bằng cách nào (không bắt buộc)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "客户如何同意（可选）"
+          }
+        }
+      }
+    },
+    "How they'll pay (optional)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cómo va a pagar (opcional)"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jak zapłaci (opcjonalnie)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Como vai pagar (opcional)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Как будут платить (необязательно)"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Як платитимуть (необов’язково)"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khách sẽ trả bằng gì (không bắt buộc)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "付款方式（可选）"
+          }
+        }
+      }
+    },
     "Mark approved" : {
       "localizations" : {
         "es" : {
@@ -1156,6 +1340,144 @@
         }
       }
     },
+    "Marked approved" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcado como aprobado"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oznaczono jako zatwierdzone"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcado como aprovado"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отмечено как утверждённое"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Позначено як затверджене"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã đánh dấu đã duyệt"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已标记为已批准"
+          }
+        }
+      }
+    },
+    "Marked approved by the office %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcado como aprobado por la oficina %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oznaczono jako zatwierdzoną przez biuro %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcado como aprovado pelo escritório %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отмечено как одобренное офисом %@"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Позначено як схвалене офісом %@"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Văn phòng đã đánh dấu duyệt %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "办公室于 %@ 标记为批准"
+          }
+        }
+      }
+    },
+    "Marked approved — the deposit invoice is drafted for you to check" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcado como aprobado: la factura del anticipo está lista para que la revises"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oznaczono jako zatwierdzoną — faktura zaliczkowa czeka na sprawdzenie"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcado como aprovado — a fatura do sinal está pronta para você conferir"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отмечено как одобренное — счёт на аванс подготовлен, проверьте его"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Позначено як схвалене — рахунок на аванс підготовлено, перевірте його"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã đánh dấu duyệt — hóa đơn đặt cọc đã được soạn để bạn kiểm tra"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已标记为批准——定金发票已起草，请检查"
+          }
+        }
+      }
+    },
     "No deposit" : {
       "localizations" : {
         "es" : {
@@ -1198,6 +1520,98 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无定金"
+          }
+        }
+      }
+    },
+    "Not said" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin indicar"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie podano"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não informado"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не сказано"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не сказано"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa nói"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未说明"
+          }
+        }
+      }
+    },
+    "OK'd by text" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aprobado por mensaje"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zgoda SMS-em"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aprovado por mensagem"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Согласовано по SMS"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Погоджено в SMS"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đồng ý qua tin nhắn"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "短信确认"
           }
         }
       }
@@ -1704,6 +2118,98 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "客户"
+          }
+        }
+      }
+    },
+    "The quote is approved with today's date and time and the job moves to Approved. Nothing is sent to the client." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El presupuesto queda aprobado con la fecha y hora de hoy y el trabajo pasa a Aprobado. No se envía nada al cliente."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wycena zostaje zatwierdzona z dzisiejszą datą i godziną, a zlecenie przechodzi do „Zatwierdzone”. Nic nie jest wysyłane do klienta."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O orçamento é aprovado com a data e hora de hoje e o serviço passa para Aprovado. Nada é enviado ao cliente."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Смета одобрена с сегодняшней датой и временем, работа переходит в «Одобрено». Клиенту ничего не отправляется."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Кошторис схвалено з сьогоднішньою датою й часом, робота переходить у «Схвалено». Клієнту нічого не надсилається."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Báo giá được duyệt với ngày giờ hôm nay và công việc chuyển sang Đã duyệt. Không gửi gì cho khách."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "报价以今天的日期和时间批准，项目转为“已批准”。不会向客户发送任何内容。"
+          }
+        }
+      }
+    },
+    "The quote is approved with today's date and time, the job moves to Approved, and the %@ deposit invoice is drafted for you to check. Nothing is sent to the client." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El presupuesto queda aprobado con la fecha y hora de hoy, el trabajo pasa a Aprobado y la factura del anticipo de %@ queda en borrador para que la revises. No se envía nada al cliente."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wycena zostaje zatwierdzona z dzisiejszą datą i godziną, zlecenie przechodzi do „Zatwierdzone”, a faktura zaliczkowa na %@ czeka na sprawdzenie. Nic nie jest wysyłane do klienta."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O orçamento é aprovado com a data e hora de hoje, o serviço passa para Aprovado e a fatura do sinal de %@ fica em rascunho para você conferir. Nada é enviado ao cliente."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Смета одобрена с сегодняшней датой и временем, работа переходит в «Одобрено», а счёт на аванс %@ подготовлен для проверки. Клиенту ничего не отправляется."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Кошторис схвалено з сьогоднішньою датою й часом, робота переходить у «Схвалено», а рахунок на аванс %@ підготовлено для перевірки. Клієнту нічого не надсилається."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Báo giá được duyệt với ngày giờ hôm nay, công việc chuyển sang Đã duyệt và hóa đơn đặt cọc %@ được soạn sẵn để bạn kiểm tra. Không gửi gì cho khách."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "报价以今天的日期和时间批准，项目转为“已批准”，并起草 %@ 的定金发票供您检查。不会向客户发送任何内容。"
           }
         }
       }
