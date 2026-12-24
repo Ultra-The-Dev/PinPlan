@@ -63,11 +63,9 @@ struct RfiListView: View {
                 NavigationLink { RfiDetailView(model: model, id: r.id) } label: { RfiRow(rfi: r, today: today) }
             }
         }
-        .toolbar {
+        .safeAreaInset(edge: .top, spacing: 0) {
             if FieldParity.RFI.can(app.cloud.role, "create") {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { creating = newDraft() } label: { Label("New RFI", systemImage: "plus") }
-                }
+                FieldActions { Button { creating = newDraft() } label: { Label("New RFI", systemImage: "plus") }.buttonStyle(.borderedProminent) }
             }
         }
         .sheet(item: $creating) { r in RfiEditor(model: model, rfi: r, isNew: true) }

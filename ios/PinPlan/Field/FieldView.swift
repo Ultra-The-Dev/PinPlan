@@ -105,6 +105,21 @@ struct FieldView: View {
     }
 }
 
+/// The section's buttons in a row above its list. They used to sit in the navigation bar, which a section shown
+/// inside the job's More tab (iPhone) doesn't get, so Add documents, New daily log and New checklist were missing.
+struct FieldActions<Content: View>: View {
+    @ViewBuilder let content: Content
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) { content }
+                .controlSize(.regular)
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+        }
+        .background(Color.paper)
+    }
+}
+
 // MARK: - Checklists
 
 struct ChecklistsView: View {
@@ -146,8 +161,8 @@ struct ChecklistsView: View {
             }
         }
         .navigationDestination(isPresented: $openFirst) { if let c = lists.first { ChecklistDetail(model: model, id: c.id) } }
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+        .safeAreaInset(edge: .top, spacing: 0) {
+            FieldActions {
                 Menu {
                     let mine: [FieldDocs.Template] = FieldDocs.allTemplates(custom: app.checklistTemplates).filter { $0.custom }
                     if !mine.isEmpty {
@@ -170,6 +185,7 @@ struct ChecklistsView: View {
                     Divider()
                     Button("Blank checklist…") { name = ""; naming = true }
                 } label: { Label("New checklist", systemImage: "plus") }
+                .buttonStyle(.borderedProminent)
             }
         }
         .alert("New checklist", isPresented: $naming) {
@@ -408,19 +424,16 @@ struct DailyLogsView: View {
                 }
             }
         }
-        .toolbar {
-            if !logs.isEmpty {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { exporting = LogExportItem(log: nil) } label: { Label("Export PDF", systemImage: "doc.richtext") }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { weekly = true } label: { Label("Weekly hours", systemImage: "calendar.badge.clock") }
-                }
-            }
-            ToolbarItem(placement: .topBarTrailing) {
+        .safeAreaInset(edge: .top, spacing: 0) {
+            FieldActions {
                 Button {
                     editing = JobLog(projectId: model.bundle.project.id, date: FieldDocs.localDay(isoNow()), author: FieldAuthor.name(app))
                 } label: { Label("New daily log", systemImage: "square.and.pencil") }
+                .buttonStyle(.borderedProminent)
+                if !logs.isEmpty {
+                    Button { weekly = true } label: { Label("Weekly hours", systemImage: "calendar.badge.clock") }.buttonStyle(.bordered)
+                    Button { exporting = LogExportItem(log: nil) } label: { Label("Export PDF", systemImage: "doc.richtext") }.buttonStyle(.bordered)
+                }
             }
         }
         .sheet(item: $editing) { l in DailyReportEditor(model: model, log: l) }
@@ -559,8 +572,8 @@ struct DocumentsView: View {
                 .swipeActions { Button("Delete", role: .destructive) { model.removeRows([d.id], in: \.documents) } }
             }
         }
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { Button { importing = true } label: { Label("Add document", systemImage: "doc.badge.plus") } }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            FieldActions { Button { importing = true } label: { Label("Add documents", systemImage: "doc.badge.plus") }.buttonStyle(.borderedProminent) }
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             guard case .success(let urls) = result else { return }
