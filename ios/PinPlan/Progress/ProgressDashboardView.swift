@@ -15,6 +15,8 @@ struct ProgressDashboardView: View {
         let rows = InstallProgress.progress(markers: b.liveMarkers, runs: b.liveRuns, sheets: model.sheets, catalog: app.catalog, by: by,
                                             closets: b.liveClosets, trades: app.trades)
         let open = InstallProgress.issues(markers: b.liveMarkers.filter { !$0.tentative }, runs: b.liveRuns.filter { $0.tentative != true })
+        // Office: the employee log (crew links), above the progress, as on the website.
+        if InstallProgress.canSet(app.cloud.role, .verified) { CrewLinksSection(model: model) }
         Section {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline) {

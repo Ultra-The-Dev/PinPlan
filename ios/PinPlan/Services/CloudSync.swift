@@ -1013,6 +1013,36 @@ final class CloudSync {
         _ = try? await client.rpc("unregister_push_device", params: ["p_token": device], token: s.accessToken)
     }
 
+    // MARK: employee log (crew links, docs/crew-links.md)
+
+    struct CrewLinkRow: Decodable, Identifiable {
+        let id: String
+        let label: String?
+        let status: String
+        let opened_at: String?
+        let last_opened_at: String?
+        let created_at: String
+    }
+
+    /// The job's crew links, newest first (office only: row security hides them from technicians).
+    func crewLinks(projectId: String) async throws -> [CrewLinkRow] {
+        guard let client else { throw SupabaseClient.Failure(message: String(localized: "Cloud sync isn't connected.")) }
+        let data = try await client.select("crew_links", query: "select=id,label,status,opened_at,last_opened_at,created_at&project_id=eq.\(projectId)&order=created_at.desc", token: try await token())
+        return try JSONDecoder().decode([Lossy<CrewLinkRow>].self, from: data).compactMap(\.value)
+    }
+
+    /// A new crew link for the job (synced first: the link belongs to a job on the server).
+    func createCrewLink(token link: String, projectId: String, label: String) async throws {
+        guard let client else { throw SupabaseClient.Failure(message: String(localized: "Sign in to cloud sync first.")) }
+        await syncAndWait()
+        _ = try await client.insert("crew_links", row: ["id": link, "project_id": projectId, "label": String(label.prefix(80))], token: try await token())
+    }
+
+    func stopCrewLink(_ id: String) async throws {
+        guard let client else { return }
+        try await client.patch("crew_links", filter: "id=eq.\(id)", values: ["status": "revoked", "updated_at": isoNow()], token: try await token())
+    }
+
     func withdrawProposal(_ id: String) async throws {
         guard let client else { return }
         try await client.patch("proposals", filter: "id=eq.\(id)", values: ["status": "revoked", "updated_at": isoNow()], token: try await token())
