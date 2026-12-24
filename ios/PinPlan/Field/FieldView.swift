@@ -9,7 +9,7 @@ import PinPlanCore
 /// everyone gets one quiet "More on the web" row.
 struct FieldView: View {
     enum Part: String, CaseIterable, Identifiable {
-        case checklists = "Checklists", logs = "Daily logs", documents = "Documents", timeline = "Timeline", forms = "Forms", rfis = "RFIs", schedule = "Schedule", progress = "Install progress"
+        case checklists = "Checklists", logs = "Daily log", documents = "Files", timeline = "History", forms = "Forms", rfis = "RFIs", schedule = "Schedule", progress = "Install progress"
         var id: String { rawValue }
         var icon: String {
             switch self {

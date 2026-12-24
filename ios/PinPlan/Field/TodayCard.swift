@@ -172,7 +172,6 @@ struct MoreOnWebRow: View {
         // member updates progress.
         let pages: [(String, String, String)] = office ? [
             (String(localized: "Change orders"), "doc.badge.plus", WebLinks.changeOrders(job: job)),
-            (String(localized: "Quotes and invoices"), "doc.text", WebLinks.quotes(job: job)),
             (String(localized: "Send RFIs"), "questionmark.bubble", WebLinks.rfis(job: job)),
             (String(localized: "Plan the schedule"), "calendar", WebLinks.schedule(job: job)),
             (String(localized: "Job templates"), "square.on.square", "settings#templates"),
