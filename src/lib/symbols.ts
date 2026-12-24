@@ -196,6 +196,7 @@ export const WIRE_COLORS: Record<string, string> = {
   HDMI: "#c026d3",
   "HDMI + Cat6": "#0891b2",
   "18/2": "#ca8a04",
+  "18/4": "#854d0e",
   "LV per driver": "#d97706",
   "LV per manufacturer": "#db2777",
   Coax: "#ea580c",

@@ -39,7 +39,7 @@ public enum Catalog {
         .hvac: "HVAC", .plumbing: "Plumbing", .solar: "Solar", .ev: "EV charging", .general: "General",
     ]
 
-    public static let wireTypes = ["Cat6", "16/4 speaker", "HDMI", "HDMI + Cat6", "18/2", "LV per driver", "LV per manufacturer", "Coax", "Fiber", "22/4 alarm", "None"]
+    public static let wireTypes = ["Cat6", "16/4 speaker", "HDMI", "HDMI + Cat6", "18/2", "18/4", "LV per driver", "LV per manufacturer", "Coax", "Fiber", "22/4 alarm", "None"]
 
     public struct ClosetInfo: Sendable {
         public let id: ClosetKind; public let name: String; public let abbrev: String; public let color: String
@@ -136,6 +136,6 @@ public enum Catalog {
 
     public static let defaultPricing = PricingSettings(
         markupPct: 0, taxPct: 0, laborMode: .combined,
-        wirePrices: ["Cat6": 0, "16/4 speaker": 0, "HDMI + Cat6": 0, "18/2": 0, "LV per driver": 0, "LV per manufacturer": 0, "Coax": 0, "Fiber": 0, "22/4 alarm": 0.2],
+        wirePrices: ["Cat6": 0, "16/4 speaker": 0, "HDMI + Cat6": 0, "18/2": 0, "18/4": 0, "LV per driver": 0, "LV per manufacturer": 0, "Coax": 0, "Fiber": 0, "22/4 alarm": 0.2],
         wireSlackPct: 10, wireDropFt: 10, floorHeightFt: 10, includeTentative: false, currency: "USD")
 }

@@ -150,6 +150,7 @@ func wireColor(_ w: String?) -> Color {
     case "Coax": return Color(hex: "#ea580c")
     case "HDMI + Cat6": return Color(hex: "#0891b2")
     case "18/2": return Color(hex: "#ca8a04")
+    case "18/4": return Color(hex: "#854d0e")
     case "LV per driver": return Color(hex: "#d97706")
     case "LV per manufacturer": return Color(hex: "#db2777")
     case "Fiber": return Color(hex: "#16a34a")
