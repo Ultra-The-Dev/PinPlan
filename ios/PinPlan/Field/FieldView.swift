@@ -3,12 +3,13 @@ import QuickLook
 import UniformTypeIdentifiers
 import PinPlanCore
 
-/// Field documentation for the job: checklists, daily logs, documents, the timeline, forms, RFIs and the schedule.
+/// Field documentation for the job: checklists, daily logs, documents, the timeline, forms, RFIs, the schedule and
+/// install progress (with the office's Employee log).
 /// Tasks and photos are job sections of their own (ProjectTab). Technicians get a Today card on top (TodayCard.swift);
 /// everyone gets one quiet "More on the web" row.
 struct FieldView: View {
     enum Part: String, CaseIterable, Identifiable {
-        case checklists = "Checklists", logs = "Daily logs", documents = "Documents", timeline = "Timeline", forms = "Forms", rfis = "RFIs", schedule = "Schedule"
+        case checklists = "Checklists", logs = "Daily logs", documents = "Documents", timeline = "Timeline", forms = "Forms", rfis = "RFIs", schedule = "Schedule", progress = "Install progress"
         var id: String { rawValue }
         var icon: String {
             switch self {
@@ -19,6 +20,7 @@ struct FieldView: View {
             case .forms: return "list.clipboard"
             case .rfis: return "questionmark.bubble"
             case .schedule: return "calendar"
+            case .progress: return "chart.bar.xaxis"
             }
         }
     }
@@ -33,7 +35,7 @@ struct FieldView: View {
         // Screenshot hook: `--field logs|documents|timeline`.
         let a = ProcessInfo.processInfo.arguments
         if let i = a.firstIndex(of: "--field"), a.indices.contains(i + 1) {
-            switch a[i + 1] { case "logs": start = .logs; case "documents": start = .documents; case "timeline": start = .timeline; case "forms": start = .forms; case "rfis": start = .rfis; case "schedule": start = .schedule; default: break }
+            switch a[i + 1] { case "logs": start = .logs; case "documents": start = .documents; case "timeline": start = .timeline; case "forms": start = .forms; case "rfis": start = .rfis; case "schedule": start = .schedule; case "progress": start = .progress; default: break }
         }
         _section = State(initialValue: start)
     }
@@ -59,6 +61,8 @@ struct FieldView: View {
             case .forms: FormsListView(model: model)
             case .rfis: RfiListView(model: model)
             case .schedule: ScheduleLookaheadView(model: model)
+            // Install progress, with the office's Employee log (crew links) on top, as under Field on the website.
+            case .progress: Form { ProgressDashboardView(model: model) }
             }
         }
     }

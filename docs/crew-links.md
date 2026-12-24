@@ -15,7 +15,7 @@ or contact, no other job.
 | Server route | `src/app/api/crew/route.ts`: `GET ?t=` the view, `POST { t, name, ids, checked }` ticks |
 | Crew page | `src/app/w/page.tsx`, `src/components/crew/CrewLog.tsx` |
 | Office panel | `src/components/crew/CrewLinksPanel.tsx`, above Install progress (Field › More › Install progress) |
-| Office panel, iPhone/iPad | `ios/PinPlan/Progress/CrewLinksSection.swift` (Crew view, above Install progress; same links, Copy link through `PrivateClipboard`, the day-by-day log from `PinPlanCore/CrewLinks.swift`, which mirrors `crewLog`) |
+| Office panel, iPhone/iPad | `ios/PinPlan/Progress/CrewLinksSection.swift` (Field › Install progress, as on the web, and Takeoff › Wiring sheets; same links, Copy link through `PrivateClipboard`, the day-by-day log from `PinPlanCore/CrewLinks.swift`, which mirrors `crewLog`) |
 
 ## Data
 
