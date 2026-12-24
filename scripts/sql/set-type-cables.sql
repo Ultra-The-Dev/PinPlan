@@ -1,7 +1,8 @@
 -- Set the cables of ONE company's pins of one device type, run by the "Set a device type's cables on placed pins"
 -- workflow (.github/workflows/set-type-cables.yml). The workflow fills in :JOB, :TYPE, :FROM, :TO (JSON arrays of cable
 -- names, e.g. ["HDMI","Cat6"] and ["Cat6","Cat6","Cat6"]) and :APPLY after strict checks (no quotes can get in).
--- Only pins whose cables are exactly :FROM change (the older combined "HDMI + Cat6" counts as HDMI and Cat6); a pin
+-- With :SETDEFAULT true it also sets the company's device type to default to :TO for new pins (needs
+-- 20261224002000_default_cables.sql). Only pins whose cables are exactly :FROM change (the older combined "HDMI + Cat6" counts as HDMI and Cat6); a pin
 -- someone set to anything else is left as it is and counted. Their home runs get the same cables. updated_at moves on
 -- so every device pulls the change. Never touches: other companies, device types, prices, estimate lines, quotes,
 -- invoices or change orders. Reports per job the estimate lines priced for a cable in :FROM. Ids and counts only.
@@ -33,6 +34,12 @@ r as (
     updated_at = greatest(now(), x.updated_at + interval '1 millisecond')
   where :APPLY and x.id in (select id from wr)
   returning x.id
+),
+dt as (
+  update public.device_types x set default_wire = (':TO'::jsonb) ->> 0, default_wires = case when jsonb_array_length(':TO'::jsonb) > 1 then ':TO'::jsonb else null end,
+    updated_at = greatest(now(), x.updated_at + interval '1 millisecond')
+  where :APPLY and :SETDEFAULT and x.id = ':TYPE' and x.owner_id = (select owner from o)
+  returning x.id
 )
 select
   (select owner is not null from o) as company_found,
@@ -44,6 +51,8 @@ select
   (select count(*) from m) as pins_changed,
   (select count(*) from wr) as home_runs_matching,
   (select count(*) from r) as home_runs_changed,
+  (select count(*) from public.device_types x where x.id = ':TYPE' and x.owner_id = (select owner from o)) as company_type_rows,
+  (select count(*) from dt) as type_default_changed,
   (select coalesce(jsonb_object_agg(project_id, n), '{}'::jsonb) from (
      select e.project_id, count(*) n from public.estimate_lines e
      where e.project_id in (select project_id from pins)

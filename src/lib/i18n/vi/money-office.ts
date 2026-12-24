@@ -217,7 +217,7 @@ const dict: Dictionary = {
   "Add type": "Thêm loại",
   Device: "Thiết bị",
   Price: "Giá",
-  "Default wire": "Dây mặc định",
+  "Default cables": "Cáp mặc định",
   "per LF": "mỗi LF",
   each: "mỗi cái",
   "{name} price": "Giá {name}",

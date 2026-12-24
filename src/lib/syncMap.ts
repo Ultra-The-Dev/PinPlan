@@ -86,6 +86,8 @@ export const TABLES: Record<SyncTable, TableSpec> = {
       unitPrice: "unit_price",
       laborPrice: "labor_price",
       defaultWire: "default_wire",
+      // 20261224002000_default_cables.sql
+      defaultWires: "default_wires",
       defaultMount: "default_mount",
       kind: "kind",
       billduProductId: "billdu_product_id",

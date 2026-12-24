@@ -38,7 +38,7 @@ struct CatalogView: View {
                                     if t.kind == .led { Capsule().fill(Color(hex: t.color)).frame(width: 26, height: 5).frame(width: 30) } else { DeviceSymbol(type: t, size: 30) }
                                     VStack(alignment: .leading) {
                                         Text(t.name).foregroundStyle(t.archived == true ? .secondary : .primary)
-                                        Text("\(t.abbrev)-1-01 · \(t.defaultWire)").font(.caption).foregroundStyle(.secondary)
+                                        Text("\(t.abbrev)-1-01 · \(Cables.summary(t.defaultCables))").font(.caption).foregroundStyle(.secondary)
                                     }
                                     Spacer()
                                     if showPrices {
@@ -83,11 +83,11 @@ private struct DeviceTypeEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State var type: DeviceType
 
-    /// Wire types for the company's trades (low voltage: the original list), "None" and the type's own.
+    /// Cable types for the company's trades (low voltage: the original list), without the old combined "HDMI + Cat6".
     private var wireChoices: [String] {
         var list: [String] = app.trades.contains(.lowvoltage) ? Catalog.wireTypes : []
-        for w in Trades.wireTypes(for: app.trades) + ["None", type.defaultWire] where !list.contains(w) { list.append(w) }
-        return list
+        for w in Trades.wireTypes(for: app.trades) where !list.contains(w) { list.append(w) }
+        return list.filter { $0 != "None" && $0 != "HDMI + Cat6" }
     }
 
     var body: some View {
@@ -141,8 +141,24 @@ private struct DeviceTypeEditor: View {
                     Picker("Shape", selection: $type.shape) { ForEach(MarkerShape.allCases, id: \.self) { Text(tr($0.rawValue.capitalized, context: "Catalog")).tag($0) } }
                     ColorPicker("Color", selection: Binding(get: { Color(hex: type.color) }, set: { type.color = $0.hexString }))
                 }
+                // Default cables, as on the website's price list: a count per cable (a TV: Cat6 × 3), plus Add cable.
+                Section {
+                    let cables = type.defaultCables
+                    ForEach(Cables.counts(cables)) { c in
+                        Stepper(value: Binding(get: { c.count }, set: { n in type.setDefaultCables(Cables.setting(c.type, count: n, in: cables)) }), in: 0...12) {
+                            HStack { Circle().fill(wireColor(c.type)).frame(width: 9, height: 9); Text("\(c.type) × \(c.count)") }
+                        }
+                    }
+                    if cables.isEmpty { Text("No cable").foregroundStyle(.secondary) }
+                    Menu {
+                        ForEach(wireChoices.filter { !cables.contains($0) }, id: \.self) { w in
+                            Button(w) { type.setDefaultCables(cables + [w]) }
+                        }
+                    } label: { Label("Add cable", systemImage: "plus") }
+                } header: { Text("Default cables").textCase(nil) } footer: {
+                    Text("New pins of this type get these cables. Pins already placed keep theirs.")
+                }
                 Section(sentence: String(localized: "Defaults")) {
-                    Picker("Wire", selection: $type.defaultWire) { ForEach(wireChoices, id: \.self) { Text($0).tag($0) } }
                     Picker("Mount", selection: $type.defaultMount) { ForEach(Mount.allCases, id: \.self) { Text(tr($0.rawValue.capitalized, context: "Catalog")).tag($0) } }
                 }
                 Section {

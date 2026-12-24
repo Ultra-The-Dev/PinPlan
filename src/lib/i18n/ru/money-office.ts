@@ -244,7 +244,7 @@ const moneyOffice: Dictionary = {
   "Add type": "Добавить тип",
   Device: "Устройство",
   Price: "Цена",
-  "Default wire": "Кабель по умолчанию",
+  "Default cables": "Кабели по умолчанию",
   "per LF": "за пог. фут",
   each: "за шт.",
   "{name} price": "{name}: цена",

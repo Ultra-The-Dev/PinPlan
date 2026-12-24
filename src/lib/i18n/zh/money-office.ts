@@ -202,7 +202,7 @@ const moneyOffice: Dictionary = {
   "Add type": "添加类型",
   Device: "设备",
   Price: "价格",
-  "Default wire": "默认线缆",
+  "Default cables": "默认线缆",
   "per LF": "每 LF",
   each: "每个",
   "{name} price": "{name} 价格",

@@ -10,7 +10,7 @@ import { nextLabel } from "./labels";
 import { normalizeCount } from "./markerCount";
 import { claimPlanInput } from "./planOverlays";
 import { rotateSheetMeasurements } from "./measurements";
-import { markerCables } from "./products";
+import { cablesPatch, markerCables, typeCables } from "./products";
 import { toast } from "./toast";
 import type {
   AppSettings,
@@ -416,7 +416,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       label: nextLabel(type, sheet, sheets, markers),
       room: get().room.trim(),
       mount: type.defaultMount,
-      wireType: type.defaultWire,
+      ...cablesPatch(typeCables(type)),
       closetId: eq?.id ?? null,
       tentative: false,
       notes: "",
@@ -451,7 +451,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         label: nextLabel(type, sheet, sheets, markers),
         room: get().room.trim(),
         mount: type.defaultMount,
-        wireType: type.defaultWire,
+        ...cablesPatch(typeCables(type)),
         closetId: eq?.id ?? null,
         tentative: false,
         notes: "",

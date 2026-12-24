@@ -237,7 +237,7 @@ const moneyOffice: Dictionary = {
   "Add type": "Adicionar tipo",
   Device: "Dispositivo",
   Price: "Preço",
-  "Default wire": "Cabo padrão",
+  "Default cables": "Cabos padrão",
   "per LF": "por LF",
   each: "por peça",
   "{name} price": "Preço de {name}",

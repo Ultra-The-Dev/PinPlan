@@ -19,6 +19,12 @@ on:
       to:
         description: "Cables to set, comma-separated (e.g. Cat6,Cat6,Cat6)"
         required: true
+      set_default:
+        description: "Also make new pins of this type get these cables (needs the default_cables migration)"
+        required: true
+        default: "no"
+        type: choice
+        options: ["no", "yes"]
       mode:
         description: "dry-run (report only) or apply"
         required: true
@@ -48,6 +54,7 @@ jobs:
           TYPE: ${{ inputs.type }}
           FROM: ${{ inputs.from }}
           TO: ${{ inputs.to }}
+          SETDEF: ${{ inputs.set_default }}
           MODE: ${{ inputs.mode }}
         run: |
           set -euo pipefail
@@ -59,10 +66,11 @@ jobs:
             [[ "$v" =~ ^[A-Za-z0-9\ /.+-]{1,30}(,[A-Za-z0-9\ /.+-]{1,30}){0,11}$ ]] || { echo "::error::Bad cable list."; exit 1; }
           done
           FROMJ=$(list "$FROM"); TOJ=$(list "$TO")
+          case "$SETDEF" in yes) SETDEFAULT=true ;; no) SETDEFAULT=false ;; *) echo "::error::Bad set_default."; exit 1 ;; esac
           case "$MODE" in apply) APPLY=true ;; dry-run) APPLY=false ;; *) echo "::error::Bad mode."; exit 1 ;; esac
           REF=$(printf '%s' "$SUPABASE_URL" | sed -E 's#^https?://([a-z0-9]+)\.supabase\.co.*#\1#')
           [ -n "$REF" ] && [ "$REF" != "$SUPABASE_URL" ] || { echo "::error::Can't read the project ref from NEXT_PUBLIC_SUPABASE_URL."; exit 1; }
-          SQL=$(sed -e "s#:JOB#$JOB#g; s#:TYPE#$TYPE#g; s#:FROM#$FROMJ#g; s#:TO#$TOJ#g; s#:APPLY#$APPLY#g" scripts/sql/set-type-cables.sql)
+          SQL=$(sed -e "s#:JOB#$JOB#g; s#:TYPE#$TYPE#g; s#:FROM#$FROMJ#g; s#:TO#$TOJ#g; s#:SETDEFAULT#$SETDEFAULT#g; s#:APPLY#$APPLY#g" scripts/sql/set-type-cables.sql)
           OUT=$(jq -n --arg q "$SQL" '{query: $q}' | curl -sS -m 120 -w '\n%{http_code}' -X POST \
             "https://api.supabase.com/v1/projects/$REF/database/query" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' --data-binary @-)

@@ -12,6 +12,8 @@ import { msg, useT } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import type { Category, DeviceType, Mount, Shape, Unit } from "@/lib/types";
 import SymbolIcon from "./editor/SymbolIcon";
+import CablesEditor from "./editor/CablesEditor";
+import { cableSummary, typeCables, typeCablesPatch } from "@/lib/products";
 import Modal from "./ui/Modal";
 import { DEVICE_ICONS } from "@/lib/deviceIcons";
 import { iconFor } from "@/lib/symbols";
@@ -187,7 +189,7 @@ export default function CatalogEditor() {
                 <span>{t("Unit")}</span>
                 <span className="text-right">{t("Price")}</span>
                 <span className="text-right">{t("Labor")}</span>
-                <span>{t("Default wire")}</span>
+                <span>{t("Default cables")}</span>
                 <span />
               </div>
               {rows.map((dt) => (
@@ -207,7 +209,7 @@ export default function CatalogEditor() {
                   <div className="hidden justify-end sm:flex">
                     <PriceInput key={`l${dt.laborPrice}`} label={t("{name} labor", { name: dt.name })} value={dt.laborPrice} onCommit={(n) => save({ ...dt, laborPrice: n }, true)} />
                   </div>
-                  <span className="hidden truncate text-sm text-slate-500 sm:block">{dt.defaultWire}</span>
+                  <span className="hidden truncate text-sm text-slate-500 sm:block">{cableSummary(typeCables(dt))}</span>
                   <div className="flex justify-end gap-1">
                     <button className="btn btn-sm btn-icon btn-ghost" onClick={() => setEditing(dt)} title={t("Edit")} aria-label={t("Edit {name}", { name: dt.name })}>
                       <Pencil />
@@ -375,16 +377,12 @@ function EditDialog({ type, isNew, onSave, onCancel }: { type: DeviceType; isNew
           <input id={f("labor")} className="input text-right" type="number" min={0} step="0.01" inputMode="decimal" value={d.laborPrice} onChange={(e) => set("laborPrice", Number(e.target.value) || 0)} />
         </div>
         <div>
-          <label className="label" htmlFor={f("wire")}>
-            {t("Default wire")}
-          </label>
-          <select id={f("wire")} className="input" value={d.defaultWire} onChange={(e) => set("defaultWire", e.target.value)}>
-            {Array.from(new Set([...(hasTrade(trades, "lowvoltage") ? WIRE_TYPES : []), ...tradeWireTypes(trades), "None", d.defaultWire])).map((w) => (
-              <option key={w} value={w}>
-                {w === "None" ? t("None") : w}
-              </option>
-            ))}
-          </select>
+          <CablesEditor
+            label={t("Default cables")}
+            cables={typeCables(d)}
+            choices={Array.from(new Set([...(hasTrade(trades, "lowvoltage") ? WIRE_TYPES.filter((w) => w !== "HDMI + Cat6") : []), ...tradeWireTypes(trades)])).filter((w) => w !== "None")}
+            onChange={(list) => setD({ ...d, ...typeCablesPatch(list) })}
+          />
         </div>
         <div>
           <label className="label" htmlFor={f("mount")}>

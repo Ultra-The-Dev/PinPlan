@@ -243,7 +243,7 @@ const dict: Dictionary = {
   "Add type": "Додати тип",
   Device: "Пристрій",
   Price: "Ціна",
-  "Default wire": "Кабель за замовчуванням",
+  "Default cables": "Кабелі за замовчуванням",
   "per LF": "за пог. фут",
   each: "за шт.",
   "{name} price": "{name}: ціна",

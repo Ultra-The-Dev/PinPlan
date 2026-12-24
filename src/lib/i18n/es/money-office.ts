@@ -236,7 +236,7 @@ const dict: Dictionary = {
   "Add type": "Agregar tipo",
   Device: "Dispositivo",
   Price: "Precio",
-  "Default wire": "Cable predeterminado",
+  "Default cables": "Cables predeterminados",
   "per LF": "por LF",
   each: "c/u",
   "{name} price": "Precio de {name}",

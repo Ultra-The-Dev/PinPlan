@@ -44,7 +44,7 @@ public enum SyncMap {
             ("id", "id"), ("updatedAt", "updated_at"), ("deleted", "deleted"), ("name", "name"), ("category", "category"), ("symbol", "symbol"),
             ("icon", "icon"), ("abbrev", "abbrev"), ("shape", "shape"), ("color", "color"), ("unit", "unit"),
             // unit_price, labor_price and billdu_product_id live in device_type_prices (office only).
-            ("defaultWire", "default_wire"), ("defaultMount", "default_mount"), ("kind", "kind"),
+            ("defaultWire", "default_wire"), ("defaultWires", "default_wires"), ("defaultMount", "default_mount"), ("kind", "kind"),
             ("sort", "sort_order"), ("archived", "archived"),
         ]),
         .products: TableSpec(remote: "products", conflict: "owner_id,id", columns: [

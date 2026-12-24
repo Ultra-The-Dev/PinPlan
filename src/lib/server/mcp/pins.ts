@@ -10,7 +10,7 @@ import { money } from "@/lib/estimate";
 import { estimateHomeRunFt, homeRunPoints } from "@/lib/geometry";
 import { nextLabel } from "@/lib/labels";
 import { markerQty, normalizeCount } from "@/lib/markerCount";
-import { productIdFor, productTitle, withProductChoice } from "@/lib/products";
+import { cableSummary, cablesPatch, productIdFor, productTitle, typeCables, withProductChoice } from "@/lib/products";
 import { TABLES, toRemote } from "@/lib/syncMap";
 import type { Takeoff } from "@/lib/takeoff";
 import type { Closet, DeviceType, DocLine, Marker, Mount, PricingSettings, Product, Project, Sheet } from "@/lib/types";
@@ -331,7 +331,7 @@ export const PIN_TOOLS: Tool<McpContext>[] = [
           unit: d.unit,
           default_mount: d.defaultMount,
           outdoor: d.defaultMount === "exterior",
-          default_cable: d.defaultWire,
+          default_cable: cableSummary(typeCables(d)),
           ...(office ? { unit_price: d.unitPrice, labor_price: d.laborPrice } : {}),
           products: products.filter((p) => p.deviceTypeId === d.id && !p.archived).map((p) => productOut(p, office)),
         })),
@@ -552,7 +552,7 @@ async function addPins(args: Record<string, unknown>, ctx: McpContext): Promise<
         label,
         room: p.room?.trim() ?? "",
         mount: p.mount ?? type.defaultMount,
-        wireType: type.defaultWire,
+        ...cablesPatch(typeCables(type)),
         closetId: closet?.id ?? null,
         productId: product?.id ?? null,
         count: normalizeCount(p.count),

@@ -243,7 +243,7 @@ const dict: Dictionary = {
   "Add type": "Dodaj typ",
   Device: "Urządzenie",
   Price: "Cena",
-  "Default wire": "Domyślny przewód",
+  "Default cables": "Domyślne przewody",
   "per LF": "za LF",
   each: "za szt.",
   "{name} price": "{name}: cena",

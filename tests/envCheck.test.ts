@@ -52,7 +52,7 @@ describe("schema version", () => {
     expect(schemaStatus("20261217002000_client_payment_method")).toBe("behind");
     // The employee log's crew links table.
     expect(schemaStatus("20261218001000_approval_flow")).toBe("behind");
-    expect(REQUIRED_SCHEMA_VERSION).toBe("20261224001000_crew_links");
+    expect(REQUIRED_SCHEMA_VERSION).toBe("20261224002000_default_cables");
     expect(schemaStatus(null)).toBe("behind"); // function missing: migration not run
     expect(schemaStatus(undefined)).toBe("unknown");
     expect(schemaStatus([])).toBe("unknown");

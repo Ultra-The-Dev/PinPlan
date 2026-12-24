@@ -15,6 +15,21 @@ public extension Marker {
     }
 }
 
+public extension DeviceType {
+    /// The cables a new pin of this type gets: the type's list, else its one default cable ("HDMI + Cat6" is two).
+    var defaultCables: [String] {
+        let list: [String] = (defaultWires?.isEmpty == false) ? defaultWires! : (defaultWire == "HDMI + Cat6" ? ["HDMI", "Cat6"] : [defaultWire])
+        return list.filter { !$0.isEmpty && $0 != "None" }
+    }
+
+    /// Set the type's default cables (keeps `defaultWire` = the first one, for older readers).
+    mutating func setDefaultCables(_ list: [String]) {
+        let c = list.filter { !$0.isEmpty && $0 != "None" }
+        defaultWires = c.count > 1 ? c : nil
+        defaultWire = c.first ?? "None"
+    }
+}
+
 public extension Run {
     /// Cables this run carries: its bundle, else its single wire type.
     var cables: [String] {

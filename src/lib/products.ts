@@ -15,6 +15,18 @@ export function markerCables(m: Pick<Marker, "wireType" | "wires">): string[] {
   return list.filter((c) => !!c && c !== "None");
 }
 
+/** The cables a new pin of this type gets: the type's list, else its one default cable ("HDMI + Cat6" is two). */
+export function typeCables(t: Pick<DeviceType, "defaultWire" | "defaultWires">): string[] {
+  const list = t.defaultWires?.length ? t.defaultWires : t.defaultWire === "HDMI + Cat6" ? ["HDMI", "Cat6"] : [t.defaultWire];
+  return list.filter((c) => !!c && c !== "None");
+}
+
+/** Patch that sets a type's default cables (defaultWire stays the first one, for older readers). */
+export function typeCablesPatch(list: string[]): Pick<DeviceType, "defaultWire" | "defaultWires"> {
+  const c = list.filter((x) => !!x && x !== "None");
+  return { defaultWire: c[0] ?? "None", defaultWires: c.length > 1 ? c : null };
+}
+
 /** Patch that sets a device's cables (wireType stays the first one, for older readers). */
 export function cablesPatch(list: string[]): Pick<Marker, "wireType" | "wires"> {
   const c = list.filter((x) => !!x && x !== "None");

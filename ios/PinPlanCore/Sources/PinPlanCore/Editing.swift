@@ -18,6 +18,7 @@ public extension ProjectBundle {
                        label: Labels.next(abbrev: type.abbrev, sheetId: sheetId, sheets: liveSheets, markers: liveMarkers),
                        room: room.trimmingCharacters(in: .whitespaces), mount: type.defaultMount, wireType: type.defaultWire,
                        closetId: defaultCloset(for: sheetId)?.id, tentative: tentative)
+        m.setCables(type.defaultCables)
         m.count = Marker.normalizeCount(count)
         markers.append(m)
         touchProject()

@@ -198,6 +198,8 @@ export interface DeviceType {
   /** Labor price per unit. */
   laborPrice: number;
   defaultWire: string;
+  /** Several cables for new pins (a TV: three Cat6), in order; null/absent means just defaultWire. */
+  defaultWires?: string[] | null;
   defaultMount: Mount;
   /** "led" types are measured by runs instead of placed as point markers. */
   kind: "device" | "led";

@@ -279,6 +279,8 @@ public struct DeviceType: Codable, Hashable, Identifiable, Sendable {
     public var unitPrice: Double
     public var laborPrice: Double
     public var defaultWire: String
+    /// Several cables for new pins (a TV: three Cat6), in order; nil means just `defaultWire`.
+    public var defaultWires: [String]? = nil
     public var defaultMount: Mount
     public var kind: DeviceKind
     public var billduProductId: Int?
