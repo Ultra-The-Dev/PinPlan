@@ -126,7 +126,7 @@ export default function CrewLog() {
   const askName = !name.trim() || editingName;
 
   return (
-    <div className="mx-auto max-w-3xl px-3 pb-28 pt-4 sm:px-5">
+    <div className="mx-auto max-w-3xl px-3 pb-28 pt-4 sm:px-5 lg:max-w-6xl">
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("Employee log")}</p>
@@ -202,8 +202,10 @@ export default function CrewLog() {
         </nav>
       )}
 
+      {/* Wide screens: the floor's list on the left, the plan beside it. Phones: the plan, then the list. */}
+      <div className="lg:grid lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)] lg:items-start lg:gap-5">
       {sheet && (
-        <section className="mt-3">
+        <section className="mt-3 lg:sticky lg:top-4">
           <div className="mb-2 flex items-center justify-between gap-2">
             <div className="flex gap-1" role="group" aria-label={t("Show")}>
               {(["all", "left", "new"] as const).map((f) => (
@@ -225,7 +227,7 @@ export default function CrewLog() {
         </section>
       )}
 
-      <section className="mt-5 space-y-3">
+      <section className="mt-5 space-y-3 lg:order-first lg:mt-3 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:pr-1">
         {groups.map((g) => {
           const list = g.devices.filter(shown);
           if (!list.length) return null;
@@ -249,6 +251,7 @@ export default function CrewLog() {
         })}
         {!devices.length && <p className="text-center text-slate-500">{t("No devices on this floor.")}</p>}
       </section>
+      </div>
 
       {sel && (
         <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white p-4 shadow-2xl">
