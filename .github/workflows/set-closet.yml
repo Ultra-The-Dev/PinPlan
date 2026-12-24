@@ -1,0 +1,80 @@
+name: Point pins at a closet
+
+# Points chosen pins of ONE job at a closet (where their home runs end) on one of its floors, making the closet if that
+# floor has none of that name yet. Runs scripts/sql/set-closet.sql through the Supabase Management API. Manual only.
+# Run it with mode "dry-run" first: it reports what would change and changes nothing. Logs show ids and counts only.
+# Needs the SUPABASE_ACCESS_TOKEN secret and the NEXT_PUBLIC_SUPABASE_URL variable, like "Apply database migration".
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "Job id"
+        required: true
+      sheet:
+        description: "Floor (sheet) id the closet is on"
+        required: true
+      name:
+        description: "Closet name (letters, digits, space, / ( ) . , -)"
+        required: true
+      x:
+        description: "Closet position across the plan, 0-1"
+        required: true
+      y:
+        description: "Closet position down the plan, 0-1"
+        required: true
+      pins:
+        description: "Pin ids, comma-separated"
+        required: true
+      mode:
+        description: "dry-run (report only) or apply"
+        required: true
+        default: dry-run
+        type: choice
+        options: [dry-run, apply]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-migrate
+  cancel-in-progress: false
+
+jobs:
+  set-closet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Point pins
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          JOB: ${{ inputs.job }}
+          SHEET: ${{ inputs.sheet }}
+          NAME: ${{ inputs.name }}
+          X: ${{ inputs.x }}
+          Y: ${{ inputs.y }}
+          PINS: ${{ inputs.pins }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+          [ -n "$SUPABASE_ACCESS_TOKEN" ] || { echo "::error::SUPABASE_ACCESS_TOKEN isn't set."; exit 1; }
+          # Strict patterns: nothing that could end a SQL string or a sed expression.
+          for v in "$JOB" "$SHEET"; do [[ "$v" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || { echo "::error::Bad id."; exit 1; }; done
+          [[ "$NAME" =~ ^[A-Za-z0-9\ /().,-]{1,60}$ ]] || { echo "::error::Bad closet name."; exit 1; }
+          for v in "$X" "$Y"; do [[ "$v" =~ ^(0(\.[0-9]{1,6})?|1(\.0{1,6})?)$ ]] || { echo "::error::x and y are numbers from 0 to 1."; exit 1; }; done
+          PINS=$(printf '%s' "$PINS" | tr -d ' ')
+          [[ "$PINS" =~ ^[A-Za-z0-9_-]{1,64}(,[A-Za-z0-9_-]{1,64}){0,299}$ ]] || { echo "::error::Bad pin list."; exit 1; }
+          PINLIST="'$(printf '%s' "$PINS" | sed "s/,/','/g")'"
+          case "$MODE" in apply) APPLY=true ;; dry-run) APPLY=false ;; *) echo "::error::Bad mode."; exit 1 ;; esac
+          REF=$(printf '%s' "$SUPABASE_URL" | sed -E 's#^https?://([a-z0-9]+)\.supabase\.co.*#\1#')
+          [ -n "$REF" ] && [ "$REF" != "$SUPABASE_URL" ] || { echo "::error::Can't read the project ref from NEXT_PUBLIC_SUPABASE_URL."; exit 1; }
+          SQL=$(sed -e "s#:JOB#$JOB#g; s#:SHEET#$SHEET#g; s#:NAME#$NAME#g; s#:X#$X#g; s#:Y#$Y#g; s#:PINS#$PINLIST#g; s#:APPLY#$APPLY#g" scripts/sql/set-closet.sql)
+          OUT=$(jq -n --arg q "$SQL" '{query: $q}' | curl -sS -m 120 -w '\n%{http_code}' -X POST \
+            "https://api.supabase.com/v1/projects/$REF/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' --data-binary @-)
+          CODE=$(printf '%s' "$OUT" | tail -1)
+          echo "Mode: $MODE  HTTP $CODE"
+          printf '%s\n' "$OUT" | sed '$d' | jq . 2>/dev/null || printf '%s\n' "$OUT" | head -c 2000
+          [ "$CODE" = "201" ] || [ "$CODE" = "200" ] || { echo "::error::The query failed."; exit 1; }
