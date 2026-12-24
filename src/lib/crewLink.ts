@@ -7,7 +7,7 @@
 // office sees it in Progress like any other; who and when go into its history.
 import { applyInstall, isInstallStatus, markable, statusOf } from "./installProgress";
 import { markerCables } from "./products";
-import type { Closet, DeviceType, InstallState, InstallStatus, Marker } from "./types";
+import type { Closet, DeviceType, InstallState, InstallStatus, Marker, Shape } from "./types";
 
 /** A crew link token: what newToken() makes (24+ URL-safe characters). */
 export const CREW_TOKEN_RE = /^[A-Za-z0-9_-]{20,64}$/;
@@ -34,6 +34,8 @@ export interface CrewDevice {
   /** Letters drawn in the pin ("C", "W") and its colour. */
   code: string;
   color: string;
+  /** The type's symbol shape (circle, square, triangle, diamond, hexagon, star), as on the plan in the app. */
+  shape: Shape;
   /** The type's id (built-in ids get a translated name on the page) and its name as the company wrote it. */
   typeId: string;
   typeName: string;
@@ -70,7 +72,7 @@ export function crewView(input: {
   sentAt: string;
   sheets: CrewSheet[];
   markers: Marker[];
-  types: Pick<DeviceType, "id" | "name" | "symbol" | "color" | "kind">[];
+  types: Pick<DeviceType, "id" | "name" | "symbol" | "shape" | "color" | "kind">[];
   closets: Pick<Closet, "id" | "name">[];
 }): CrewView {
   const types = new Map(input.types.map((t) => [t.id, t]));
@@ -88,6 +90,7 @@ export function crewView(input: {
         y: clamp01(m.y),
         code: t?.symbol ?? "?",
         color: t?.color ?? "#64748b",
+        shape: t?.shape ?? "circle",
         typeId: m.deviceTypeId,
         typeName: t?.name ?? "",
         label: m.label ?? "",

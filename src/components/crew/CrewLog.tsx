@@ -8,6 +8,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SEED } from "@/lib/catalog";
 import { crewRooms, type CrewDevice, type CrewView } from "@/lib/crewLink";
+import { symbolPathD } from "@/lib/symbols";
 import { fmtDateTime, setLocale, useLocale, useT } from "@/lib/i18n";
 
 const NAME_KEY = "pinplan.crew.name";
@@ -287,13 +288,40 @@ function Notice({ title, body }: { title: string; body: string }) {
   );
 }
 
+/** The device's symbol as on the plan in the app: its shape and colour, white outline, its letters. A pin added
+ * after the link was sent gets a red outline; a run one a green check. */
 function Pin({ d, size = 22 }: { d: CrewDevice; size?: number }) {
+  const r = size / 2;
+  // Stars and triangles reach 1.2r; leave room for the outline.
+  const half = r * 1.45;
+  const text = d.code;
+  const font = r * (text.length > 2 ? 0.62 : text.length > 1 ? 0.8 : 1.0);
+  const path = symbolPathD(d.shape, r);
   return (
-    <span
-      className="relative inline-flex shrink-0 items-center justify-center rounded-full font-bold text-white"
-      style={{ width: size, height: size, background: d.color, fontSize: Math.max(9, size * 0.4), boxShadow: d.isNew ? "0 0 0 3px #dc2626" : "0 0 0 2px #fff" }}
-    >
-      {d.code}
+    <span className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
+      <svg
+        viewBox={`${-half} ${-half} ${half * 2} ${half * 2}`}
+        width={half * 2}
+        height={half * 2}
+        className="absolute overflow-visible"
+        style={{ left: r - half, top: r - half }}
+        aria-hidden
+      >
+        {d.isNew && <path d={path} fill="none" stroke="#dc2626" strokeWidth={r * 0.55} strokeLinejoin="round" />}
+        <path d={path} fill={d.color} stroke="#fff" strokeWidth={r * 0.16} strokeLinejoin="round" />
+        <text
+          x={0}
+          y={d.shape === "triangle" ? r * 0.22 : 0}
+          fill="#fff"
+          fontSize={font}
+          fontWeight={700}
+          fontFamily="system-ui, sans-serif"
+          textAnchor="middle"
+          dominantBaseline="central"
+        >
+          {text}
+        </text>
+      </svg>
       {d.ran && (
         <span className="absolute -bottom-1.5 -right-1.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-green-600 ring-2 ring-white">
           <Check className="h-2.5 w-2.5" strokeWidth={4} />

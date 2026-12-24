@@ -28,7 +28,7 @@ describe("crewView", () => {
         mk("e", { sheetId: "gone" }),
         mk("f", { createdAt: "2026-12-03T00:00:00.000Z", install: { status: "roughed", by: "Ivan", at: SENT } }),
       ],
-      types: [{ id: "cam-indoor", name: "Indoor camera", symbol: "C", color: "#dc2626", kind: "device" }],
+      types: [{ id: "cam-indoor", name: "Indoor camera", symbol: "C", shape: "star", color: "#dc2626", kind: "device" }],
       closets: [{ id: "c1", name: "Basement rack" }],
     });
 
@@ -36,7 +36,7 @@ describe("crewView", () => {
     const v = view();
     expect(v.devices.map((d) => d.id)).toEqual(["a", "b", "f"]);
     const a = v.devices[0];
-    expect(a).toMatchObject({ code: "C", typeName: "Indoor camera", cables: ["HDMI", "Cat6"], closet: "Basement rack", notes: "Mark it A1", ran: false, isNew: false });
+    expect(a).toMatchObject({ code: "C", shape: "star", typeName: "Indoor camera", cables: ["HDMI", "Cat6"], closet: "Basement rack", notes: "Mark it A1", ran: false, isNew: false });
     const text = JSON.stringify(v);
     for (const word of ["price", "Price", "total", "client", "email", "phone"]) expect(text).not.toContain(word);
   });

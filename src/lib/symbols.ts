@@ -61,6 +61,24 @@ export function symbolPath(ctx: PathCtx, shape: Shape, r: number) {
   }
 }
 
+/** The same outline as an SVG path (`d`), centred at (0,0): for pages drawn with HTML rather than a canvas. */
+export function symbolPathD(shape: Shape, r: number): string {
+  const f = (n: number) => Math.round(n * 100) / 100;
+  let d = "";
+  symbolPath(
+    {
+      beginPath() {},
+      moveTo: (x, y) => void (d += `M${f(x)} ${f(y)}`),
+      lineTo: (x, y) => void (d += `L${f(x)} ${f(y)}`),
+      arc: (x, y, rr) => void (d += `M${f(x - rr)} ${f(y)}a${f(rr)} ${f(rr)} 0 1 0 ${f(2 * rr)} 0a${f(rr)} ${f(rr)} 0 1 0 ${f(-2 * rr)} 0`),
+      closePath: () => void (d += "Z"),
+    },
+    shape,
+    r,
+  );
+  return d;
+}
+
 /** Starting device types draw their letters (C, W, S, TV…). An icon only shows when one is picked in the catalog. */
 export const DEFAULT_ICONS: Record<string, string> = {};
 
