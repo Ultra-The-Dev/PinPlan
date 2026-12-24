@@ -105,6 +105,6 @@ select pg_temp.check((select count(*) from public.push_devices) = 0, 'signing ou
 
 \i supabase/migrations/20261218001000_approval_flow.sql
 select pg_temp.check((select count(*) from pg_trigger where tgname = 'sales_documents_keep_approval_processed') = 1, 'safe to run again');
-select pg_temp.check(public.schema_version() like '20261218001000%', 'schema version');
+select pg_temp.check(public.schema_version() >= '20261218001000_approval_flow', 'schema version');
 
 select 'APPROVAL FLOW TESTS PASSED';

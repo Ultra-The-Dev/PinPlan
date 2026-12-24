@@ -166,7 +166,7 @@ extension EditorModel {
     /// Office: clear the device's progress and history.
     func resetInstall(_ ref: InstallRef) {
         guard InstallProgress.canReset(app.cloud.role) else { say(String(localized: "Only the office can reset progress")); return }
-        writeInstall(ref, nil)
+        writeInstall(ref, InstallProgress.resetState(by: FieldAuthor.name(app), at: isoNow()))
     }
 
     /// Office: mark these devices verified, one undo step.

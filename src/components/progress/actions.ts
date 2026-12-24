@@ -3,7 +3,7 @@
 // persistence and sync work as for every other edit; outside the editor (bulk actions) `put` is used directly.
 import { nowIso, put } from "@/lib/db";
 import { t } from "@/lib/i18n";
-import { applyInstall, canResetInstall, canSetInstall, markable, requiresPhoto, statusOf, type InstallOpts } from "@/lib/installProgress";
+import { applyInstall, resetState, canResetInstall, canSetInstall, markable, requiresPhoto, statusOf, type InstallOpts } from "@/lib/installProgress";
 import { getAuthor } from "@/lib/photos";
 import { importMedia } from "@/lib/videoImport";
 import { useEditor } from "@/lib/store";
@@ -74,13 +74,16 @@ export async function attachPhoto(ref: InstallRef, photoId: string) {
   await write(ref, { ...cur, photoIds: [...(cur.photoIds ?? []), photoId] });
 }
 
-/** Office: clear the install record (status and history). */
+/**
+ * Office: clear the install record (status and history). What's left is one "Reset" entry saying who and when: the
+ * database keeps a crew tick from the employee log over a copy with nothing newer (crew_links migration).
+ */
 export async function resetInstall(ref: InstallRef): Promise<boolean> {
   if (!canResetInstall(myRole())) {
     toast(t("Only the office can reset progress"), "info");
     return false;
   }
-  await write(ref, null);
+  await write(ref, resetState(me(), nowIso()));
   return true;
 }
 

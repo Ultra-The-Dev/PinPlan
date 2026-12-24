@@ -148,6 +148,11 @@ export function canSetInstall(role: string | null | undefined, to: InstallStatus
   return true;
 }
 
+/** A cleared install record: planned, with one "Reset" entry (who and when), so it counts as newer than what it clears. */
+export function resetState(by: string | null, now: string): InstallState {
+  return { status: "planned", by: by ?? null, at: now, photoIds: [], test: null, history: [{ status: "planned", by: by ?? null, at: now, note: "Reset" }] };
+}
+
 /** Clearing a device's whole install record (history included) is office only. */
 export const canResetInstall = (role: string | null | undefined) => role !== "tech";
 

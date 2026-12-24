@@ -123,6 +123,13 @@ public enum InstallProgress {
         return InstallState(status: to, by: by, at: now, photoIds: photos, test: clearTest ? nil : (test ?? state?.test), history: history)
     }
 
+    /// A cleared install record: planned, with one "Reset" entry (who and when), so the database counts it as newer than
+    /// a crew tick from the employee log it clears (a plain nil would be taken for an older copy and the tick kept).
+    public static func resetState(by: String?, at now: String) -> InstallState {
+        InstallState(status: .planned, by: by, at: now, photoIds: [], test: nil,
+                     history: [InstallState.Entry(status: .planned, by: by, at: now, note: "Reset")])
+    }
+
     /// Is a photo required before setting `to`? (Company setting; nil = installed.)
     public static func requiresPhoto(_ setting: [InstallStatus]?, _ to: InstallStatus) -> Bool {
         (setting ?? defaultPhotoRequired).contains(to)
