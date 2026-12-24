@@ -226,10 +226,12 @@ struct ClientProposalView: View {
         let origin = app.settings.serverURL
         let dep = Self.number(deposit ?? usual.depositText).map { min(100, max(0, $0)) }
         let days = Self.dayCount(Self.number(validDays ?? usual.validText)).flatMap { $0 > 0 ? $0 : nil }
+        let terms = usual.changeTerms, askPay = usual.askPaymentMethod, labor = pricing.laborMode
         do {
             try await app.cloud.publishProposal(token: token, projectId: b.project.id, images: images, build: { urls in
                 Proposals.snapshot(bundle: b, catalog: catalog, takeoff: takeoff, estimate: est, business: business, currency: pricing.currency,
-                                   taxPct: pricing.taxPct, message: message, validDays: days, detail: detail, depositPct: dep, images: urls, origin: origin)
+                                   taxPct: pricing.taxPct, message: message, validDays: days, detail: detail, depositPct: dep, images: urls, origin: origin,
+                                   changeTerms: terms, askPaymentMethod: askPay, laborMode: labor)
             }, withdraw: open, progress: { busy = $0 })
             showForm = false
             if let url = link(token) { PrivateClipboard.copy(url); model.say(String(localized: "Client link ready — copied")) }

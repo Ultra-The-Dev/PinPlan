@@ -129,7 +129,7 @@ final class WebTablesTests: XCTestCase {
         XCTAssertEqual(SalesDocs.name(SalesDoc(projectId: "p", kind: .creditNote, status: .sent)), "Credit note (number pending)")
 
         var paid = SalesDoc(id: "i2", projectId: "p", kind: .invoice, status: .paid, total: 54)
-        paid.subtotal = 50; paid.balanceDue = 0
+        paid.subtotal = 50; paid.balanceDue = 0; paid.amountPaid = 54
         var credit = SalesDoc(id: "c1", projectId: "p", kind: .creditNote, status: .sent, total: 10.8)
         credit.subtotal = 10
         let draft = SalesDoc(id: "i3", projectId: "p", kind: .invoice, status: .draft, total: 999)

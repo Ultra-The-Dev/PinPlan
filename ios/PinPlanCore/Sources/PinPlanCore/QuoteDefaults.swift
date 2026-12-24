@@ -8,6 +8,10 @@ public struct QuoteDefaults: Equatable, Sendable {
     public var depositPct: Double
     /// Days the quote stays open; 0 = no expiry.
     public var validDays: Int
+    /// The quote's change-order disclaimer as the company wrote it ("" = none); nil = not set, the client page's default.
+    public var changeTerms: String? = nil
+    /// Ask the client how they'll pay when they approve (default on).
+    public var askPaymentMethod = true
 
     /// The web's built-in defaults (src/lib/documents.ts DEFAULT_DOC_SETTINGS).
     public static let builtIn = QuoteDefaults(depositPct: 50, validDays: 30)
@@ -24,6 +28,8 @@ public struct QuoteDefaults: Equatable, Sendable {
         let days = (c["quoteValidDays"] as? NSNumber)?.doubleValue
         self.init(depositPct: dep.flatMap { $0.isFinite ? $0 : nil } ?? Self.builtIn.depositPct,
                   validDays: days.flatMap { $0.isFinite ? Int($0.rounded()) : nil } ?? Self.builtIn.validDays)
+        changeTerms = c["changeTerms"] as? String
+        askPaymentMethod = (c["askPaymentMethod"] as? Bool) != false
     }
 
     /// The config with these two values changed and a new `updatedAt`, so every device and the web take it as the newest

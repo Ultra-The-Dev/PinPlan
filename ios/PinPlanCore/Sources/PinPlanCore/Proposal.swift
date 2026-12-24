@@ -54,6 +54,11 @@ public struct ProposalSnapshot: Codable, Hashable, Sendable {
     public var kind: String? = nil
     /// What each symbol on the plans means.
     public var legend: [LegendItem]? = nil
+    /// The company's change-order disclaimer (nil = the client page's default), whether to ask how they'll pay, and
+    /// "separate" when labor is priced on its own lines (the client page then shows Material and Labor), as the web.
+    public var changeTerms: String? = nil
+    public var askPaymentMethod: Bool? = nil
+    public var laborMode: String? = nil
     public var isReview: Bool { kind == "review" }
 }
 
@@ -175,7 +180,8 @@ public enum Proposals {
     public static func snapshot(bundle b: ProjectBundle, catalog: [DeviceType], takeoff: Takeoff, estimate: Estimate, business: BusinessSettings,
                                 currency: String, taxPct: Double, title: String = "", message: String = "", validDays: Int?,
                                 detail: ProposalSnapshot.Detail, depositPct: Double?, images: [String: String] = [:], origin: String? = nil, now: Date = Date(),
-                                review: Bool = false, legend: [LegendItem]? = nil) -> ProposalSnapshot {
+                                review: Bool = false, legend: [LegendItem]? = nil, changeTerms: String? = nil, askPaymentMethod: Bool = true,
+                                laborMode: LaborMode = .combined) -> ProposalSnapshot {
         func name(_ id: String) -> String { catalog.first { $0.id == id }?.name ?? id }
         let t = takeoff.total
         let devices = t.counts.values.reduce(0, +) - t.tentative.values.reduce(0, +)
@@ -211,7 +217,9 @@ public enum Proposals {
                             tagline: business.tagline, logo: absolute(business.logo, origin: origin), brandColor: business.brandColor,
                             accentColor: business.accentColor, serviceArea: business.serviceArea),
             client: .init(name: p.clientName, email: p.clientEmail ?? "", phone: p.clientPhone ?? "", address: p.address),
-            scope: scope, floors: floors, lines: lines, kind: review ? "review" : nil, legend: (legend?.isEmpty ?? true) ? nil : legend)
+            scope: scope, floors: floors, lines: lines, kind: review ? "review" : nil, legend: (legend?.isEmpty ?? true) ? nil : legend,
+            changeTerms: review ? nil : changeTerms, askPaymentMethod: review ? nil : askPaymentMethod,
+            laborMode: !review && laborMode == .separate ? "separate" : nil)
     }
 
     /// "/brand/logo.png" on the Northpin server → full URL (the client page loads it from there).
@@ -225,8 +233,10 @@ public enum Proposals {
 
     /// Totals for a set of chosen optional line keys (matches the server's respond_proposal).
     public static func totals(_ s: ProposalSnapshot, chosen: Set<String>) -> (subtotal: Double, tax: Double, total: Double, deposit: Double?) {
-        let sub = round2(s.lines.filter { !$0.optional || chosen.contains($0.key) }.reduce(0) { $0 + $1.total })
-        let tax = round2(sub * s.taxPct / 100)
+        let kept = s.lines.filter { !$0.optional || chosen.contains($0.key) }
+        let sub = round2(kept.reduce(0) { $0 + $1.total })
+        // Tax on the taxed lines only, as the web and the server.
+        let tax = round2(round2(kept.filter { $0.taxable != false }.reduce(0) { $0 + $1.total }) * s.taxPct / 100)
         let total = round2(sub + tax)
         return (sub, tax, total, s.depositPct.map { round2(total * $0 / 100) })
     }

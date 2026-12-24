@@ -346,23 +346,41 @@ public enum SalesDocs {
         public var invoiced = 0.0
         public var credited = 0.0
         public var balanceDue = 0.0
-        public var paid: Double { invoiced - credited - balanceDue }
+        /// Paid on issued invoices less credit notes, never below zero (the web's jobBilling).
+        public var paid = 0.0
         /// Issued invoices less credit notes, before tax (what the estimate's "invoiced" bar compares with its subtotal).
         public var invoicedBeforeTax = 0.0
     }
 
+    /// The job's money as the website's jobBilling: the newest approved quote (a newer approval supersedes older ones),
+    /// what's still owed per invoice (an overpaid invoice owes nothing, not a negative amount), paid less credits and
+    /// never below zero, all in cents.
     public static func totals(_ docs: [SalesDoc]) -> Totals {
         var t = Totals()
+        var amountPaid = 0.0
+        var latest: (at: String, total: Double)?
         for d in docs where d.deleted != true && d.status != .void {
             let issued = d.status != .draft
             switch d.kind {
-            case .quote: if d.status == .accepted { t.quotedAccepted += d.total }
+            case .quote:
+                if d.status == .accepted {
+                    let at = d.respondedAt ?? d.issueDate ?? d.updatedAt
+                    if latest == nil || at > latest!.at { latest = (at, d.total) }
+                }
             case .invoice:
-                if issued { t.invoiced += d.total; t.balanceDue += d.balanceDue; t.invoicedBeforeTax += d.subtotal - d.discountTotal }
+                if issued {
+                    t.invoiced += d.total; t.balanceDue += max(0, d.balanceDue); amountPaid += d.amountPaid
+                    t.invoicedBeforeTax += d.subtotal - d.discountTotal
+                }
             case .creditNote:
                 if issued { t.credited += d.total; t.invoicedBeforeTax -= d.subtotal - d.discountTotal }
             }
         }
+        let cents = { (v: Double) in (v * 100).rounded() / 100 }
+        t.quotedAccepted = cents(latest?.total ?? 0)
+        t.invoiced = cents(t.invoiced); t.credited = cents(t.credited); t.balanceDue = cents(t.balanceDue)
+        t.paid = max(0, cents(amountPaid - t.credited))
+        t.invoicedBeforeTax = cents(t.invoicedBeforeTax)
         return t
     }
 

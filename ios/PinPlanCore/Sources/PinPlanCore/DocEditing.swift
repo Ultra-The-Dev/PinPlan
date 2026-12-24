@@ -229,7 +229,8 @@ public enum AppDocs {
     /// The deposit a quote asks for, in money (a percent of its total, or a set amount).
     public static func depositAmount(_ quote: SalesDoc) -> Double? {
         guard let a = DocAdjust(json: quote.deposit), a.value > 0 else { return nil }
-        let v = a.isPct ? quote.total * a.value / 100 : min(a.value, quote.total)
+        // A percent is capped at 100, as the web (documents.ts adjustAmount).
+        let v = a.isPct ? quote.total * min(a.value, 100) / 100 : min(a.value, quote.total)
         return (v * 100).rounded() / 100
     }
 
