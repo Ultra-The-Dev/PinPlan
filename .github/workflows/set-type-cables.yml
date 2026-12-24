@@ -1,0 +1,72 @@
+name: Set a device type's cables on placed pins
+
+# Sets the cables of ONE company's placed pins of one device type (and their home runs), e.g. TV pins from HDMI + Cat6
+# to three Cat6. Only pins whose cables are exactly "from" change; pins set to anything else are left and counted.
+# Runs scripts/sql/set-type-cables.sql through the Supabase Management API. Manual only. Run "dry-run" first: it
+# reports what would change and changes nothing. Logs show ids and counts only.
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "A job id of the company"
+        required: true
+      type:
+        description: "Device type id (e.g. tv)"
+        required: true
+      from:
+        description: "Cables now, comma-separated (e.g. HDMI,Cat6)"
+        required: true
+      to:
+        description: "Cables to set, comma-separated (e.g. Cat6,Cat6,Cat6)"
+        required: true
+      mode:
+        description: "dry-run (report only) or apply"
+        required: true
+        default: dry-run
+        type: choice
+        options: [dry-run, apply]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-migrate
+  cancel-in-progress: false
+
+jobs:
+  set-cables:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set cables
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          JOB: ${{ inputs.job }}
+          TYPE: ${{ inputs.type }}
+          FROM: ${{ inputs.from }}
+          TO: ${{ inputs.to }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+          [ -n "$SUPABASE_ACCESS_TOKEN" ] || { echo "::error::SUPABASE_ACCESS_TOKEN isn't set."; exit 1; }
+          # Strict patterns: nothing that could end a SQL string or a sed expression.
+          for v in "$JOB" "$TYPE"; do [[ "$v" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || { echo "::error::Bad id."; exit 1; }; done
+          list() { printf '%s' "$1" | jq -Rc 'split(",") | map(gsub("^ +| +$"; ""))'; }
+          for v in "$FROM" "$TO"; do
+            [[ "$v" =~ ^[A-Za-z0-9\ /.+-]{1,30}(,[A-Za-z0-9\ /.+-]{1,30}){0,11}$ ]] || { echo "::error::Bad cable list."; exit 1; }
+          done
+          FROMJ=$(list "$FROM"); TOJ=$(list "$TO")
+          case "$MODE" in apply) APPLY=true ;; dry-run) APPLY=false ;; *) echo "::error::Bad mode."; exit 1 ;; esac
+          REF=$(printf '%s' "$SUPABASE_URL" | sed -E 's#^https?://([a-z0-9]+)\.supabase\.co.*#\1#')
+          [ -n "$REF" ] && [ "$REF" != "$SUPABASE_URL" ] || { echo "::error::Can't read the project ref from NEXT_PUBLIC_SUPABASE_URL."; exit 1; }
+          SQL=$(sed -e "s#:JOB#$JOB#g; s#:TYPE#$TYPE#g; s#:FROM#$FROMJ#g; s#:TO#$TOJ#g; s#:APPLY#$APPLY#g" scripts/sql/set-type-cables.sql)
+          OUT=$(jq -n --arg q "$SQL" '{query: $q}' | curl -sS -m 120 -w '\n%{http_code}' -X POST \
+            "https://api.supabase.com/v1/projects/$REF/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' --data-binary @-)
+          CODE=$(printf '%s' "$OUT" | tail -1)
+          echo "Mode: $MODE  ($TYPE: $FROMJ -> $TOJ)  HTTP $CODE"
+          printf '%s\n' "$OUT" | sed '$d' | jq . 2>/dev/null || printf '%s\n' "$OUT" | head -c 2000
+          [ "$CODE" = "201" ] || [ "$CODE" = "200" ] || { echo "::error::The query failed."; exit 1; }
