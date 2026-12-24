@@ -61,7 +61,7 @@ describe("cross-origin isolation and the public client pages", () => {
     const rules = headerRules({ supabaseUrl: "https://abc.supabase.co" });
     expect(rules[0].source).toBe("/:path*");
     const pubSources = rules.slice(1).map((r) => r.source);
-    expect(pubSources).toEqual(["/:page(d|p|r|co|q)", "/:page(d|p|r|co|q)/:path*"]);
+    expect(pubSources).toEqual(["/:page(d|p|r|co|q|w)", "/:page(d|p|r|co|q|w)/:path*"]);
     for (const r of rules.slice(1)) expect(get(r.headers, "Content-Security-Policy")).not.toContain("'unsafe-eval'");
     // Same header keys in both sets, so the public set fully replaces the global one.
     expect(rules[1].headers.map((h) => h.key).sort()).toEqual(rules[0].headers.map((h) => h.key).sort());

@@ -336,7 +336,7 @@ export type TipId = "plan" | "takeoff" | "money" | "tasks" | "photos";
 export const TIP_IDS: readonly TipId[] = ["plan", "takeoff", "money", "tasks", "photos"];
 
 /** Pages clients open (quotes, invoices, change orders, plan review, reports). Tips and tours never show there. */
-const CLIENT_PREFIXES = ["/q", "/d", "/co", "/p", "/r"];
+const CLIENT_PREFIXES = ["/q", "/d", "/co", "/p", "/r", "/w"];
 export function isClientPath(path: string): boolean {
   return CLIENT_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`));
 }

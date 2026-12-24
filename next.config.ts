@@ -14,7 +14,7 @@ const nextConfig: NextConfig = {
     },
   },
   // Security headers (CSP, HSTS, COOP, …) on every route, and a stricter CSP for the public client pages
-  // (/d, /p, /r, /co, /q). See src/lib/securityHeaders.ts for what the CSP allows and why.
+  // (/d, /p, /r, /co, /q, /w). See src/lib/securityHeaders.ts for what the CSP allows and why.
   async headers() {
     return headerRules({
       supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,

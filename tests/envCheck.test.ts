@@ -50,7 +50,9 @@ describe("schema version", () => {
     expect(schemaStatus("20261207001000_photo_videos")).toBe("behind");
     // Clients' answers followed up on the server (notifications, push devices, processed stamps).
     expect(schemaStatus("20261217002000_client_payment_method")).toBe("behind");
-    expect(REQUIRED_SCHEMA_VERSION).toBe("20261218001000_approval_flow");
+    // The employee log's crew links table.
+    expect(schemaStatus("20261218001000_approval_flow")).toBe("behind");
+    expect(REQUIRED_SCHEMA_VERSION).toBe("20261224001000_crew_links");
     expect(schemaStatus(null)).toBe("behind"); // function missing: migration not run
     expect(schemaStatus(undefined)).toBe("unknown");
     expect(schemaStatus([])).toBe("unknown");

@@ -6,7 +6,7 @@
 //   Next.js can't stamp per-request nonces on its inline bootstrap scripts. A nonce CSP would force dynamic rendering.
 // - script-src 'unsafe-eval': HEIC photo conversion (heic2any) and the photo-straightening tool (OpenCV.js) are
 //   Emscripten builds whose bindings call `new Function`. Drop it once both are replaced or rebuilt without it.
-//   The public client pages (/d, /p, /r, /co, /q: documents, proposals, photo reports, change orders, RFIs) load
+//   The public client pages (/d, /p, /r, /co, /q, /w: documents, proposals, photo reports, change orders, RFIs, crew) load
 //   neither, so they get a stricter policy without it (publicPageHeaders below). `next dev` still needs it there.
 // - 'wasm-unsafe-eval': PDF.js image decoders, react-pdf's layout engine, OpenCV and the OCR engine (Tesseract.js) run WebAssembly.
 // - OpenCV.js and Tesseract.js (with its worker and English data) are self-hosted (public/vendor), so no third-party host is allowed.
@@ -45,7 +45,7 @@ export interface HeaderEnv {
 }
 
 /** The public pages a customer opens from a link (no sign-in). They get publicPageHeaders(). */
-export const PUBLIC_PAGES = ["d", "p", "r", "co", "q"] as const;
+export const PUBLIC_PAGES = ["d", "p", "r", "co", "q", "w"] as const;
 
 function origin(url: string | undefined): string | null {
   if (!url) return null;

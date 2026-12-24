@@ -64,6 +64,9 @@ Full spec: `PLAN.md`. See also `AGENTS.md` (Next.js 16 — read `node_modules/ne
   `scripts/help-screens.mjs`); tours point at `data-tour` anchors registered in `src/lib/tour/anchors.ts` (a missing
   anchor never blocks); text in `src/lib/i18n/<lang>/help.ts`. Never on client pages. iOS has its own offline tutorial (`ios/PinPlan/Tutorial/`,
   model in `PinPlanCore/Tutorials.swift`, anchors via `.tutorialAnchor("…")`, runs on the demo job).
+- **Employee log** (`docs/crew-links.md`): a no-login crew link (`/w?t=…`, `/api/crew`, table `crew_links`) shows the plan
+  and each device's cable (no prices); a tick is the device's `install` = roughed with the typed name and server time.
+  `markers_keep_crew_ticks` keeps a tick over an app's older copy; office reset writes a `Reset` entry (`resetState`).
 - **Job videos** (`src/lib/video.ts`, `PinPlanCore/VideoRules.swift`): a video is a `Photo` with `kind: "video"`; the
   image fields hold a poster frame, the clip is `<project>/<videoId>` in the `plans` bucket (≤ 2 min, ≤ 50 MB);
   report links play it through `/api/photos/report-video`.

@@ -11,6 +11,7 @@ import { useRole } from "@/lib/team";
 import { toast } from "@/lib/toast";
 import { useTrades } from "@/lib/useTrades";
 import { bulkVerify } from "./actions";
+import CrewLinksPanel from "../crew/CrewLinksPanel";
 
 const BY: { id: ProgressBy; name: string }[] = [
   { id: "sheet", name: msg("Floor") },
@@ -66,6 +67,8 @@ export default function ProgressPanel() {
   }
 
   return (
+    <>
+    {office && <CrewLinksPanel />}
     <section className="card space-y-4 p-4" data-testid="progress-panel">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -204,5 +207,6 @@ export default function ProgressPanel() {
         </div>
       )}
     </section>
+    </>
   );
 }
