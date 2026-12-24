@@ -1,0 +1,66 @@
+name: Replace a cable for a company
+
+# Replaces one cable type with another (e.g. 18/2 → 18/4) on every pin, wire run and device-type default of ONE
+# company: the company that owns the given job. Runs scripts/sql/replace-cable.sql through the Supabase Management
+# API. Manual only. Run it with mode "dry-run" first: it reports what would change and changes nothing. Logs show
+# ids and counts only. Never touches other companies, the shared cable list, prices, quotes or invoices.
+# Needs the SUPABASE_ACCESS_TOKEN secret and the NEXT_PUBLIC_SUPABASE_URL variable, like "Apply database migration".
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "Any job id of the company (its pins on all its jobs change)"
+        required: true
+      from:
+        description: "Cable to replace, exactly as Northpin shows it (e.g. 18/2)"
+        required: true
+      to:
+        description: "New cable (e.g. 18/4)"
+        required: true
+      mode:
+        description: "dry-run (report only) or apply"
+        required: true
+        default: dry-run
+        type: choice
+        options: [dry-run, apply]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-migrate
+  cancel-in-progress: false
+
+jobs:
+  replace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Replace
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          JOB: ${{ inputs.job }}
+          FROM: ${{ inputs.from }}
+          TO: ${{ inputs.to }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+          [ -n "$SUPABASE_ACCESS_TOKEN" ] || { echo "::error::SUPABASE_ACCESS_TOKEN isn't set."; exit 1; }
+          # Strict patterns: nothing that could end a SQL string or a sed expression.
+          [[ "$JOB" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || { echo "::error::Bad job id."; exit 1; }
+          for c in "$FROM" "$TO"; do [[ "$c" =~ ^[A-Za-z0-9\ /+.-]{1,40}$ ]] || { echo "::error::Bad cable name: use letters, digits, space, / + . -"; exit 1; }; done
+          [ "$FROM" != "$TO" ] || { echo "::error::The two cables are the same."; exit 1; }
+          case "$MODE" in apply) APPLY=true ;; dry-run) APPLY=false ;; *) echo "::error::Bad mode."; exit 1 ;; esac
+          REF=$(printf '%s' "$SUPABASE_URL" | sed -E 's#^https?://([a-z0-9]+)\.supabase\.co.*#\1#')
+          [ -n "$REF" ] && [ "$REF" != "$SUPABASE_URL" ] || { echo "::error::Can't read the project ref from NEXT_PUBLIC_SUPABASE_URL."; exit 1; }
+          SQL=$(sed -e "s#:JOB#$JOB#g; s#:FROM#$FROM#g; s#:TO#$TO#g; s#:APPLY#$APPLY#g" scripts/sql/replace-cable.sql)
+          OUT=$(jq -n --arg q "$SQL" '{query: $q}' | curl -sS -m 120 -w '\n%{http_code}' -X POST \
+            "https://api.supabase.com/v1/projects/$REF/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' --data-binary @-)
+          CODE=$(printf '%s' "$OUT" | tail -1)
+          echo "Mode: $MODE  ($FROM -> $TO)  HTTP $CODE"
+          printf '%s\n' "$OUT" | sed '$d' | jq . 2>/dev/null || printf '%s\n' "$OUT" | head -c 2000
+          [ "$CODE" = "201" ] || [ "$CODE" = "200" ] || { echo "::error::The query failed."; exit 1; }
