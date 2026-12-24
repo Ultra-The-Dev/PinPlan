@@ -251,11 +251,20 @@ export async function remove(table: SyncTable, id: string) {
 export async function saveImage(blob: Blob, width: number, height: number): Promise<string> {
   const id = newId();
   const d = db();
+  // Keep the bytes, not the picked file: Safari (iPad/iPhone) stores a File by reference to the original, which can
+  // no longer be read once the picker's copy is gone, so the upload fails every time. Photos are re-encoded already.
+  const data = await ownBytes(blob);
   await d.transaction("rw", d.images, d.syncQueue, async () => {
-    await d.images.put({ id, blob, width, height, mime: blob.type });
+    await d.images.put({ id, blob: data, width, height, mime: data.type });
     await d.syncQueue.add({ table: "images", rowId: id, queuedAt: nowIso() });
   });
   return id;
+}
+
+/** A Blob holding its own copy of the bytes (a picked File becomes a plain Blob of the same type). */
+export async function ownBytes(blob: Blob): Promise<Blob> {
+  if (typeof File === "undefined" || !(blob instanceof File)) return blob;
+  return new Blob([await blob.arrayBuffer()], { type: blob.type });
 }
 
 // ---------------- recently opened jobs ----------------

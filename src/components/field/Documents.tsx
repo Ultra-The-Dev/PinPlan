@@ -34,7 +34,8 @@ export default function Documents() {
         }
         // Page-like files (HTML, SVG, XML, scripts) are kept as plain bytes, so nothing ever serves them as a page.
         const mime = safeUploadMime(f.type);
-        const fileId = await saveImage(mime === f.type ? f : new Blob([f], { type: mime }), 0, 0);
+        // The bytes themselves, read now: Safari loses a picked file kept by reference (see saveImage).
+        const fileId = await saveImage(new Blob([await f.arrayBuffer()], { type: mime }), 0, 0);
         const now = nowIso();
         await saveRow("documents", { id: newId(), projectId: project!.id, name: f.name, mime, size: f.size, fileId, createdAt: now, updatedAt: now });
       }
