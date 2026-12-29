@@ -4,10 +4,25 @@ import Foundation
 public extension ProjectBundle {
     private mutating func touchProject() { project.updatedAt = isoNow() }
 
-    /// Default home-run closet: an equipment closet (same floor first), else any closet.
-    func defaultCloset(for sheetId: String) -> Closet? {
+    /// Default home-run closet for a new device: where most devices of the same type on this floor run, else on the
+    /// job, else where most devices on this floor run; with none placed yet, an equipment closet (this floor first),
+    /// else any closet (this floor first). Following the job's own pins keeps a second closet (a laundry-room LED panel)
+    /// from taking devices it doesn't serve. Same rules on the website (src/lib/closetDefault.ts).
+    func defaultCloset(for sheetId: String, typeId: String? = nil) -> Closet? {
         let c = liveClosets
-        return c.first { $0.kind == .equipment && $0.sheetId == sheetId } ?? c.first { $0.kind == .equipment }
+        let pins = liveMarkers
+        func mostUsed(_ ms: [Marker]) -> Closet? {
+            var order: [String] = []
+            var n: [String: Int] = [:]
+            for m in ms { guard let id = m.closetId else { continue }; if n[id] == nil { order.append(id) }; n[id, default: 0] += 1 }
+            var best: Closet?
+            var bestN = 0
+            for id in order { if let k = n[id], k > bestN, let cl = c.first(where: { $0.id == id }) { best = cl; bestN = k } }
+            return best
+        }
+        let same = typeId.map { t in pins.filter { $0.deviceTypeId == t } } ?? []
+        return mostUsed(same.filter { $0.sheetId == sheetId }) ?? mostUsed(same) ?? mostUsed(pins.filter { $0.sheetId == sheetId })
+            ?? c.first { $0.kind == .equipment && $0.sheetId == sheetId } ?? c.first { $0.kind == .equipment }
             ?? c.first { $0.sheetId == sheetId } ?? c.first
     }
 
@@ -17,7 +32,7 @@ public extension ProjectBundle {
         var m = Marker(projectId: project.id, sheetId: sheetId, deviceTypeId: type.id, x: clamp01(x), y: clamp01(y),
                        label: Labels.next(abbrev: type.abbrev, sheetId: sheetId, sheets: liveSheets, markers: liveMarkers),
                        room: room.trimmingCharacters(in: .whitespaces), mount: type.defaultMount, wireType: type.defaultWire,
-                       closetId: defaultCloset(for: sheetId)?.id, tentative: tentative)
+                       closetId: defaultCloset(for: sheetId, typeId: type.id)?.id, tentative: tentative)
         m.setCables(type.defaultCables)
         m.count = Marker.normalizeCount(count)
         markers.append(m)
@@ -128,7 +143,7 @@ public extension ProjectBundle {
             if m.cables.isEmpty || catalog.first(where: { $0.id == m.deviceTypeId })?.kind == .led { continue }
             var closet = liveClosets.first { $0.id == m.closetId }
             if closet == nil {
-                closet = defaultCloset(for: m.sheetId)
+                closet = defaultCloset(for: m.sheetId, typeId: m.deviceTypeId)
                 guard let c = closet else { continue }
                 markers[i].closetId = c.id
             }

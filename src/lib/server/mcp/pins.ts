@@ -10,6 +10,7 @@ import { money } from "@/lib/estimate";
 import { estimateHomeRunFt, homeRunPoints } from "@/lib/geometry";
 import { nextLabel } from "@/lib/labels";
 import { markerQty, normalizeCount } from "@/lib/markerCount";
+import { defaultCloset } from "@/lib/closetDefault";
 import { cableSummary, cablesPatch, productIdFor, productTitle, typeCables, withProductChoice } from "@/lib/products";
 import { TABLES, toRemote } from "@/lib/syncMap";
 import type { Takeoff } from "@/lib/takeoff";
@@ -137,9 +138,14 @@ export function planImagePath(projectId: string, sheet: Pick<LiveSheet, "imageId
 
 // ---------------------------------------------------------------- placing
 
-/** The editor's default home-run closet for a new device (store.ts defaultCloset). */
-export function defaultCloset(closets: Closet[], sheetId: string): Closet | undefined {
-  return closets.find((c) => c.kind === "equipment" && c.sheetId === sheetId) ?? closets.find((c) => c.kind === "equipment") ?? closets.find((c) => c.sheetId === sheetId) ?? closets[0];
+/** A closet of the job by id or name (case and spaces ignored). */
+export function resolveCloset(value: string, closets: Closet[]): Closet {
+  const v = value.trim();
+  const norm = (x: string) => x.toLowerCase().replace(/\s+/g, " ").trim();
+  const hit = closets.find((c) => c.id === v) ?? closets.find((c) => norm(c.name ?? "") === norm(v));
+  if (hit) return hit;
+  const names = closets.map((c) => `"${c.name || c.id}" (${c.id})`).join(", ");
+  throw new ToolError(closets.length ? `no closet "${v}" on this job. Its closets: ${names}.` : "this job has no closets yet: add one in the app first.", "invalid");
 }
 
 const round4 = (v: number) => Math.round(v * 10_000) / 10_000;
@@ -243,6 +249,7 @@ interface PinInput {
   tentative?: boolean;
   product?: string;
   mount?: Mount;
+  closet?: string;
 }
 
 interface PinUpdate {
@@ -257,6 +264,7 @@ interface PinUpdate {
   product?: string | null;
   type?: string;
   mount?: Mount;
+  closet?: string | null;
 }
 
 /** A pin's id: the same for the same person, job, request_id and place in the list, so a retry finds the pins it made. */
@@ -375,7 +383,7 @@ export const PIN_TOOLS: Tool<McpContext>[] = [
     name: "add_pins",
     title: "Add pins to a floor plan",
     description:
-      "Place new devices (pins) on one floor, as the person walks the job and describes it. Insert only: existing pins are never changed or removed. Each pin needs a type (id, letter code like C or W, or name like \"outdoor camera\"); x/y come from get_floor_plan's image (fractions from the top-left). Without x/y a pin goes in a tidy staging row along the top edge of the plan for the person to drag into place in the app. Labels number on like the app's (CAM-1-03) unless given. count 2–9999 makes one pin stand for that many devices. tentative marks it optional (client to decide, shown as ?). product picks the model for this pin (otherwise the job's choice for the type). LED strips are drawn as runs in the app, not pins. Calling again with the same request_id returns the same pins instead of adding more.",
+      "Place new devices (pins) on one floor, as the person walks the job and describes it. Insert only: existing pins are never changed or removed. Each pin needs a type (id, letter code like C or W, or name like \"outdoor camera\"); x/y come from get_floor_plan's image (fractions from the top-left). Without x/y a pin goes in a tidy staging row along the top edge of the plan for the person to drag into place in the app. Labels number on like the app's (CAM-1-03) unless given. count 2–9999 makes one pin stand for that many devices. tentative marks it optional (client to decide, shown as ?). product picks the model for this pin (otherwise the job's choice for the type). closet sets where its cable runs (otherwise where the job's devices of that type on that floor run). LED strips are drawn as runs in the app, not pins. Calling again with the same request_id returns the same pins instead of adding more.",
     inputSchema: {
       type: "object",
       properties: {
@@ -399,6 +407,7 @@ export const PIN_TOOLS: Tool<McpContext>[] = [
               tentative: { type: "boolean", description: "Optional / client to decide (shown as ?, priced as an optional line)." },
               product: productField,
               mount,
+              closet: { type: "string", minLength: 1, maxLength: 100, description: "Home-run closet (where its cable runs): a closet id or name from get_job. Default: where the job's devices of this type on this floor run." },
             },
             required: ["type"],
             additionalProperties: false,
@@ -415,7 +424,7 @@ export const PIN_TOOLS: Tool<McpContext>[] = [
     name: "update_pins",
     title: "Update pins",
     description:
-      "Change existing pins on a job: move them (x/y as fractions from the top-left), or set room, label, notes, count (1 = a normal pin), tentative, mount, product (id or name; null = the job's choice for the type) or type (clears the pin's own product). Only the fields given change; it never deletes (that is delete_pins). A pin the office verified can't be changed by a technician.",
+      "Change existing pins on a job: move them (x/y as fractions from the top-left), or set room, label, notes, count (1 = a normal pin), tentative, mount, product (id or name; null = the job's choice for the type) type (clears the pin's own product) or closet (where its cable runs; the home-run line follows). Only the fields given change; it never deletes (that is delete_pins). A pin the office verified can't be changed by a technician.",
     inputSchema: {
       type: "object",
       properties: {
@@ -438,6 +447,7 @@ export const PIN_TOOLS: Tool<McpContext>[] = [
               product: { ...productField, description: `${productField.description} null = no product of its own (the job's choice for the type).` },
               type: { type: "string", minLength: 1, maxLength: 100, description: "A different device type (id, letter code or name)." },
               mount,
+              closet: { type: "string", minLength: 1, maxLength: 100, description: "Home-run closet (where its cable runs): a closet id or name from get_job; null = none. Its home-run line follows." },
             },
             required: ["pin_id"],
             additionalProperties: false,
@@ -534,12 +544,24 @@ async function addPins(args: Record<string, unknown>, ctx: McpContext): Promise<
     const unplaced = missing.filter(({ i }) => input[i].x == null);
     const spots = stagingSpots(unplaced.length, sheet, [...onSheet, ...missing.filter(({ i }) => input[i].x != null).map(({ i }) => ({ x: input[i].x!, y: input[i].y! }))]);
     const spotFor = new Map(unplaced.map(({ i }, k) => [i, spots[k]]));
-    const closet = defaultCloset(closets, sheet.id);
+    // Check every given closet before anything is written.
+    const given = new Map<number, Closet>();
+    for (const { i } of missing) {
+      const c = input[i].closet;
+      if (c == null) continue;
+      try {
+        given.set(i, resolveCloset(c, closets));
+      } catch (e) {
+        if (e instanceof ToolError) return toolError(`pins[${i}]: ${e.message}`);
+        throw e;
+      }
+    }
     const now = (ctx.now ?? (() => new Date()))().toISOString();
     const labelled: Pick<Marker, "sheetId" | "label">[] = [...markers];
     const rows: Marker[] = [];
     for (const { id, i } of missing) {
       const { p, type, product } = resolved[i];
+      const closet = given.get(i) ?? defaultCloset(closets, sheet.id, type.id, [...markers, ...rows]);
       const at = p.x != null && p.y != null ? { x: p.x, y: p.y } : spotFor.get(i)!;
       const label = p.label?.trim() || nextLabel(type, sheet, sheets, labelled);
       const m: Marker = {
@@ -603,7 +625,12 @@ async function updatePins(args: Record<string, unknown>, ctx: McpContext): Promi
     if ("deleted" in u) return toolError("update_pins doesn't delete pins: use delete_pins.");
   }
   const project = await jobOrFail(ctx, String(args.job_id));
-  const [role, cat, stored] = await Promise.all([roleOf(ctx), catalogFor(ctx, false), ctx.data.markersByIds(updates.map((u) => u.pin_id))]);
+  const [role, cat, stored, jobClosets] = await Promise.all([
+    roleOf(ctx),
+    catalogFor(ctx, false),
+    ctx.data.markersByIds(updates.map((u) => u.pin_id)),
+    updates.some((u) => "closet" in u) ? ctx.data.liveClosets(project.id) : Promise.resolve([] as Closet[]),
+  ]);
   const byId = new Map(stored.map((m) => [m.id, m]));
   const typeById = new Map(cat.catalog.map((d) => [d.id, d]));
 
@@ -631,6 +658,7 @@ async function updatePins(args: Record<string, unknown>, ctx: McpContext): Promi
         else if (!t) throw new ToolError("its device type isn't in the catalog, so no product can be chosen.", "invalid");
         else after.productId = resolveProduct(u.product, t, cat.products).id;
       }
+      if ("closet" in u) after.closetId = u.closet == null ? null : resolveCloset(u.closet, jobClosets).id;
     } catch (e) {
       if (e instanceof ToolError) throw fail(e.message);
       throw e;
@@ -644,7 +672,7 @@ async function updatePins(args: Record<string, unknown>, ctx: McpContext): Promi
     if (u.tentative !== undefined) after.tentative = u.tentative;
     if (u.mount !== undefined) after.mount = u.mount;
     const patch: Record<string, unknown> = {};
-    for (const k of ["deviceTypeId", "productId", "x", "y", "room", "label", "notes", "count", "tentative", "mount"] as const) {
+    for (const k of ["deviceTypeId", "productId", "x", "y", "room", "label", "notes", "count", "tentative", "mount", "closetId"] as const) {
       const a = after[k] ?? null;
       const b = before[k] ?? (k === "tentative" ? false : null);
       if (a !== b) patch[COLS[k]] = a;
@@ -672,7 +700,7 @@ async function updatePins(args: Record<string, unknown>, ctx: McpContext): Promi
   // Keep attached home-run lines with their devices, as the app's updateMarker does.
   const moved = saved.filter((m) => {
     const b = byId.get(m.id)!;
-    return b.x !== m.x || b.y !== m.y || !!b.tentative !== !!m.tentative;
+    return b.x !== m.x || b.y !== m.y || !!b.tentative !== !!m.tentative || (b.closetId ?? null) !== (m.closetId ?? null);
   });
   let homeRuns = 0;
   if (moved.length) {
@@ -685,12 +713,20 @@ async function updatePins(args: Record<string, unknown>, ctx: McpContext): Promi
     const pricing = { ...settings.pricing, ...(project.pricing ?? {}) } as PricingSettings;
     for (const run of runs) {
       const m = moved.find((x) => x.id === run.markerId);
-      const closet = m && closets.find((c) => c.id === m.closetId);
-      if (!m || !closet) continue;
+      if (!m) continue;
+      const closet = closets.find((c) => c.id === m.closetId);
+      if (!closet) {
+        // No closet any more: the line goes, as in the app.
+        if (m.closetId == null && run.closetId != null) {
+          await ctx.data.patch("runs", `id=eq.${encodeURIComponent(run.id)}&project_id=eq.${encodeURIComponent(project.id)}`, { deleted: true, updated_at: editStampAfter(run.updatedAt, now) }, "home runs");
+          homeRuns++;
+        }
+        continue;
+      }
       await ctx.data.patch(
         "runs",
         `id=eq.${encodeURIComponent(run.id)}&project_id=eq.${encodeURIComponent(project.id)}`,
-        { sheet_id: m.sheetId, points: homeRunPoints(m, closet), measured_ft: estimateHomeRunFt(m, closet, sheets, pricing), tentative: !!m.tentative, updated_at: editStampAfter(run.updatedAt, now) },
+        { closet_id: closet.id, sheet_id: m.sheetId, points: homeRunPoints(m, closet), measured_ft: estimateHomeRunFt(m, closet, sheets, pricing), tentative: !!m.tentative, updated_at: editStampAfter(run.updatedAt, now) },
         "home runs",
       );
       homeRuns++;
@@ -702,7 +738,7 @@ async function updatePins(args: Record<string, unknown>, ctx: McpContext): Promi
   const note = [
     `Updated ${saved.length} pin(s).`,
     unchanged.length ? `${unchanged.length} already had those values.` : null,
-    homeRuns ? `Moved ${homeRuns} attached home run(s) with their devices.` : null,
+    homeRuns ? `Updated ${homeRuns} attached home run(s) to follow their devices.` : null,
     conflicts.length ? `Not changed because someone changed them in the app at the same moment: ${conflicts.join(", ")}. Read them again and retry.` : null,
   ].filter(Boolean);
   return toolOk({ note: note.join(" "), updated: out, unchanged, not_changed: conflicts });

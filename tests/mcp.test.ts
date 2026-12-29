@@ -626,6 +626,27 @@ describe("plan tools", () => {
     expect(storedMarker("m3")).toMatchObject({ device_type_id: "cam-indoor", product_id: null });
   });
 
+  it("update_pins and add_pins: closet by id or name; the home run follows; new pins default to where their kind runs", async () => {
+    state.tables.closets.push(toRemote("closets", { id: "c2", projectId: "p1", sheetId: "s3", kind: "equipment", x: 0.5, y: 0.5, name: "2nd floor laundry room", createdAt: ts, updatedAt: ts }));
+    state.tables.runs.push(toRemote("runs", { id: "hr1", projectId: "p1", sheetId: "s1", kind: "wire", points: [0.5, 0.5, 0.9, 0.5, 0.9, 0.9], markerId: "m1", closetId: "c1", wireType: "Cat6", createdAt: ts, updatedAt: ts }));
+    for (const id of ["m1", "m3", "m6"]) storedMarker(id).closet_id = "c1";
+    const r = await call("update_pins", { job_id: "p1", updates: [{ pin_id: "m1", closet: "2nd Floor  laundry room" }] });
+    expect(r.isError).toBeFalsy();
+    expect(storedMarker("m1").closet_id).toBe("c2");
+    const run = state.tables.runs.find((x) => x.id === "hr1")!;
+    expect(run.closet_id).toBe("c2");
+    expect(run.points).toEqual([0.5, 0.5, 0.5, 0.5, 0.5, 0.5]);
+    expect((await call("update_pins", { job_id: "p1", updates: [{ pin_id: "m1", closet: "Garage" }] })).text).toMatch(/no closet "Garage" on this job/);
+    await call("update_pins", { job_id: "p1", updates: [{ pin_id: "m1", closet: "c1" }] });
+    expect(storedMarker("m1").closet_id).toBe("c1");
+
+    // A camera on a floor without its own closet goes where the job's cameras run, not to the first equipment closet.
+    const add = await call("add_pins", { job_id: "p1", floor: "Outdoor", request_id: "cl1", pins: [{ type: "C" }, { type: "C", closet: "2nd floor laundry room" }] });
+    expect(add.isError).toBeFalsy();
+    const made = state.tables.markers.filter((m) => m.sheet_id === "s4");
+    expect(made.map((m) => m.closet_id)).toEqual(["c1", "c2"]);
+  });
+
   it("update_pins: refuses pins of other jobs, deleted pins, deletes and verified devices for technicians", async () => {
     const before = JSON.stringify(state.tables.markers);
     expect((await call("update_pins", { job_id: "p1", updates: [{ pin_id: "other", x: 0.1, y: 0.1 }] })).text).toMatch(/no pin with this id on this job/);

@@ -11,6 +11,7 @@ import { normalizeCount } from "./markerCount";
 import { claimPlanInput } from "./planOverlays";
 import { rotateSheetMeasurements } from "./measurements";
 import { cablesPatch, markerCables, typeCables } from "./products";
+import { defaultCloset } from "./closetDefault";
 import { toast } from "./toast";
 import type {
   AppSettings,
@@ -404,8 +405,8 @@ export const useEditor = create<EditorState>((set, get) => ({
     const sheet = sheets.find((s) => s.id === activeSheetId);
     const type = catalog.find((d) => d.id === deviceTypeId);
     if (!project || !sheet || !type) return null;
-    // Default home-run closet: the project's equipment closet (same floor first).
-    const eq = defaultCloset(get().closets, sheet.id);
+    // Default home-run closet: where the job's devices like it run (closetDefault.ts).
+    const eq = defaultCloset(get().closets, sheet.id, type.id, markers);
     const m: Marker = {
       id: newId(),
       projectId: project.id,
@@ -433,14 +434,14 @@ export const useEditor = create<EditorState>((set, get) => ({
     const { project, activeSheetId, sheets, catalog } = get();
     const sheet = sheets.find((s) => s.id === activeSheetId);
     if (!project || !sheet) return [];
-    // Default home-run closet: the project's equipment closet (same floor first).
-    const eq = defaultCloset(get().closets, sheet.id);
     // Labels number on from each other within the batch.
     const markers = [...get().markers];
     const out: Marker[] = [];
     for (const { deviceTypeId, x, y, extra } of items) {
       const type = catalog.find((d) => d.id === deviceTypeId);
       if (!type) continue;
+      // Default home-run closet: where the job's devices like it run (closetDefault.ts).
+      const eq = defaultCloset(get().closets, sheet.id, type.id, markers);
       const m: Marker = {
         id: newId(),
         projectId: project.id,
@@ -681,7 +682,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       let closet = s.closets.find((c) => c.id === m.closetId);
       if (!closet) {
         // Unassigned: home-run to the equipment closet (same floor first), else any closet.
-        closet = defaultCloset(s.closets, m.sheetId);
+        closet = defaultCloset(s.closets, m.sheetId, m.deviceTypeId, s.markers);
         if (!closet) continue;
         changes.push({ table: "markers", before: m, after: { ...m, closetId: closet.id } });
       }
@@ -698,14 +699,6 @@ function currentRow(s: EditorState, table: EntityTable, id: string): AnyRow | un
   return (s[tableKey[table] as ListKey] as AnyRow[]).find((r) => r.id === id);
 }
 
-function defaultCloset(closets: Closet[], sheetId: string): Closet | undefined {
-  return (
-    closets.find((c) => c.kind === "equipment" && c.sheetId === sheetId) ??
-    closets.find((c) => c.kind === "equipment") ??
-    closets.find((c) => c.sheetId === sheetId) ??
-    closets[0]
-  );
-}
 
 function buildHomeRun(s: EditorState, m: Marker, closet: Closet, existing: Run | null): Run {
   const pricing = { ...(s.settings!.pricing), ...(s.project?.pricing ?? {}) };

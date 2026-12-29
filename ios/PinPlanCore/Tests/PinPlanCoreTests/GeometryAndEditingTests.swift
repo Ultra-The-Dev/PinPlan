@@ -65,6 +65,24 @@ final class EditingTests: XCTestCase {
         return (b, Catalog.seed())
     }
 
+    func testNewDeviceFollowsWhereItsKindRuns() {
+        var (b, cat) = bundle()
+        b.sheets.append(Sheet(id: "s3", projectId: "p", name: "2nd", pageNumber: 3, order: 2, imageId: "i3", width: 1000, height: 800, pxPerFt: 10))
+        let cam = cat.first { $0.id == "cam-indoor" }!
+        let led = cat.first { $0.kind == .device && $0.category == .lighting }!
+        // The second closet comes first in the list, as on the job where it went wrong.
+        b.closets = [Closet(id: "8-laundry", projectId: "p", sheetId: "s3", kind: .equipment, x: 0.5, y: 0.5, name: "Laundry"),
+                     Closet(id: "R-basement", projectId: "p", sheetId: "s2", kind: .equipment, x: 0.5, y: 0.5, name: "Equipment closet")]
+        var m = b.addMarker(type: cam, sheetId: "s1", x: 0.1, y: 0.1)
+        b.updateMarker(m.id, pricing: Catalog.defaultPricing) { $0.closetId = "R-basement" }
+        m = b.addMarker(type: led, sheetId: "s3", x: 0.1, y: 0.1)
+        b.updateMarker(m.id, pricing: Catalog.defaultPricing) { $0.closetId = "8-laundry" }
+        // A camera on the laundry floor goes where the job's cameras run; an LED on the 1st floor follows the floor.
+        XCTAssertEqual(b.addMarker(type: cam, sheetId: "s3", x: 0.2, y: 0.2).closetId, "R-basement")
+        XCTAssertEqual(b.addMarker(type: led, sheetId: "s3", x: 0.3, y: 0.2).closetId, "8-laundry")
+        XCTAssertEqual(b.addMarker(type: led, sheetId: "s1", x: 0.3, y: 0.2).closetId, "8-laundry")
+    }
+
     func testAutoHomeRunsAssignsClosetAndFollowsMoves() {
         var (b, cat) = bundle()
         let cam = cat.first { $0.id == "cam-indoor" }!
