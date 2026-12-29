@@ -24,8 +24,22 @@ describe("defaultCloset", () => {
     expect(defaultCloset(closets, "f2", "cam", pins)?.id).toBe("R-basement");
   });
 
-  it("then where the floor's devices run, then an equipment closet (this floor first), then any", () => {
-    expect(defaultCloset(closets, "f1", "tv", [pin("f1", "cam", "R-basement")])?.id).toBe("R-basement");
+  it("a new kind of device follows its category, then the job's main closet, not the floor's busiest", () => {
+    // As on the job: upper-floor LEDs to the laundry room (most pins on that floor), everything else to the basement.
+    const cats: Record<string, string> = { led: "lighting", strip: "lighting", cam: "security", motion: "security", wap: "network", new: "smarthome" };
+    const pins = [
+      ...Array.from({ length: 19 }, () => pin("f2", "led", "8-laundry")),
+      pin("f2", "cam", "R-basement"),
+      pin("f2", "wap", "R-basement"),
+      ...Array.from({ length: 40 }, () => pin("f1", "cam", "R-basement")),
+    ];
+    const cat = (id: string) => cats[id];
+    expect(defaultCloset(closets, "f2", "strip", pins, cat)?.id).toBe("8-laundry");
+    expect(defaultCloset(closets, "f2", "motion", pins, cat)?.id).toBe("R-basement");
+    expect(defaultCloset(closets, "f2", "new", pins, cat)?.id).toBe("R-basement");
+  });
+
+  it("then an equipment closet (this floor first), then any", () => {
     expect(defaultCloset(closets, "b", "tv", [])?.id).toBe("R-basement");
     expect(defaultCloset(closets, "x", "tv", [])?.id).toBe("8-laundry");
     expect(defaultCloset([closet("r", "x", "rack")], "y", "tv", [])?.id).toBe("r");

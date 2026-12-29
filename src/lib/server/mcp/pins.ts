@@ -561,7 +561,7 @@ async function addPins(args: Record<string, unknown>, ctx: McpContext): Promise<
     const rows: Marker[] = [];
     for (const { id, i } of missing) {
       const { p, type, product } = resolved[i];
-      const closet = given.get(i) ?? defaultCloset(closets, sheet.id, type.id, [...markers, ...rows]);
+      const closet = given.get(i) ?? defaultCloset(closets, sheet.id, type.id, [...markers, ...rows], (tid) => typeById.get(tid)?.category);
       const at = p.x != null && p.y != null ? { x: p.x, y: p.y } : spotFor.get(i)!;
       const label = p.label?.trim() || nextLabel(type, sheet, sheets, labelled);
       const m: Marker = {

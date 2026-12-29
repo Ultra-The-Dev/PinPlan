@@ -406,7 +406,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     const type = catalog.find((d) => d.id === deviceTypeId);
     if (!project || !sheet || !type) return null;
     // Default home-run closet: where the job's devices like it run (closetDefault.ts).
-    const eq = defaultCloset(get().closets, sheet.id, type.id, markers);
+    const eq = defaultCloset(get().closets, sheet.id, type.id, markers, (id) => catalog.find((d) => d.id === id)?.category);
     const m: Marker = {
       id: newId(),
       projectId: project.id,
@@ -441,7 +441,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       const type = catalog.find((d) => d.id === deviceTypeId);
       if (!type) continue;
       // Default home-run closet: where the job's devices like it run (closetDefault.ts).
-      const eq = defaultCloset(get().closets, sheet.id, type.id, markers);
+      const eq = defaultCloset(get().closets, sheet.id, type.id, markers, (id) => catalog.find((d) => d.id === id)?.category);
       const m: Marker = {
         id: newId(),
         projectId: project.id,
@@ -682,7 +682,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       let closet = s.closets.find((c) => c.id === m.closetId);
       if (!closet) {
         // Unassigned: home-run to the equipment closet (same floor first), else any closet.
-        closet = defaultCloset(s.closets, m.sheetId, m.deviceTypeId, s.markers);
+        closet = defaultCloset(s.closets, m.sheetId, m.deviceTypeId, s.markers, (id) => typeOf(id)?.category);
         if (!closet) continue;
         changes.push({ table: "markers", before: m, after: { ...m, closetId: closet.id } });
       }

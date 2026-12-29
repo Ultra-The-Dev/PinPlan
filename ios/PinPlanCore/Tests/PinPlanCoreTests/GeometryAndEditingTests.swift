@@ -81,6 +81,9 @@ final class EditingTests: XCTestCase {
         XCTAssertEqual(b.addMarker(type: cam, sheetId: "s3", x: 0.2, y: 0.2).closetId, "R-basement")
         XCTAssertEqual(b.addMarker(type: led, sheetId: "s3", x: 0.3, y: 0.2).closetId, "8-laundry")
         XCTAssertEqual(b.addMarker(type: led, sheetId: "s1", x: 0.3, y: 0.2).closetId, "8-laundry")
+        // A kind not placed yet: its category (security, like the camera) wins over the laundry floor's many LEDs.
+        let motion = cat.first { $0.id == "motion" }!
+        XCTAssertEqual(b.addMarker(type: motion, sheetId: "s3", x: 0.4, y: 0.2).closetId, "R-basement")
     }
 
     func testAutoHomeRunsAssignsClosetAndFollowsMoves() {

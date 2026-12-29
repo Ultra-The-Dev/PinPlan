@@ -4,11 +4,12 @@ import Foundation
 public extension ProjectBundle {
     private mutating func touchProject() { project.updatedAt = isoNow() }
 
-    /// Default home-run closet for a new device: where most devices of the same type on this floor run, else on the
-    /// job, else where most devices on this floor run; with none placed yet, an equipment closet (this floor first),
-    /// else any closet (this floor first). Following the job's own pins keeps a second closet (a laundry-room LED panel)
-    /// from taking devices it doesn't serve. Same rules on the website (src/lib/closetDefault.ts).
-    func defaultCloset(for sheetId: String, typeId: String? = nil) -> Closet? {
+    /// Default home-run closet for a new device, from where the job's own pins run: devices of the same type on this
+    /// floor, then on the job; then the same category (lighting, security…) on this floor, then on the job; then the
+    /// job's main closet (where most devices run). With nothing placed yet: an equipment closet (this floor first), else
+    /// any closet (this floor first). `catalog` gives the categories (the built-in list when not given). Same rules on
+    /// the website (src/lib/closetDefault.ts).
+    func defaultCloset(for sheetId: String, typeId: String? = nil, catalog: [DeviceType]? = nil) -> Closet? {
         let c = liveClosets
         let pins = liveMarkers
         func mostUsed(_ ms: [Marker]) -> Closet? {
@@ -21,18 +22,24 @@ public extension ProjectBundle {
             return best
         }
         let same = typeId.map { t in pins.filter { $0.deviceTypeId == t } } ?? []
-        return mostUsed(same.filter { $0.sheetId == sheetId }) ?? mostUsed(same) ?? mostUsed(pins.filter { $0.sheetId == sheetId })
-            ?? c.first { $0.kind == .equipment && $0.sheetId == sheetId } ?? c.first { $0.kind == .equipment }
-            ?? c.first { $0.sheetId == sheetId } ?? c.first
+        var categories: [String: Category] = [:]
+        if typeId != nil { for t in catalog ?? Catalog.seed() { categories[t.id] = t.category } }
+        let cat = typeId.flatMap { categories[$0] }
+        let kin = cat.map { k in pins.filter { categories[$0.deviceTypeId] == k } } ?? []
+        let tiers: [[Marker]] = [same.filter { $0.sheetId == sheetId }, same, kin.filter { $0.sheetId == sheetId }, kin, pins]
+        for ms in tiers { if let hit = mostUsed(ms) { return hit } }
+        if let eq = c.first(where: { $0.kind == .equipment && $0.sheetId == sheetId }) { return eq }
+        if let eq = c.first(where: { $0.kind == .equipment }) { return eq }
+        return c.first { $0.sheetId == sheetId } ?? c.first
     }
 
     @discardableResult
     /// `count`: a count pin ("Add by count") standing for that many devices (2…9999); nil or 1 is a normal pin.
-    mutating func addMarker(type: DeviceType, sheetId: String, x: Double, y: Double, room: String = "", tentative: Bool = false, count: Int? = nil) -> Marker {
+    mutating func addMarker(type: DeviceType, sheetId: String, x: Double, y: Double, room: String = "", tentative: Bool = false, count: Int? = nil, catalog: [DeviceType]? = nil) -> Marker {
         var m = Marker(projectId: project.id, sheetId: sheetId, deviceTypeId: type.id, x: clamp01(x), y: clamp01(y),
                        label: Labels.next(abbrev: type.abbrev, sheetId: sheetId, sheets: liveSheets, markers: liveMarkers),
                        room: room.trimmingCharacters(in: .whitespaces), mount: type.defaultMount, wireType: type.defaultWire,
-                       closetId: defaultCloset(for: sheetId, typeId: type.id)?.id, tentative: tentative)
+                       closetId: defaultCloset(for: sheetId, typeId: type.id, catalog: catalog)?.id, tentative: tentative)
         m.setCables(type.defaultCables)
         m.count = Marker.normalizeCount(count)
         markers.append(m)
@@ -143,7 +150,7 @@ public extension ProjectBundle {
             if m.cables.isEmpty || catalog.first(where: { $0.id == m.deviceTypeId })?.kind == .led { continue }
             var closet = liveClosets.first { $0.id == m.closetId }
             if closet == nil {
-                closet = defaultCloset(for: m.sheetId, typeId: m.deviceTypeId)
+                closet = defaultCloset(for: m.sheetId, typeId: m.deviceTypeId, catalog: catalog)
                 guard let c = closet else { continue }
                 markers[i].closetId = c.id
             }

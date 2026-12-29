@@ -280,7 +280,8 @@ final class EditorModel {
             guard let t = app.type(typeId) else { return }
             // No room typed in? Use the room name printed on the plan where the device lands.
             let r = room.isEmpty ? (PlanReader.room(atX: x, y: y, details: planDetails[sheet.id] ?? []) ?? "") : room
-            if edit({ $0.addMarker(type: t, sheetId: sheet.id, x: x, y: y, room: r) }) {
+            let cat = app.catalog
+            if edit({ $0.addMarker(type: t, sheetId: sheet.id, x: x, y: y, room: r, catalog: cat) }) {
                 Haptics.tap()
             }
         case .closet(let kind):
