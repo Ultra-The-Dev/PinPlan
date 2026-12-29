@@ -643,6 +643,19 @@ describe("plan tools", () => {
     expect((await call("update_pins", { job_id: "p1", updates: [{ pin_id: "m1", loop_from: "nope" }] })).text).toMatch(/no pin "nope" on this floor/);
     await call("update_pins", { job_id: "p1", updates: [{ pin_id: "m6", loop_from: null }] });
     expect(storedMarker("m6")).toMatchObject({ loop_from: null, wire_type: "Cat6" });
+
+    // A label's first word finds the pin ("S14" for "S14 Master bed wall LED").
+    storedMarker("m1").label = "S14 Master bed wall LED";
+    await call("update_pins", { job_id: "p1", updates: [{ pin_id: "m6", loop_from: "s14" }] });
+    expect(storedMarker("m6").loop_from).toBe("m1");
+
+    // Deleting the first spot: the looped spot takes the zone's cable (preview shows it first).
+    const pv = await call("delete_pins", { job_id: "p1", pin_ids: ["m1"], preview: true });
+    expect(pv.data.looped_spots_would_change).toEqual([{ id: "m6", label: "CAM-1-04", cables: ["Cat6"] }]);
+    expect(storedMarker("m6").loop_from).toBe("m1");
+    const del = await call("delete_pins", { job_id: "p1", pin_ids: ["m1"] });
+    expect(del.data.note).toMatch(/Kept 1 looped spot/);
+    expect(storedMarker("m6")).toMatchObject({ loop_from: null, wire_type: "Cat6" });
   });
 
   it("update_pins and add_pins: closet by id or name; the home run follows; new pins default to where their kind runs", async () => {

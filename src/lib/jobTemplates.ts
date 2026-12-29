@@ -535,6 +535,8 @@ export function duplicateJob(bundle: ProjectBundle, opts: DuplicateOptions, newI
       markerIds.set(m.id, id);
       markers.push({ ...m, id, projectId: pid, sheetId, closetId: m.closetId ? (closetIds.get(m.closetId) ?? null) : (m.closetId ?? null), photoId: null, createdAt: now, updatedAt: now });
     }
+    // LED loops point at pins of the copy (a loop whose source wasn't copied keeps no link).
+    for (const m of markers) if (m.loopFrom) m.loopFrom = markerIds.get(m.loopFrom) ?? null;
     for (const r of live(bundle.runs)) {
       const sheetId = sheetIds.get(r.sheetId);
       if (!sheetId) continue;

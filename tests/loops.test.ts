@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { loopChoices, loopLines, loopPatch, loopSource, reloopAfterDelete, wouldCircle } from "@/lib/loops";
 import { cableCounts, markerCables } from "@/lib/products";
+import { SEED } from "@/lib/catalog";
+import { computeTakeoff } from "@/lib/takeoff";
 import type { Marker } from "@/lib/types";
+import { portSchedule } from "@/lib/wiring";
 
 const pin = (id: string, o: Partial<Marker> = {}) => ({ id, sheetId: "s1", x: 0.1, y: 0.2, wireType: "18/4", wires: null, loopFrom: null, ...o }) as Marker;
 
@@ -42,5 +45,18 @@ describe("LED loops", () => {
       ["b", { loopFrom: null, wires: ["18/4", "Cat6"], wireType: "18/4" }],
       ["c", { loopFrom: "b" }],
     ]);
+  });
+
+  it("takeoff and the port schedule: two spots, one 18/4 to the closet, both counted as devices", () => {
+    const sheets = [{ id: "s1", projectId: "p", name: "1st", pageNumber: 1, order: 0, imageId: "i", width: 1000, height: 800, pxPerFt: 10 }];
+    const closets = [{ id: "c1", projectId: "p", sheetId: "s1", kind: "equipment", x: 0.9, y: 0.9, name: "Basement" }];
+    const head = pin("s14", { deviceTypeId: "led-spot-ceiling", closetId: "c1", label: "S14" } as Partial<Marker>);
+    const spot = { ...pin("s15", { deviceTypeId: "led-spot-ceiling", closetId: "c1", label: "S15" } as Partial<Marker>), ...loopPatch("s14") };
+    const runs = [{ id: "r1", projectId: "p", sheetId: "s1", kind: "wire", points: [0.1, 0.2, 0.9, 0.2, 0.9, 0.9], measuredFt: 80, markerId: "s14", closetId: "c1", wireType: "18/4" }];
+    const t = computeTakeoff({ sheets, markers: [head, spot], runs, closets } as never);
+    expect(t.total.counts["led-spot-ceiling"]).toBe(2);
+    expect(t.total.wireRuns).toEqual({ "18/4": 1 });
+    const ports = portSchedule({ project: { id: "p" }, sheets, markers: [head, spot], runs, closets } as never, SEED as never);
+    expect(ports.map((r) => r.deviceLabel)).toEqual(["S14"]);
   });
 });

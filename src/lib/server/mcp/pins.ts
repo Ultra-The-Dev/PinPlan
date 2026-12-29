@@ -11,7 +11,7 @@ import { estimateHomeRunFt, homeRunPoints } from "@/lib/geometry";
 import { nextLabel } from "@/lib/labels";
 import { markerQty, normalizeCount } from "@/lib/markerCount";
 import { defaultCloset } from "@/lib/closetDefault";
-import { loopPatch, wouldCircle } from "@/lib/loops";
+import { loopPatch, reloopAfterDelete, wouldCircle } from "@/lib/loops";
 import { cableSummary, cablesPatch, markerCables, productIdFor, productTitle, typeCables, withProductChoice } from "@/lib/products";
 import { TABLES, toRemote } from "@/lib/syncMap";
 import type { Takeoff } from "@/lib/takeoff";
@@ -269,13 +269,32 @@ interface PinUpdate {
   loop_from?: string | null;
 }
 
+/** What deleting these pins would do to spots looped from them (delete_pins preview). */
+async function reloopPreview(ctx: McpContext, projectId: string, live: Marker[]) {
+  if (!live.length) return {};
+  const jobPins = await ctx.data.liveMarkers(projectId);
+  const fixes = reloopAfterDelete(jobPins, live.map((m) => m.id));
+  if (!fixes.length) return {};
+  const label = (id: string | null | undefined) => (id ? (jobPins.find((p) => p.id === id)?.label || id) : null);
+  return {
+    looped_spots_would_change: fixes.map(([pin, patch]) => ({
+      id: pin.id,
+      label: pin.label || null,
+      loop_from: patch.loopFrom ? { id: patch.loopFrom, label: label(patch.loopFrom) } : null,
+      cables: patch.loopFrom ? [] : markerCables({ wireType: patch.wireType ?? "None", wires: patch.wires ?? null }),
+    })),
+  };
+}
+
 /** The pin a loop comes from: by id, else by label on the same floor (one match), never itself or one that loops from it. */
 function resolveLoopSource(value: string, pin: Marker, jobPins: Marker[]): Marker {
   const v = value.trim();
   const norm = (x: string) => x.trim().toLowerCase().replace(/\s+/g, " ");
   const onFloor = jobPins.filter((p) => p.sheetId === pin.sheetId && !p.deleted);
   const byId = jobPins.find((p) => p.id === v && !p.deleted);
-  const hits = byId ? [byId] : onFloor.filter((p) => p.label && norm(p.label) === norm(v));
+  // The whole label, else its first word ("S14" for "S14 Master bed wall LED").
+  let hits = byId ? [byId] : onFloor.filter((p) => p.label && norm(p.label) === norm(v));
+  if (!hits.length) hits = onFloor.filter((p) => p.label && norm(p.label).split(" ")[0] === norm(v));
   if (hits.length > 1) throw new ToolError(`loop_from "${v}" matches ${hits.length} pins on this floor (${hits.map((p) => p.id).join(", ")}); give the pin id.`, "invalid");
   const src = hits[0];
   if (!src) throw new ToolError(`no pin "${v}" on this floor to loop from. Use list_pins to see the pins' ids and labels.`, "invalid");
@@ -466,7 +485,7 @@ export const PIN_TOOLS: Tool<McpContext>[] = [
               type: { type: "string", minLength: 1, maxLength: 100, description: "A different device type (id, letter code or name)." },
               mount,
               closet: { type: "string", minLength: 1, maxLength: 100, description: "Home-run closet (where its cable runs): a closet id or name from get_job; null = none. Its home-run line follows." },
-              loop_from: { type: "string", minLength: 1, maxLength: 100, description: "LED loop: the pin (id or label, same floor) whose cable also feeds this spot. The spot then has no cable or home run of its own and the plan draws a line between them; null ends the loop (the spot gets its type's default cables back)." },
+              loop_from: { type: "string", minLength: 1, maxLength: 100, description: "LED loop: the pin (id, label, or the label's first word such as S14; same floor) whose cable also feeds this spot. The spot then has no cable or home run of its own and the plan draws a line between them; null ends the loop (the spot gets its type's default cables back)." },
             },
             required: ["pin_id"],
             additionalProperties: false,
@@ -804,6 +823,7 @@ async function deletePins(args: Record<string, unknown>, ctx: McpContext): Promi
       ...(reason ? { reason } : {}),
       would_delete: live.map((m) => pinOut(m, project, typeById, cat.products, sheetName)),
       attached_runs_would_delete: runs.length,
+      ...(await reloopPreview(ctx, project.id, live)),
       already_deleted: already,
       link: planLink(ctx.site, project.id),
     });
@@ -828,9 +848,23 @@ async function deletePins(args: Record<string, unknown>, ctx: McpContext): Promi
     runs++;
   }
 
+  // As the editors: spots looped from a deleted pin stay on the loop (loops.ts reloopAfterDelete).
+  let relooped = 0;
+  if (deleted.length) {
+    const jobPins = await ctx.data.liveMarkers(project.id);
+    const gone = deleted.map((m) => m.id);
+    for (const [pin, patch] of reloopAfterDelete([...jobPins, ...deleted.filter((d) => !jobPins.some((p) => p.id === d.id))], gone)) {
+      const cols: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(patch)) cols[COLS[k as keyof typeof COLS]] = v ?? null;
+      await ctx.data.patch("markers", `id=eq.${encodeURIComponent(pin.id)}&project_id=eq.${encodeURIComponent(project.id)}`, { ...cols, updated_at: editStampAfter(pin.updatedAt, now) }, "devices");
+      relooped++;
+    }
+  }
+
   const note = [
     deleted.length ? `Deleted ${deleted.length} pin(s): they're off the plan and out of the counts, the estimate and new quotes.` : "Nothing was deleted.",
     runs ? `Deleted ${runs} line(s) attached to them (home runs).` : null,
+    relooped ? `Kept ${relooped} looped spot(s) on their loop (they now loop from the pin before, or took the zone's cable).` : null,
     already.length ? `Already deleted before: ${already.join(", ")}.` : null,
     conflicts.length ? `Not deleted because someone changed them in the app at the same moment: ${conflicts.join(", ")}. Read them again and retry.` : null,
     deleted.length ? "The app has no undo for this: to bring one back, add it again with add_pins." : null,
