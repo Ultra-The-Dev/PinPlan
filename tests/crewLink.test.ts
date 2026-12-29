@@ -32,6 +32,21 @@ describe("crewView", () => {
       closets: [{ id: "c1", name: "Basement rack" }],
     });
 
+  it("a looped spot names the pin it loops from, so the page draws the line; a hidden source draws none", () => {
+    const v = crewView({
+      address: "",
+      sentAt: SENT,
+      sheets: [{ id: "s1", name: "1st floor", url: "u", width: 100, height: 80 }],
+      markers: [mk("s14", { label: "S14" }), mk("s15", { loopFrom: "s14", wireType: "None" }), mk("x", { loopFrom: "c" }), mk("c", { tentative: true })],
+      types: [{ id: "cam-indoor", name: "Indoor camera", symbol: "C", shape: "star", color: "#dc2626", kind: "device" }],
+      closets: [],
+    });
+    const by = (id: string) => v.devices.find((d) => d.id === id)!;
+    expect(by("s15")).toMatchObject({ loopFrom: { id: "s14", label: "S14" }, cables: [] });
+    expect(by("s14").loopFrom).toBeNull();
+    expect(by("x").loopFrom).toBeNull();
+  });
+
   it("shows placed devices only, with their cables and closet, and nothing about money or the client", () => {
     const v = view();
     expect(v.devices.map((d) => d.id)).toEqual(["a", "b", "f"]);

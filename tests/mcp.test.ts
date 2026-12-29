@@ -626,6 +626,25 @@ describe("plan tools", () => {
     expect(storedMarker("m3")).toMatchObject({ device_type_id: "cam-indoor", product_id: null });
   });
 
+  it("update_pins: loop_from by label; the spot loses its cable and home run; list_pins shows it; null ends it", async () => {
+    state.tables.runs.push(toRemote("runs", { id: "hr6", projectId: "p1", sheetId: "s1", kind: "wire", points: [0.3, 0.3, 0.9, 0.3, 0.9, 0.9], markerId: "m6", closetId: "c1", wireType: "Cat6", createdAt: ts, updatedAt: ts }));
+    storedMarker("m6").closet_id = "c1";
+    storedMarker("m1").install = { status: "roughed", by: "Aziz", at: ts, history: [] };
+    const r = await call("update_pins", { job_id: "p1", updates: [{ pin_id: "m6", loop_from: "M1" }] });
+    expect(r.isError).toBeFalsy();
+    expect(storedMarker("m6")).toMatchObject({ loop_from: "m1", wire_type: "None", wires: null, closet_id: "c1" });
+    expect(state.tables.runs.find((x) => x.id === "hr6")!.deleted).toBe(true);
+    const list = await call("list_pins", { job_id: "p1" });
+    const pins = list.data.pins as unknown as { id: string; loop_from: { id: string; label: string } | null; cables: string[] }[];
+    expect(pins.find((p) => p.id === "m6")).toMatchObject({ loop_from: { id: "m1", label: "m1" }, cables: [] });
+    // A circle, itself, or an unknown pin is refused.
+    expect((await call("update_pins", { job_id: "p1", updates: [{ pin_id: "m1", loop_from: "m6" }] })).text).toMatch(/circle/);
+    expect((await call("update_pins", { job_id: "p1", updates: [{ pin_id: "m1", loop_from: "m1" }] })).text).toMatch(/itself/);
+    expect((await call("update_pins", { job_id: "p1", updates: [{ pin_id: "m1", loop_from: "nope" }] })).text).toMatch(/no pin "nope" on this floor/);
+    await call("update_pins", { job_id: "p1", updates: [{ pin_id: "m6", loop_from: null }] });
+    expect(storedMarker("m6")).toMatchObject({ loop_from: null, wire_type: "Cat6" });
+  });
+
   it("update_pins and add_pins: closet by id or name; the home run follows; new pins default to where their kind runs", async () => {
     state.tables.closets.push(toRemote("closets", { id: "c2", projectId: "p1", sheetId: "s3", kind: "equipment", x: 0.5, y: 0.5, name: "2nd floor laundry room", createdAt: ts, updatedAt: ts }));
     state.tables.runs.push(toRemote("runs", { id: "hr1", projectId: "p1", sheetId: "s1", kind: "wire", points: [0.5, 0.5, 0.9, 0.5, 0.9, 0.9], markerId: "m1", closetId: "c1", wireType: "Cat6", createdAt: ts, updatedAt: ts }));

@@ -1005,6 +1005,7 @@ const dict: Dictionary = {
   "This floor's plan hasn't finished uploading yet.": "此楼层的图纸仍在上传。",
   "{n} check": { other: "{n} 次勾选" },
   "{n} new pin added since this link was sent": { other: "发送链接后新增了 {n} 个设备" },
+  "Loops from {pin}: no cable of its own": "串接自 {pin}：没有自己的线缆",
 };
 
 export default dict;

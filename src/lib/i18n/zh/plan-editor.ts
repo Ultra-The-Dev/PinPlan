@@ -827,6 +827,9 @@ const planEditor: Dictionary = {
   "Add by count: one pin for many doors, windows or any device": "按数量添加：一个标记代表多扇门、多扇窗或任意设备",
   "By count": "按数量",
   "Add by count (doors, windows…)": "按数量添加（门、窗…）",
+  "Loop from": "串接自",
+  "Runs on {pin}'s cable: no cable or wire run of its own.": "使用 {pin} 的线缆：没有自己的线缆和线路。",
+  "Several spots on one cable? Pick the spot this one is wired from.": "一根线缆接多个点？选择此点接自哪个点。",
 };
 
 export default planEditor;

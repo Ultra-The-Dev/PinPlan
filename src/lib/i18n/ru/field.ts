@@ -1066,6 +1066,7 @@ const field: Dictionary = {
   "Motion detector": "Датчик движения",
   "Siren": "Сирена",
   "Alarm keypad": "Клавиатура сигнализации",
+  "Loops from {pin}: no cable of its own": "Шлейф от {pin}: своего кабеля нет",
 };
 
 export default field;

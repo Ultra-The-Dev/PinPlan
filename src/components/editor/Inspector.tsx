@@ -17,6 +17,7 @@ import { wireColor } from "@/lib/symbols";
 import { useSheetImage } from "@/lib/useImage";
 import SymbolIcon from "./SymbolIcon";
 import CablesEditor from "./CablesEditor";
+import { loopChoices, loopPatch, loopSource } from "@/lib/loops";
 import PhotoViewer from "../photos/PhotoViewer";
 import DeviceInstallSection from "../progress/DeviceInstallSection";
 import { getAuthor, importPhoto } from "@/lib/photos";
@@ -26,7 +27,7 @@ import type { Photo } from "@/lib/types";
 import { encodeTaskFilter } from "@/lib/tasks";
 import { useProjectTasks } from "../tasks/taskStore";
 import { useJobNav } from "../nav/useJobNav";
-import type { CircuitInfo, ClosetKind, Mount, Run } from "@/lib/types";
+import type { CircuitInfo, ClosetKind, Marker, Mount, Run } from "@/lib/types";
 
 /** Text/number field that commits on blur or Enter (so typing doesn't flood undo history). */
 function Field(props: { label: string; value: string | number | null | undefined; onCommit: (v: string) => void; type?: string; placeholder?: string; inputMode?: "decimal" | "numeric" | "text" }) {
@@ -262,6 +263,8 @@ function MarkerInspector({ id }: { id: string }) {
   const trades = useTrades();
   if (!m) return null;
   const vocab = tradeVocab(trades);
+  const loopSrc = loopSource(m, markers);
+  const pinName = (p: Marker) => p.label || catalog.find((d) => d.id === p.deviceTypeId)?.name || p.id;
   const myCloset = closets.find((c) => c.id === m.closetId);
   // Electrical devices on a panel carry a circuit number (the panel schedule groups by it).
   const showCircuit = hasTrade(trades, "electrical") && (!!m.circuit || (!!myCloset && PANEL_KINDS.includes(myCloset.kind)));
@@ -348,7 +351,21 @@ function MarkerInspector({ id }: { id: string }) {
           ))}
         </select>
       </div>
-      <CablesEditor cables={markerCables(m)} onChange={(list) => updateMarker(m.id, cablesPatch(list))} />
+      <div>
+        <label className="label" htmlFor={`${uid}-loop`}>{t("Loop from")}</label>
+        <select className="input focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500" id={`${uid}-loop`} value={loopSrc?.id ?? ""} onChange={(e) => updateMarker(m.id, loopPatch(e.target.value || null, type))}>
+          <option value="">{t("— none —")}</option>
+          {loopChoices(m, markers).map((p) => (
+            <option key={p.id} value={p.id}>
+              {pinName(p)}
+            </option>
+          ))}
+        </select>
+        <p className="mt-1 text-xs text-slate-500">
+          {loopSrc ? t("Runs on {pin}'s cable: no cable or wire run of its own.", { pin: pinName(loopSrc) }) : t("Several spots on one cable? Pick the spot this one is wired from.")}
+        </p>
+      </div>
+      {!loopSrc && <CablesEditor cables={markerCables(m)} onChange={(list) => updateMarker(m.id, cablesPatch(list))} />}
       <div>
         <label className="label" htmlFor={`${uid}-home-run`}>{t("Wire run to: {closet}", { closet: t(vocab.closet) })}</label>
         <select className="input focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500" id={`${uid}-home-run`} value={m.closetId ?? ""} onChange={(e) => updateMarker(m.id, { closetId: e.target.value || null })}>

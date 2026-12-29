@@ -225,6 +225,11 @@ export interface Marker {
   /** This device's product when it differs from the job's choice for its type. */
   productId?: string | null;
   closetId?: string | null;
+  /**
+   * A looped spot: the pin whose cable also feeds this one (one LED zone, one wire to the closet). A looped spot has no
+   * cable and no home run of its own; the plan draws a line from that pin to this one. See src/lib/loops.ts.
+   */
+  loopFrom?: string | null;
   /** Electrical: the panel circuit number this device is on (e.g. "12"). Its panel is closetId. */
   circuit?: string | null;
   /** A count pin: this one pin stands for this many devices of its type (2…9999, "Add by count"). Absent / null = 1. */

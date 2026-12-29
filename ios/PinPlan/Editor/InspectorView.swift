@@ -90,6 +90,26 @@ private struct MarkerForm: View {
                 ForEach(Mount.allCases, id: \.self) { Text(tr($0.rawValue.capitalized, context: "Catalog")).tag($0) }
             }
         }
+        let loopSrc = Loops.source(of: marker, in: model.bundle.liveMarkers)
+        Section {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Loop from").font(.caption).foregroundStyle(.secondary)
+                Picker("Loop from", selection: Binding(get: { loopSrc?.id ?? "" }, set: { v in
+                    model.edit { $0.setLoopFrom(marker.id, from: v.isEmpty ? nil : v, type: type, pricing: model.pricing) }
+                })) {
+                    Text("None").tag("")
+                    ForEach(Loops.choices(for: marker, in: model.bundle.liveMarkers)) { p in Text(p.pinLabel).tag(p.id) }
+                }
+                .labelsHidden()
+            }
+        } footer: {
+            if let src = loopSrc {
+                Text("Runs on \(src.pinLabel)'s cable: no cable or home run of its own.")
+            } else {
+                Text("Several spots on one cable? Pick the spot this one is wired from.")
+            }
+        }
+        if loopSrc == nil {
         Section {
             ForEach(Cables.counts(marker.cables)) { c in
                 Stepper(value: Binding(get: { c.count }, set: { n in update { $0.setCables(Cables.setting(c.type, count: n, in: $0.cables)) } }), in: 0...12) {
@@ -108,6 +128,7 @@ private struct MarkerForm: View {
             } label: { Label("Add cable", systemImage: "plus") }
         } header: { Text("Cables").textCase(nil) } footer: {
             Text(marker.cables.isEmpty ? "No cable to this device" : "\(Cables.summary(marker.cables)) share one home run; each is counted on the takeoff")
+        }
         }
         Section(sentence: String(localized: "Home run")) {
             VStack(alignment: .leading, spacing: 2) {

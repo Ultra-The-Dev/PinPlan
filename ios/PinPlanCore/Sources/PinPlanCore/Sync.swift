@@ -66,7 +66,7 @@ public enum SyncMap {
         ]),
         .markers: TableSpec(remote: "markers", conflict: "id", columns: child + [
             ("sheetId", "sheet_id"), ("deviceTypeId", "device_type_id"), ("x", "x"), ("y", "y"), ("label", "label"), ("room", "room"),
-            ("mount", "mount"), ("wireType", "wire_type"), ("wires", "wires"), ("productId", "product_id"), ("closetId", "closet_id"),
+            ("mount", "mount"), ("wireType", "wire_type"), ("wires", "wires"), ("productId", "product_id"), ("closetId", "closet_id"), ("loopFrom", "loop_from"),
             ("circuit", "circuit"), ("tentative", "tentative"), ("notes", "notes"), ("photoId", "photo_id"),
             ("install", "install"), ("count", "count"),
         ]),

@@ -7,6 +7,7 @@ import { estimateLineId, newestOverride } from "./estimate";
 import { estimateHomeRunFt, homeRunPoints, polylineFt } from "./geometry";
 import { t } from "./i18n";
 import { nextLabel } from "./labels";
+import { reloopAfterDelete } from "./loops";
 import { normalizeCount } from "./markerCount";
 import { claimPlanInput } from "./planOverlays";
 import { rotateSheetMeasurements } from "./measurements";
@@ -285,7 +286,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         const run = s.runs.find((r) => r.kind === "wire" && r.markerId === id);
         if (run) {
           const closet = s.closets.find((c) => c.id === after.closetId);
-          changes.push({ table: "runs", before: run, after: closet ? buildHomeRun(s, after, closet, run) : { ...run, deleted: true } });
+          changes.push({ table: "runs", before: run, after: closet && markerCables(after).length ? buildHomeRun(s, after, closet, run) : { ...run, deleted: true } });
         }
       }
     }
@@ -300,6 +301,8 @@ export const useEditor = create<EditorState>((set, get) => ({
       changes.push({ table: "markers", before, after: { ...before, deleted: true } });
       for (const r of s.runs.filter((rr) => rr.markerId === id)) changes.push({ table: "runs", before: r, after: { ...r, deleted: true } });
     }
+    // Spots looped from a deleted pin stay on the loop: they loop from the pin before it, or the first one takes its cable.
+    for (const [before, patch] of reloopAfterDelete(s.markers, ids)) changes.push({ table: "markers", before, after: { ...before, ...patch } });
     if (changes.length) await get().commit(changes);
     set({ selection: null, multi: [] });
   },
@@ -480,7 +483,8 @@ export const useEditor = create<EditorState>((set, get) => ({
       const run = get().runs.find((r) => r.kind === "wire" && r.markerId === id);
       if (run) {
         const closet = get().closets.find((c) => c.id === after.closetId);
-        if (!closet) changes.push({ table: "runs", before: run, after: { ...run, deleted: true } });
+        // No closet, or no cable any more (a looped spot): the line goes.
+        if (!closet || !markerCables(after).length) changes.push({ table: "runs", before: run, after: { ...run, deleted: true } });
         else changes.push({ table: "runs", before: run, after: buildHomeRun(get(), after, closet, run) });
       }
     }

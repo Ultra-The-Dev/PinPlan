@@ -901,6 +901,9 @@ const planEditor: Dictionary = {
   "Add by count: one pin for many doors, windows or any device": "Adicionar por quantidade: um marcador para muitas portas, janelas ou qualquer dispositivo",
   "By count": "Por quantidade",
   "Add by count (doors, windows…)": "Adicionar por quantidade (portas, janelas…)",
+  "Loop from": "Em laço a partir de",
+  "Runs on {pin}'s cable: no cable or wire run of its own.": "Usa o cabo de {pin}: sem cabo nem passagem próprios.",
+  "Several spots on one cable? Pick the spot this one is wired from.": "Vários pontos num cabo? Escolha o ponto de onde este vem.",
 };
 
 export default planEditor;

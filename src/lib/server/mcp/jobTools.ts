@@ -210,7 +210,7 @@ async function search(args: Record<string, unknown>, ctx: McpContext): Promise<T
 // ---------------------------------------------------------------- list_pins
 
 /** A pin with everything a contractor asks about it (no image, no prices). */
-function pinDetail(m: Marker, ctx: { project: Project; typeById: Map<string, DeviceType>; products: Product[]; sheetName: Map<string, string>; closets: Map<string, Closet>; photos: Map<string, number>; site: string }) {
+function pinDetail(m: Marker, ctx: { project: Project; typeById: Map<string, DeviceType>; products: Product[]; sheetName: Map<string, string>; closets: Map<string, Closet>; photos: Map<string, number>; site: string; labelOf?: Map<string, string> }) {
   const d = ctx.typeById.get(m.deviceTypeId);
   const pid = productIdFor(m, ctx.project, ctx.products);
   const p = pid ? ctx.products.find((x) => x.id === pid) : undefined;
@@ -233,6 +233,7 @@ function pinDetail(m: Marker, ctx: { project: Project; typeById: Map<string, Dev
     product: p ? { id: p.id, name: productTitle(p), chosen_on: m.productId === p.id ? "pin" : "job" } : null,
     cables: markerCables(m),
     closet: closet ? closet.name || closetMeta(closet.kind).name : null,
+    loop_from: m.loopFrom ? { id: m.loopFrom, label: ctx.labelOf?.get(m.loopFrom) ?? null } : null,
     circuit: m.circuit || null,
     install: st ? { status: st, by: m.install?.by ?? null, at: m.install?.at ?? null, test: m.install?.test ?? null } : null,
     notes: m.notes || null,
@@ -270,7 +271,7 @@ async function listPins(args: Record<string, unknown>, ctx: McpContext): Promise
   const typeById = new Map(cat.catalog.map((d) => [d.id, d]));
   const photoCount = new Map<string, number>();
   for (const p of photos) if (p.markerId) photoCount.set(p.markerId, (photoCount.get(p.markerId) ?? 0) + 1);
-  const pctx = { project, typeById, products: cat.products, sheetName: new Map(sheets.map((s) => [s.id, s.name || "Plan"])), closets: new Map(closets.map((c) => [c.id, c])), photos: photoCount, site: ctx.site };
+  const pctx = { project, typeById, products: cat.products, sheetName: new Map(sheets.map((s) => [s.id, s.name || "Plan"])), closets: new Map(closets.map((c) => [c.id, c])), photos: photoCount, site: ctx.site, labelOf: new Map(markers.map((m) => [m.id, m.label || m.id])) };
   const offset = int(args.offset, 0);
   const { page, total, next_offset } = pageOf(list, offset, int(args.limit, 100));
   // What the filtered set adds up to, by type (count pins count as their count).

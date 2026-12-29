@@ -310,6 +310,9 @@ public struct Marker: Codable, Hashable, Identifiable, Sendable {
     public var mount: Mount
     public var wireType: String
     public var closetId: String?
+    /// A looped spot: the pin whose cable also feeds this one (one LED zone, one wire). No cable or home run of its own;
+    /// the plan draws a line from that pin to this one (Loops.swift, src/lib/loops.ts).
+    public var loopFrom: String?
     public var tentative: Bool
     public var notes: String
     public var photoId: String?

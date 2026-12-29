@@ -1005,6 +1005,7 @@ const field: Dictionary = {
   "This floor's plan hasn't finished uploading yet.": "Bản vẽ tầng này vẫn đang tải lên.",
   "{n} check": { other: "{n} lần đánh dấu" },
   "{n} new pin added since this link was sent": { other: "Đã thêm {n} thiết bị mới kể từ khi gửi liên kết" },
+  "Loops from {pin}: no cable of its own": "Nối vòng từ {pin}: không có cáp riêng",
 };
 
 export default field;

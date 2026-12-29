@@ -859,6 +859,9 @@ const dict: Dictionary = {
   "Add by count: one pin for many doors, windows or any device": "Thêm theo số lượng: một ghim cho nhiều cửa đi, cửa sổ hoặc thiết bị bất kỳ",
   "By count": "Theo số lượng",
   "Add by count (doors, windows…)": "Thêm theo số lượng (cửa đi, cửa sổ…)",
+  "Loop from": "Nối vòng từ",
+  "Runs on {pin}'s cable: no cable or wire run of its own.": "Dùng chung cáp của {pin}: không có cáp hay tuyến dây riêng.",
+  "Several spots on one cable? Pick the spot this one is wired from.": "Nhiều điểm trên một cáp? Chọn điểm mà điểm này được nối từ đó.",
 };
 
 export default dict;

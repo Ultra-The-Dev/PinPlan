@@ -1126,6 +1126,7 @@ const dict: Dictionary = {
   "This floor's plan hasn't finished uploading yet.": "Plan tego piętra jeszcze się wysyła.",
   "{n} check": { one: "{n} zaznaczenie", few: "{n} zaznaczenia", many: "{n} zaznaczeń", other: "{n} zaznaczenia" },
   "{n} new pin added since this link was sent": { one: "{n} nowe urządzenie dodane po wysłaniu linku", few: "{n} nowe urządzenia dodane po wysłaniu linku", many: "{n} nowych urządzeń dodanych po wysłaniu linku", other: "{n} nowego urządzenia dodane po wysłaniu linku" },
+  "Loops from {pin}: no cable of its own": "Pętla od {pin}: bez własnego kabla",
 };
 
 export default dict;

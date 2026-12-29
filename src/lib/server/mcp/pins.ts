@@ -11,7 +11,8 @@ import { estimateHomeRunFt, homeRunPoints } from "@/lib/geometry";
 import { nextLabel } from "@/lib/labels";
 import { markerQty, normalizeCount } from "@/lib/markerCount";
 import { defaultCloset } from "@/lib/closetDefault";
-import { cableSummary, cablesPatch, productIdFor, productTitle, typeCables, withProductChoice } from "@/lib/products";
+import { loopPatch, wouldCircle } from "@/lib/loops";
+import { cableSummary, cablesPatch, markerCables, productIdFor, productTitle, typeCables, withProductChoice } from "@/lib/products";
 import { TABLES, toRemote } from "@/lib/syncMap";
 import type { Takeoff } from "@/lib/takeoff";
 import type { Closet, DeviceType, DocLine, Marker, Mount, PricingSettings, Product, Project, Sheet } from "@/lib/types";
@@ -265,6 +266,23 @@ interface PinUpdate {
   type?: string;
   mount?: Mount;
   closet?: string | null;
+  loop_from?: string | null;
+}
+
+/** The pin a loop comes from: by id, else by label on the same floor (one match), never itself or one that loops from it. */
+function resolveLoopSource(value: string, pin: Marker, jobPins: Marker[]): Marker {
+  const v = value.trim();
+  const norm = (x: string) => x.trim().toLowerCase().replace(/\s+/g, " ");
+  const onFloor = jobPins.filter((p) => p.sheetId === pin.sheetId && !p.deleted);
+  const byId = jobPins.find((p) => p.id === v && !p.deleted);
+  const hits = byId ? [byId] : onFloor.filter((p) => p.label && norm(p.label) === norm(v));
+  if (hits.length > 1) throw new ToolError(`loop_from "${v}" matches ${hits.length} pins on this floor (${hits.map((p) => p.id).join(", ")}); give the pin id.`, "invalid");
+  const src = hits[0];
+  if (!src) throw new ToolError(`no pin "${v}" on this floor to loop from. Use list_pins to see the pins' ids and labels.`, "invalid");
+  if (src.sheetId !== pin.sheetId) throw new ToolError(`loop_from "${v}" is on another floor; a loop stays on one floor.`, "invalid");
+  if (src.id === pin.id) throw new ToolError("a pin can't loop from itself.", "invalid");
+  if (wouldCircle(jobPins, pin.id, src.id)) throw new ToolError(`loop_from "${v}" already loops from this pin; that would make a circle.`, "invalid");
+  return src;
 }
 
 /** A pin's id: the same for the same person, job, request_id and place in the list, so a retry finds the pins it made. */
@@ -448,6 +466,7 @@ export const PIN_TOOLS: Tool<McpContext>[] = [
               type: { type: "string", minLength: 1, maxLength: 100, description: "A different device type (id, letter code or name)." },
               mount,
               closet: { type: "string", minLength: 1, maxLength: 100, description: "Home-run closet (where its cable runs): a closet id or name from get_job; null = none. Its home-run line follows." },
+              loop_from: { type: "string", minLength: 1, maxLength: 100, description: "LED loop: the pin (id or label, same floor) whose cable also feeds this spot. The spot then has no cable or home run of its own and the plan draws a line between them; null ends the loop (the spot gets its type's default cables back)." },
             },
             required: ["pin_id"],
             additionalProperties: false,
@@ -631,6 +650,8 @@ async function updatePins(args: Record<string, unknown>, ctx: McpContext): Promi
     ctx.data.markersByIds(updates.map((u) => u.pin_id)),
     updates.some((u) => "closet" in u) ? ctx.data.liveClosets(project.id) : Promise.resolve([] as Closet[]),
   ]);
+  // Loops are checked against the job's pins as this call leaves them (a loop set earlier in the list counts).
+  const jobPins = updates.some((u) => "loop_from" in u) ? await ctx.data.liveMarkers(project.id) : [];
   const byId = new Map(stored.map((m) => [m.id, m]));
   const typeById = new Map(cat.catalog.map((d) => [d.id, d]));
 
@@ -659,6 +680,12 @@ async function updatePins(args: Record<string, unknown>, ctx: McpContext): Promi
         else after.productId = resolveProduct(u.product, t, cat.products).id;
       }
       if ("closet" in u) after.closetId = u.closet == null ? null : resolveCloset(u.closet, jobClosets).id;
+      if ("loop_from" in u) {
+        const src = u.loop_from == null ? null : resolveLoopSource(u.loop_from, after, jobPins);
+        if ((src?.id ?? null) !== (before.loopFrom ?? null)) Object.assign(after, loopPatch(src?.id ?? null, typeById.get(after.deviceTypeId)));
+        const at = jobPins.findIndex((p) => p.id === after.id);
+        if (at >= 0) jobPins[at] = { ...jobPins[at], loopFrom: after.loopFrom ?? null };
+      }
     } catch (e) {
       if (e instanceof ToolError) throw fail(e.message);
       throw e;
@@ -672,7 +699,7 @@ async function updatePins(args: Record<string, unknown>, ctx: McpContext): Promi
     if (u.tentative !== undefined) after.tentative = u.tentative;
     if (u.mount !== undefined) after.mount = u.mount;
     const patch: Record<string, unknown> = {};
-    for (const k of ["deviceTypeId", "productId", "x", "y", "room", "label", "notes", "count", "tentative", "mount", "closetId"] as const) {
+    for (const k of ["deviceTypeId", "productId", "x", "y", "room", "label", "notes", "count", "tentative", "mount", "closetId", "loopFrom", "wireType", "wires"] as const) {
       const a = after[k] ?? null;
       const b = before[k] ?? (k === "tentative" ? false : null);
       if (a !== b) patch[COLS[k]] = a;
@@ -700,7 +727,7 @@ async function updatePins(args: Record<string, unknown>, ctx: McpContext): Promi
   // Keep attached home-run lines with their devices, as the app's updateMarker does.
   const moved = saved.filter((m) => {
     const b = byId.get(m.id)!;
-    return b.x !== m.x || b.y !== m.y || !!b.tentative !== !!m.tentative || (b.closetId ?? null) !== (m.closetId ?? null);
+    return b.x !== m.x || b.y !== m.y || !!b.tentative !== !!m.tentative || (b.closetId ?? null) !== (m.closetId ?? null) || (b.loopFrom ?? null) !== (m.loopFrom ?? null);
   });
   let homeRuns = 0;
   if (moved.length) {
@@ -715,9 +742,9 @@ async function updatePins(args: Record<string, unknown>, ctx: McpContext): Promi
       const m = moved.find((x) => x.id === run.markerId);
       if (!m) continue;
       const closet = closets.find((c) => c.id === m.closetId);
-      if (!closet) {
-        // No closet any more: the line goes, as in the app.
-        if (m.closetId == null && run.closetId != null) {
+      if (!closet || !markerCables(m).length) {
+        // No closet or no cable any more (a looped spot): the line goes, as in the app.
+        if ((m.closetId == null && run.closetId != null) || !markerCables(m).length) {
           await ctx.data.patch("runs", `id=eq.${encodeURIComponent(run.id)}&project_id=eq.${encodeURIComponent(project.id)}`, { deleted: true, updated_at: editStampAfter(run.updatedAt, now) }, "home runs");
           homeRuns++;
         }

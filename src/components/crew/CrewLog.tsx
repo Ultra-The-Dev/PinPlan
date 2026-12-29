@@ -339,6 +339,7 @@ function Details({ d }: { d: CrewDevice }) {
   return (
     <div className="mt-0.5 space-y-0.5 text-sm text-slate-600">
       {d.cables.length > 0 && <p>{t("Cable: {cables}", { cables: d.cables.join(", ") })}</p>}
+      {d.loopFrom && <p>{t("Loops from {pin}: no cable of its own", { pin: d.loopFrom.label })}</p>}
       {d.closet && <p>{t("Runs to: {closet}", { closet: d.closet })}</p>}
       {d.notes && <p className="whitespace-pre-line text-slate-800">{d.notes}</p>}
       {d.ran && d.by && d.at && <p className="text-green-700">{t("Ran by {name}, {when}", { name: d.by, when: fmtDateTime(d.at) })}</p>}
@@ -365,6 +366,23 @@ function DeviceRow({ d, name, busy, active, onSelect, onTick }: { d: CrewDevice;
   );
 }
 
+/** LED loops: a dotted line from the spot whose cable feeds a looped spot to the spot (as on the plan in the app). */
+function LoopLines({ devices }: { devices: CrewDevice[] }) {
+  const byId = new Map(devices.map((d) => [d.id, d]));
+  const lines = devices.flatMap((d) => {
+    const src = d.loopFrom ? byId.get(d.loopFrom.id) : undefined;
+    return src ? [{ id: d.id, x1: src.x, y1: src.y, x2: d.x, y2: d.y, color: d.color }] : [];
+  });
+  if (!lines.length) return null;
+  return (
+    <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden>
+      {lines.map((l) => (
+        <line key={l.id} x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} stroke={l.color} strokeWidth={3} strokeDasharray="2 5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      ))}
+    </svg>
+  );
+}
+
 /** The floor plan with the devices on it. Zoom with the buttons (or the phone's pinch zoom); scroll to move around. */
 function PlanView({ sheet, zoom, devices, selected, onSelect }: { sheet: CrewView["sheets"][number]; zoom: number; devices: CrewDevice[]; selected: string | null; onSelect: (id: string) => void }) {
   const t = useT();
@@ -382,6 +400,7 @@ function PlanView({ sheet, zoom, devices, selected, onSelect }: { sheet: CrewVie
       <div className="relative" style={{ width: `${zoom * 100}%`, paddingBottom: `${ratio * 100}%` }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={sheet.url} alt={sheet.name} className="absolute inset-0 h-full w-full select-none" draggable={false} />
+        <LoopLines devices={devices} />
         {devices.map((d) => (
           <button
             key={d.id}

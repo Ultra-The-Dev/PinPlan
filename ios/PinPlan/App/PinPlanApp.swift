@@ -18,6 +18,7 @@ struct PinPlanApp: App {
             ProgressOverlays.register()
             TaskOverlays.register()
             FindSimilarOverlays.register()
+            LoopOverlays.register()
         }
     }
 

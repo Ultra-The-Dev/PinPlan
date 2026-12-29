@@ -927,6 +927,9 @@ const dict: Dictionary = {
   "Add by count: one pin for many doors, windows or any device": "Додати кількістю: одна мітка для багатьох дверей, вікон або будь-яких пристроїв",
   "By count": "Кількістю",
   "Add by count (doors, windows…)": "Додати кількістю (двері, вікна…)",
+  "Loop from": "Шлейф від",
+  "Runs on {pin}'s cable: no cable or wire run of its own.": "Іде по кабелю {pin}: свого кабелю й траси немає.",
+  "Several spots on one cable? Pick the spot this one is wired from.": "Кілька точок на одному кабелі? Виберіть точку, від якої йде ця.",
 };
 
 export default dict;

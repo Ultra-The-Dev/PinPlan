@@ -5,6 +5,7 @@
 // device its letter, colour, type, label, room, cables, closet, notes and whether it has been run. No prices, no
 // client name or contact, no other job. A tick is the device's own install progress ("roughed" = cable run), so the
 // office sees it in Progress like any other; who and when go into its history.
+import { loopSource } from "./loops";
 import { applyInstall, isInstallStatus, markable, statusOf } from "./installProgress";
 import { markerCables } from "./products";
 import type { Closet, DeviceType, InstallState, InstallStatus, Marker, Shape } from "./types";
@@ -45,6 +46,8 @@ export interface CrewDevice {
   count: number;
   cables: string[];
   closet: string | null;
+  /** A looped spot: the label of the pin whose cable feeds it, and that pin's id (the page draws a line). */
+  loopFrom: { id: string; label: string } | null;
   notes: string;
   status: InstallStatus;
   /** Run (roughed or further on). */
@@ -98,6 +101,10 @@ export function crewView(input: {
         count: m.count && m.count > 1 ? m.count : 1,
         cables: markerCables(m),
         closet: m.closetId ? (closets.get(m.closetId) ?? null) : null,
+        loopFrom: (() => {
+          const src = loopSource(m, input.markers);
+          return src && markable(src) ? { id: src.id, label: src.label || types.get(src.deviceTypeId)?.name || "" } : null;
+        })(),
         notes: m.notes ?? "",
         status,
         ran: isRan(status),

@@ -132,6 +132,7 @@ export const TABLES: Record<SyncTable, TableSpec> = {
       wires: "wires",
       productId: "product_id",
       closetId: "closet_id",
+      loopFrom: "loop_from", // 20261229001000_loop_from.sql
       circuit: "circuit",
       tentative: "tentative",
       notes: "notes",

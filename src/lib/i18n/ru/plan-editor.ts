@@ -923,6 +923,9 @@ const planEditor: Dictionary = {
   "Add by count: one pin for many doors, windows or any device": "Добавить количеством: одна метка для многих дверей, окон или любых устройств",
   "By count": "Количеством",
   "Add by count (doors, windows…)": "Добавить количеством (двери, окна…)",
+  "Loop from": "Шлейф от",
+  "Runs on {pin}'s cable: no cable or wire run of its own.": "Идёт по кабелю {pin}: своего кабеля и трассы нет.",
+  "Several spots on one cable? Pick the spot this one is wired from.": "Несколько точек на одном кабеле? Выберите точку, от которой идёт эта.",
 };
 
 export default planEditor;

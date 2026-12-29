@@ -55,7 +55,8 @@ public extension ProjectBundle {
         markers[i].updatedAt = isoNow()
         // Keep an attached home-run line in sync.
         if let ri = runs.firstIndex(where: { $0.kind == .wire && $0.markerId == id && $0.deleted != true }) {
-            if let c = liveClosets.first(where: { $0.id == markers[i].closetId }) {
+            // No closet, or no cable any more (a looped spot): the line goes.
+            if !markers[i].cables.isEmpty, let c = liveClosets.first(where: { $0.id == markers[i].closetId }) {
                 runs[ri] = homeRun(for: markers[i], closet: c, existing: runs[ri], pricing: pricing)
             } else {
                 runs[ri].deleted = true
@@ -106,9 +107,26 @@ public extension ProjectBundle {
 
     /// Soft-delete a marker (and its home run), run, or closet (its runs are removed, devices unassigned).
     mutating func deleteMarker(_ id: String) {
+        let relink = Loops.reloopAfterDelete(markers, deleted: [id])
         if let i = markers.firstIndex(where: { $0.id == id }) { markers[i].deleted = true }
         for i in runs.indices where runs[i].markerId == id { runs[i].deleted = true }
+        // Spots looped from it stay on the loop: they loop from the pin before it, or the first one takes its cable.
+        for fix in relink {
+            guard let i = markers.firstIndex(where: { $0.id == fix.id }) else { continue }
+            markers[i].loopFrom = fix.loopFrom
+            if let c = fix.cables { markers[i].setCables(c) }
+            markers[i].updatedAt = isoNow()
+        }
         touchProject()
+    }
+
+    /// Loop a pin from another (it loses its own cable and home run) or end its loop (nil: its type's default cables
+    /// come back). Same as the website's loopPatch.
+    mutating func setLoopFrom(_ id: String, from source: String?, type: DeviceType?, pricing: PricingSettings) {
+        updateMarker(id, pricing: pricing) { m in
+            m.loopFrom = source
+            m.setCables(source == nil ? (type?.defaultCables ?? []) : [])
+        }
     }
     mutating func deleteRun(_ id: String) {
         if let i = runs.firstIndex(where: { $0.id == id }) { runs[i].deleted = true }

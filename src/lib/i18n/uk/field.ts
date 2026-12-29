@@ -1056,6 +1056,7 @@ const dict: Dictionary = {
   "This floor's plan hasn't finished uploading yet.": "План цього поверху ще завантажується.",
   "{n} check": { one: "{n} позначка", few: "{n} позначки", many: "{n} позначок", other: "{n} позначки" },
   "{n} new pin added since this link was sent": { one: "{n} новий пристрій додано після надсилання посилання", few: "{n} нові пристрої додано після надсилання посилання", many: "{n} нових пристроїв додано після надсилання посилання", other: "{n} нового пристрою додано після надсилання посилання" },
+  "Loops from {pin}: no cable of its own": "Шлейф від {pin}: свого кабелю немає",
 };
 
 export default dict;

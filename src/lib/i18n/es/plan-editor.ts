@@ -901,6 +901,9 @@ const dict: Dictionary = {
   "Add by count: one pin for many doors, windows or any device": "Agregar por cantidad: un marcador para muchas puertas, ventanas o cualquier dispositivo",
   "By count": "Por cantidad",
   "Add by count (doors, windows…)": "Agregar por cantidad (puertas, ventanas…)",
+  "Loop from": "En lazo desde",
+  "Runs on {pin}'s cable: no cable or wire run of its own.": "Va en el cable de {pin}: sin cable ni recorrido propio.",
+  "Several spots on one cable? Pick the spot this one is wired from.": "¿Varios puntos en un cable? Elige el punto del que viene este.",
 };
 
 export default dict;
