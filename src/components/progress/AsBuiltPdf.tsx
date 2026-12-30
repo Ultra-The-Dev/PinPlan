@@ -25,6 +25,10 @@ export interface AsBuiltProps {
   sheets: ProgressRow[];
   issues: { label: string; note: string | null; by: string | null; sheet: string; date: string }[];
   legend: { color: string; name: string }[];
+  /** The statuses this company uses, in order (Wired only: no installed / tested). */
+  order?: InstallStatus[];
+  /** "tested", or "wired" with Wired only. */
+  doneWord?: string;
   pages: { name: string; imageDataUrl: string; row: ProgressRow; rows: AsBuiltRow[] }[];
 }
 
@@ -59,10 +63,10 @@ const COLS: { key: keyof AsBuiltRow; name: string; flex: number }[] = [
   { key: "test", name: "Test result", flex: 1.3 },
 ];
 
-function StatusBar({ counts, total }: { counts: Record<InstallStatus, number>; total: number }) {
+function StatusBar({ counts, total, order = STATUS_ORDER }: { counts: Record<InstallStatus, number>; total: number; order?: InstallStatus[] }) {
   return (
     <View style={s.bar}>
-      {total > 0 && STATUS_ORDER.filter((k) => counts[k] > 0).map((k) => <View key={k} style={{ width: `${(counts[k] / total) * 100}%`, backgroundColor: STATUS_COLORS[k] }} />)}
+      {total > 0 && order.filter((k) => (counts[k] ?? 0) > 0).map((k) => <View key={k} style={{ width: `${(counts[k] / total) * 100}%`, backgroundColor: STATUS_COLORS[k] }} />)}
     </View>
   );
 }
@@ -79,16 +83,16 @@ export function AsBuiltDocument(p: AsBuiltProps) {
           <Text style={s.big}>{p.overall.pct}%</Text>
           <View>
             <Text>
-              {p.overall.done} of {p.overall.total} devices tested or verified
+              {p.overall.done} of {p.overall.total} devices {p.doneWord ?? "tested"} or verified
             </Text>
             {p.overall.cables > 0 && (
               <Text style={s.muted}>
-                {p.overall.cablesDone} of {p.overall.cables} cable runs certified
+                {p.overall.cablesDone} of {p.overall.cables} cable runs {p.doneWord === "wired" ? "wired" : "certified"}
               </Text>
             )}
           </View>
         </View>
-        <StatusBar counts={p.overall.counts} total={p.overall.total} />
+        <StatusBar counts={p.overall.counts} total={p.overall.total} order={p.order} />
         <View style={s.legend}>
           {p.legend.map((l) => (
             <View key={l.name} style={s.legendItem}>
@@ -135,11 +139,11 @@ export function AsBuiltDocument(p: AsBuiltProps) {
             <Text style={[s.h2, { fontSize: 9 }]}>Progress</Text>
             <Text style={{ fontSize: 18, fontFamily: "Helvetica-Bold", color: "#065f46" }}>{pg.row.pct}%</Text>
             <Text>
-              {pg.row.done}/{pg.row.total} devices tested
+              {pg.row.done}/{pg.row.total} devices {p.doneWord ?? "tested"}
             </Text>
-            <StatusBar counts={pg.row.counts} total={pg.row.total} />
+            <StatusBar counts={pg.row.counts} total={pg.row.total} order={p.order} />
             <Text style={[s.h2, { fontSize: 9 }]}>Status</Text>
-            {STATUS_ORDER.map((k) => (
+            {(p.order ?? STATUS_ORDER).map((k) => (
               <View key={k} style={{ flexDirection: "row", alignItems: "center", marginBottom: 2 }}>
                 <View style={[s.dot, { backgroundColor: STATUS_COLORS[k] }]} />
                 <Text style={{ flex: 1 }}>{p.legend.find((l) => l.color === STATUS_COLORS[k])?.name}</Text>

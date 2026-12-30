@@ -80,6 +80,8 @@ describe("startView", () => {
 
 describe("the company from a sign-up (user_metadata)", () => {
   it("reads company, name and trades", () => {
+    expect(companyFromMetadata({ company: "Acme", install_steps: "wired" })?.installSteps).toBe("wired");
+    expect(companyFromMetadata({ company: "Acme", install_steps: "other" })?.installSteps).toBeUndefined();
     expect(companyFromMetadata({ company: " Brightline ", name: "Sam Lee", trades: ["electrical", "bogus", "lowvoltage"] })).toEqual({
       company: "Brightline",
       name: "Sam Lee",

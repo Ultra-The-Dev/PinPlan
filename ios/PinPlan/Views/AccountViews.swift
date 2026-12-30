@@ -545,6 +545,8 @@ extension CloudSync {
         var company: String
         var name: String
         var email: String
+        /// "wired" when they said they don't test (Settings › Install progress); nil = with testing.
+        var installSteps: String? = nil
     }
 
     private static let pendingCompanyKey = "pinplan.pendingCompany"
@@ -559,14 +561,16 @@ extension CloudSync {
     /// Create an account with the person's name, company and when they agreed to the Terms and Privacy Policy (saved
     /// with the account). True when it signed straight in and the company is set up; false when the email has to be
     /// confirmed first (the company is then made on the first sign-in). Joining from an invite makes no company.
-    func createAccount(email: String, password: String, name: String, company: String, acceptedAt: Date) async throws -> Bool {
+    func createAccount(email: String, password: String, name: String, company: String, acceptedAt: Date, tests: Bool = true) async throws -> Bool {
         guard let config else { throw SupabaseClient.Failure(message: String(localized: "Still connecting to Northpin. Try again in a moment.")) }
         let e = email.trimmingCharacters(in: .whitespacesAndNewlines)
-        let meta = SignupLogic.metadata(name: name, company: company, acceptedAt: acceptedAt)
+        var meta = SignupLogic.metadata(name: name, company: company, acceptedAt: acceptedAt)
+        // Same key the website reads when it makes the company from the account (companyFromMetadata).
+        if !tests { meta["install_steps"] = "wired" }
         let signedInNow = try await SupabaseClient(config: config).signUp(email: e, password: password, metadata: meta)
         let c = company.trimmingCharacters(in: .whitespacesAndNewlines)
         if !c.isEmpty && pendingInvite == nil {
-            let p = PendingCompany(company: c, name: name.trimmingCharacters(in: .whitespacesAndNewlines), email: e.lowercased())
+            let p = PendingCompany(company: c, name: name.trimmingCharacters(in: .whitespacesAndNewlines), email: e.lowercased(), installSteps: tests ? nil : "wired")
             if let d = try? JSONEncoder().encode(p) { UserDefaults.standard.set(d, forKey: Self.pendingCompanyKey) }
         }
         guard signedInNow else { return false }
@@ -586,6 +590,7 @@ extension CloudSync {
         do {
             try await createTeam(name: p.company, myName: p.name)
             clearPendingCompany()
+            if p.installSteps == "wired" { InstallSettings.steps = .wired }
             teamNotice = String(localized: "\(p.company) is set up. Invite your office and technicians from Settings › Team.")
         } catch let e as SupabaseClient.Failure where e.status != 0 {
             clearPendingCompany()

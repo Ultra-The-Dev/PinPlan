@@ -29,6 +29,7 @@ export default function ProgressLayer({ sheet, viewport }: { sheet: Sheet; viewp
   const lines = useMemo(() => runs.map((r) => ({ pts: r.points.map((v, i) => (i % 2 === 0 ? v * W : v * H)), status: displayStatus(statusOf(r), installMode()) })), [runs, W, H]);
   if (!on) return null;
 
+  const wired = installMode() === "wired";
   const sceneFunc = (kctx: Konva.Context, shape: Konva.Shape) => {
     const ctx = (kctx as unknown as { _context: CanvasRenderingContext2D })._context;
     const t = viewport.transform;
@@ -72,10 +73,10 @@ export default function ProgressLayer({ sheet, viewport }: { sheet: Sheet; viewp
       if (r.status === "planned") ctx.setLineDash([4 * k, 3 * k]);
       ctx.stroke();
       ctx.setLineDash([]);
-      // Corner badge: ✓ verified/tested, ! issue, ● photo proof.
+      // Corner badge: ✓ verified/tested (wired with Wired only: done), ! issue, ● photo proof.
       const bx = sx + R * 0.72;
       const by = sy + R * 0.72;
-      const badge = r.status === "verified" || r.status === "tested" || r.status === "issue";
+      const badge = r.status === "verified" || r.status === "tested" || r.status === "issue" || (wired && r.status === "roughed");
       if (badge) {
         ctx.beginPath();
         ctx.arc(bx, by, 6 * k, 0, Math.PI * 2);

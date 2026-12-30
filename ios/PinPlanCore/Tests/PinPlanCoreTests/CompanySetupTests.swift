@@ -84,6 +84,16 @@ final class CompanySetupTests: XCTestCase {
         XCTAssertTrue(plan.pushOffice.isEmpty)
     }
 
+    func testWiredOnlyIsSent() {
+        var v = fresh()
+        v.installSteps = "wired"
+        XCTAssertFalse(CompanyPrefs.isDefault(.installSteps, v))
+        XCTAssertEqual(CompanyPrefs.json(.installSteps, v), "\"wired\"")
+        let plan = CompanyPrefs.plan(local: v, localSavedAt: t0, mark: nil, userId: "u", shared: nil, office: [:], canWrite: true, trades: false)
+        XCTAssertEqual(plan.pushShared["installSteps"]?["value"] as? String, "wired")
+        XCTAssertNil(CompanyPrefs.plan(local: fresh(), localSavedAt: t0, mark: nil, userId: "u", shared: nil, office: [:], canWrite: true, trades: false).pushShared["installSteps"])
+    }
+
     func testPricesGoToTheOfficeCopyOnly() {
         var v = fresh()
         v.pricing.markupPct = 25

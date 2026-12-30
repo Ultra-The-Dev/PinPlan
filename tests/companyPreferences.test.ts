@@ -94,6 +94,11 @@ describe("planPreferences", () => {
     expect(planPreferences(input({ settings: s, trades: true })).push.shared.trades?.value).toEqual(["electrical"]);
   });
 
+  it("sends Wired only (install steps), not the default", () => {
+    expect(planPreferences(input({ settings: { ...base(), installSteps: "wired" } })).push.shared.installSteps?.value).toBe("wired");
+    expect(planPreferences(input({ settings: base() })).push.shared.installSteps).toBeUndefined();
+  });
+
   it("checks what comes from the cloud", () => {
     const shared = { installPhotoRequired: { value: ["tested", "bogus"], updatedAt: T1 }, checklistTemplates: { value: [{ id: "x" }, tpl("t2")], updatedAt: T1 }, junk: 5 };
     const office = { pricing: { value: { markupPct: "lots", taxPct: 8, laborMode: "weird", wirePrices: { Cat6: 0.5, Bad: -1 } }, updatedAt: T1 } };

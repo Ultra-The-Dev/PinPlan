@@ -143,6 +143,7 @@ struct AccountSection: View {
     @State private var email = ""
     @State private var password = ""
     @State private var company = ""
+    @State private var tests = true
     @State private var name = ""
     @State private var agreed = false
     @State private var busy = false
@@ -167,6 +168,8 @@ struct AccountSection: View {
             if mode == .create {
                 if !joining {
                     TextField("Company name", text: $company).textContentType(.organizationName)
+                    // Same question as the website's sign-up (Settings › Install progress afterwards).
+                    Toggle("We test cables and devices after they're run", isOn: $tests)
                 }
                 TextField("Your name", text: $name).textContentType(.name)
             }
@@ -254,7 +257,7 @@ struct AccountSection: View {
                 password = ""
                 await app.cloud.finishPendingCompany()
             case .create:
-                if try await app.cloud.createAccount(email: e, password: password, name: name, company: joining ? "" : company, acceptedAt: Date()) {
+                if try await app.cloud.createAccount(email: e, password: password, name: name, company: joining ? "" : company, acceptedAt: Date(), tests: tests) {
                     password = ""
                 } else {
                     info = String(localized: "Check \(e) for the confirmation email (and your spam folder), tap the link, then sign in here. If this email already has an account, just sign in.")

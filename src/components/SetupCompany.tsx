@@ -43,7 +43,7 @@ export default function SetupCompany() {
         // What they typed at sign-up (on any device) fills the form.
         const c = companyFromMetadata(meta);
         const metaName = typeof meta?.name === "string" ? meta.name.trim() : "";
-        setF((x) => ({ ...x, company: x.company || c?.company || "", name: x.name || c?.name || metaName, trades: x.trades.length ? x.trades : (c?.trades ?? []) }));
+        setF((x) => ({ ...x, company: x.company || c?.company || "", name: x.name || c?.name || metaName, trades: x.trades.length ? x.trades : (c?.trades ?? []), installSteps: c?.installSteps === "wired" ? "wired" : x.installSteps }));
       });
     return () => {
       live = false;

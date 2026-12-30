@@ -139,7 +139,7 @@ struct ProgressRingsLayer: View {
                     g.stroke(ring, with: .color(.white), lineWidth: 5)
                     let dash: [CGFloat] = r.status == .planned ? [4, 3] : []
                     g.stroke(ring, with: .color(color), style: StrokeStyle(lineWidth: 3, dash: dash))
-                    if r.status == .tested || r.status == .verified || r.status == .issue {
+                    if r.status == .tested || r.status == .verified || r.status == .issue || (mode == .wired && r.status == .roughed) {
                         let offset: CGFloat = radius * 0.72
                         let b = CGRect(x: r.center.x + offset - 6, y: r.center.y + offset - 6, width: 12, height: 12)
                         g.fill(Path(ellipseIn: b), with: .color(color))
