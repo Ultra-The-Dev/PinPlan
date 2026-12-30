@@ -122,6 +122,10 @@ final class CompanySetupTests: XCTestCase {
         ]
         let plan = CompanyPrefs.plan(local: fresh(), localSavedAt: t0, mark: nil, userId: "u", shared: shared, office: office, canWrite: true, trades: false)
         XCTAssertEqual(plan.values.installPhotoRequired, [.tested])
+        XCTAssertEqual(CompanyPrefs.applying(.installSteps, raw: "wired", to: .fresh).installSteps, "wired")
+        XCTAssertEqual(CompanyPrefs.applying(.installSteps, raw: "nonsense", to: .fresh).installSteps, "full")
+        XCTAssertTrue(CompanyPrefs.isDefault(.installSteps, .fresh))
+        XCTAssertEqual(CompanyPrefs.value(.installSteps, CompanyPrefs.applying(.installSteps, raw: "wired", to: .fresh)) as? String, "wired")
         XCTAssertEqual(plan.values.checklistTemplates.map(\.id), ["t2"])
         XCTAssertEqual(plan.values.business.tagline, "We wire it")
         XCTAssertEqual(plan.values.business.brandColor, "")
@@ -211,7 +215,7 @@ final class CompanySetupTests: XCTestCase {
         // The web app's names (src/lib/companyPreferences.ts SECTIONS); the database takes any, so a typo would
         // silently stop the two apps sharing a part.
         XCTAssertEqual(PrefKey.allCases.map(\.rawValue).sorted(),
-                       ["billduDocType", "branding", "checklistTemplates", "formTemplates", "installPhotoRequired", "pricing", "takeoff", "trades"])
+                       ["billduDocType", "branding", "checklistTemplates", "formTemplates", "installPhotoRequired", "installSteps", "pricing", "takeoff", "trades"])
         XCTAssertEqual(PrefKey.allCases.filter(\.office).map(\.rawValue).sorted(), ["billduDocType", "pricing"])
     }
 

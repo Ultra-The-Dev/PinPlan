@@ -65,7 +65,8 @@ enum ProgressOverlays {
 
     @MainActor static func walk(_ ref: InstallRef, model: EditorModel) {
         let ui = ProgressUI.shared
-        let current = model.installStatus(ref)
+        // Wired only: installed / tested (set before the switch) are wired.
+        let current = InstallProgress.display(model.installStatus(ref), mode: InstallSettings.steps)
         let wf = model.installWorkflow(ref)
         var to: InstallStatus?
         switch ui.target {
@@ -102,6 +103,8 @@ struct ProgressRingsLayer: View {
     let ctx: PlanOverlayContext
 
     private struct Ring { let center: CGPoint; let status: InstallStatus }
+    @AppStorage(InstallSettings.stepsKey) private var stepsRaw = "full"
+    private var mode: InstallProgress.InstallMode { InstallProgress.mode(stepsRaw) }
     private struct Line { let points: [CGPoint]; let status: InstallStatus }
 
     var body: some View {
@@ -110,7 +113,7 @@ struct ProgressRingsLayer: View {
             let types = model.typesById
             let rings: [Ring] = model.visibleMarkers(on: ctx.sheet.id, types: types)
                 .filter { !$0.tentative && types[$0.deviceTypeId]?.kind != .led && ctx.isOnScreen($0.x, $0.y) }
-                .map { Ring(center: ctx.point($0.x, $0.y), status: InstallProgress.status($0)) }
+                .map { Ring(center: ctx.point($0.x, $0.y), status: InstallProgress.display(InstallProgress.status($0), mode: mode)) }
             let lines: [Line] = model.visibleRuns(on: ctx.sheet.id).filter { $0.tentative != true && $0.points.count >= 4 }.map { r in
                 var pts: [CGPoint] = []
                 var i = 0
@@ -118,7 +121,7 @@ struct ProgressRingsLayer: View {
                     pts.append(ctx.point(r.points[i], r.points[i + 1]))
                     i += 2
                 }
-                return Line(points: pts, status: InstallProgress.status(r))
+                return Line(points: pts, status: InstallProgress.display(InstallProgress.status(r), mode: mode))
             }
             let size = CGFloat(PlanMarkerMetrics.symbolSize(zoom: ctx.viewport.zoom, fitZoom: ctx.controller.limits.lowerBound))
             let radius: CGFloat = size * 0.5 + 6
@@ -156,6 +159,8 @@ struct ProgressControls: View {
     @Environment(\.horizontalSizeClass) private var hSize
     let model: EditorModel
     let sheet: Sheet
+    @AppStorage(InstallSettings.stepsKey) private var stepsRaw = "full"
+    private var mode: InstallProgress.InstallMode { InstallProgress.mode(stepsRaw) }
 
     var body: some View {
         @Bindable var ui = ProgressUI.shared
@@ -179,7 +184,7 @@ struct ProgressControls: View {
     private var counted: InstallStatus {
         let ui = ProgressUI.shared
         if ui.walk, case .status(let s) = ui.target { return s }
-        return .tested
+        return mode == .wired ? .roughed : .tested
     }
 
     /// Card width: fits beside the viewer controls on the narrowest phone.
@@ -213,10 +218,10 @@ struct ProgressControls: View {
     /// "Progress" title, the counter and a close button.
     private var header: some View {
         let ui = ProgressUI.shared
-        let c = InstallProgress.countAtLeast(model.bundle.liveMarkers.filter { $0.sheetId == sheet.id }, catalog: model.app.catalog, counted)
+        let c = InstallProgress.countAtLeast(model.bundle.liveMarkers.filter { $0.sheetId == sheet.id }, catalog: model.app.catalog, counted, mode: mode)
         return HStack(alignment: .center, spacing: 8) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(verbatim: "\(c.n)/\(c.total) \(tr(InstallProgress.label(counted), context: "Install").lowercased())").font(.subheadline.weight(.semibold)).monospacedDigit()
+                Text(verbatim: "\(c.n)/\(c.total) \(tr(InstallProgress.label(counted, mode: mode), context: "Install").lowercased())").font(.subheadline.weight(.semibold)).monospacedDigit()
                 ProgressView(value: Double(c.n), total: Double(max(1, c.total)))
                     .tint(Color(hex: InstallProgress.color(counted)))
             }
@@ -252,7 +257,9 @@ struct ProgressControls: View {
 
     private var targets: [TargetOption] {
         var out = [TargetOption(target: .next, title: String(localized: "Next step"), status: nil)]
-        for s in [InstallStatus.roughed, .installed, .tested, .issue] { out.append(TargetOption(target: .status(s), title: tr(InstallProgress.label(s), context: "Install"), status: s)) }
+        // Wired only: tap marks Wired; no installed / tested targets.
+        let steps: [InstallStatus] = mode == .wired ? [.roughed, .issue] : [.roughed, .installed, .tested, .issue]
+        for s in steps { out.append(TargetOption(target: .status(s), title: tr(InstallProgress.label(s, mode: mode), context: "Install"), status: s)) }
         if InstallProgress.canSet(model.app.cloud.role, .verified) { out.append(TargetOption(target: .status(.verified), title: String(localized: "Verified"), status: .verified)) }
         out.append(TargetOption(target: .details, title: String(localized: "Details"), status: nil))
         return out

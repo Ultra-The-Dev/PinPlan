@@ -25,7 +25,9 @@ struct DeviceInstallSheet: View {
     @State private var reportingIssue = false
     @State private var viewer: PhotoViewerItem?
 
-    private var status: InstallStatus { model.installStatus(ref) }
+    /// Wired only: installed / tested (set before the switch) show as wired.
+    private var status: InstallStatus { InstallProgress.display(model.installStatus(ref), mode: InstallProgress.mode(stepsRaw)) }
+    @AppStorage(InstallSettings.stepsKey) private var stepsRaw = "full"
     private var workflow: InstallProgress.Workflow { model.installWorkflow(ref) }
     private var state: InstallState? { model.installState(ref) }
 
@@ -35,7 +37,8 @@ struct DeviceInstallSheet: View {
                 summarySection
                 statusSection
                 photosSection
-                testSection
+                // No testing at this company: no test result.
+                if InstallProgress.mode(stepsRaw) == .full { testSection }
                 issueSection
                 historySection
                 resetSection

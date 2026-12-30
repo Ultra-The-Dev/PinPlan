@@ -48,7 +48,31 @@ public enum InstallProgress {
     public static func status(_ s: InstallState?) -> InstallStatus { s?.status ?? .planned }
     public static func status(_ m: Marker) -> InstallStatus { status(m.install) }
     public static func status(_ r: Run) -> InstallStatus { status(r.install) }
-    public static func isDone(_ s: InstallStatus) -> Bool { s == .tested || s == .verified }
+    /// Counts toward "% complete": tested or verified; with Wired only, wired or further.
+    public static func isDone(_ s: InstallStatus, mode: InstallMode = .full) -> Bool {
+        mode == .wired ? rank(s) >= rank(.roughed) : (s == .tested || s == .verified)
+    }
+
+    // MARK: install steps (company setting)
+
+    /// How a company tracks installs (Settings › Install progress, preference section `installSteps`), as on the web:
+    /// full = the field steps per kind of work, done = tested or verified; wired = no testing, one step (Wired) for
+    /// devices, LED runs and cable runs, done = wired or further. Statuses set before the switch show as wired.
+    public enum InstallMode: String, Sendable, CaseIterable { case full, wired }
+    public static func mode(_ raw: String?) -> InstallMode { raw == "wired" ? .wired : .full }
+
+    /// The status as shown and counted: with Wired only, installed and tested are wired.
+    public static func display(_ s: InstallStatus, mode: InstallMode = .full) -> InstallStatus {
+        mode == .wired && (s == .installed || s == .tested) ? .roughed : s
+    }
+
+    /// The statuses a company sees, in order.
+    public static func order(_ mode: InstallMode) -> [InstallStatus] { mode == .wired ? [.planned, .roughed, .verified, .issue] : order }
+
+    /// A status's name for lists and counters (with Wired only, roughed is "Wired").
+    public static func label(_ s: InstallStatus, mode: InstallMode) -> String {
+        mode == .wired && display(s, mode: mode) == .roughed ? "Wired" : label(s)
+    }
     public static func isInstalled(_ s: InstallStatus) -> Bool { rank(s) >= rank(.installed) }
 
     // MARK: workflows
@@ -66,7 +90,8 @@ public enum InstallProgress {
     static let noRoughCategories: Set<Category> = [.infrastructure, .panels]
 
     /// Steps for a device type (by category and kind) for the company's trades.
-    public static func workflow(category: Category?, kind: DeviceKind? = .device, trades: [TradeId] = [.lowvoltage]) -> Workflow {
+    public static func workflow(category: Category?, kind: DeviceKind? = .device, trades: [TradeId] = [.lowvoltage], mode: InstallMode = .full) -> Workflow {
+        if mode == .wired { return wiredWorkflow }
         let primary = trades.first ?? .lowvoltage
         if kind == .led { return wf("led", [.installed, .tested], [.installed: "Installed", .tested: "Lit & tested"]) }
         let cat = category ?? .general
@@ -84,7 +109,8 @@ public enum InstallProgress {
     }
 
     /// Steps for a run: cable pulled → terminated → certified (pipes: run → connected → pressure tested); LED runs skip rough-in.
-    public static func workflow(run: RunKind, trades: [TradeId] = [.lowvoltage]) -> Workflow {
+    public static func workflow(run: RunKind, trades: [TradeId] = [.lowvoltage], mode: InstallMode = .full) -> Workflow {
+        if mode == .wired { return wiredWorkflow }
         let primary = trades.first ?? .lowvoltage
         switch run {
         case .led, .stair: return wf("led", [.installed, .tested], [.installed: "Installed", .tested: "Lit & tested"])
@@ -95,10 +121,13 @@ public enum InstallProgress {
         }
     }
 
-    public static func workflow(for m: Marker, catalog: [DeviceType], trades: [TradeId] = [.lowvoltage]) -> Workflow {
+    public static func workflow(for m: Marker, catalog: [DeviceType], trades: [TradeId] = [.lowvoltage], mode: InstallMode = .full) -> Workflow {
         let t = catalog.first { $0.id == m.deviceTypeId }
-        return workflow(category: t?.category, kind: t?.kind, trades: trades)
+        return workflow(category: t?.category, kind: t?.kind, trades: trades, mode: mode)
     }
+
+    /// Wired only: one step for everything.
+    static let wiredWorkflow = wf("wired", [.roughed], [.roughed: "Wired", .installed: "Wired", .tested: "Wired"])
 
     /// The next field step after `current`; nil once the last step is reached (or verified).
     public static func next(_ current: InstallStatus?, _ w: Workflow) -> InstallStatus? {
@@ -153,11 +182,13 @@ public enum InstallProgress {
     public struct Counts: Sendable, Equatable {
         public var counts: [InstallStatus: Int] = [:]
         public var total = 0
-        public var done: Int { (counts[.tested] ?? 0) + (counts[.verified] ?? 0) }
+        /// Wired only: installed and tested are counted as wired (roughed).
+        public var mode: InstallMode = .full
+        public var done: Int { (counts[mode == .wired ? .roughed : .tested] ?? 0) + (counts[.verified] ?? 0) }
         public var pct: Int { total > 0 ? Int((Double(done) / Double(total) * 100).rounded()) : 0 }
         public func count(_ s: InstallStatus) -> Int { counts[s] ?? 0 }
-        mutating func add(_ s: InstallStatus, _ n: Int = 1) { counts[s, default: 0] += n; total += n }
-        public init() {}
+        mutating func add(_ s: InstallStatus, _ n: Int = 1) { counts[display(s, mode: mode), default: 0] += n; total += n }
+        public init(mode: InstallMode = .full) { self.mode = mode }
     }
 
     public struct Row: Sendable, Identifiable, Equatable {
@@ -174,8 +205,8 @@ public enum InstallProgress {
 
     public static func trackedRuns(_ runs: [Run]) -> [Run] { runs.filter { markable(tentative: $0.tentative, deleted: $0.deleted) } }
 
-    public static func totals(_ markers: [Marker], catalog: [DeviceType]) -> Counts {
-        var c = Counts()
+    public static func totals(_ markers: [Marker], catalog: [DeviceType], mode: InstallMode = .full) -> Counts {
+        var c = Counts(mode: mode)
         // A count pin (×12) has one status and counts 12 times.
         for m in trackedMarkers(markers, catalog: catalog) { c.add(status(m), m.quantity) }
         return c
@@ -183,8 +214,8 @@ public enum InstallProgress {
 
     /// Progress grouped by sheet (floor), category or closet; tentative/deleted left out, empty groups hidden.
     public static func progress(markers: [Marker], runs: [Run], sheets: [Sheet], catalog: [DeviceType], by: GroupBy,
-                                closets: [Closet] = [], trades: [TradeId]? = nil) -> [Row] {
-        struct G { var name: String; var sort: Double; var dev = Counts(); var run = Counts() }
+                                closets: [Closet] = [], trades: [TradeId]? = nil, mode: InstallMode = .full) -> [Row] {
+        struct G { var name: String; var sort: Double; var dev: Counts; var run: Counts }
         var groups: [String: G] = [:]
         var order: [String] = []
         let types = Dictionary(catalog.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -205,7 +236,7 @@ public enum InstallProgress {
             }
         }
         func add(_ k: (String, String, Double), _ s: InstallStatus, isRun: Bool, n: Int = 1) {
-            if groups[k.0] == nil { groups[k.0] = G(name: k.1, sort: k.2); order.append(k.0) }
+            if groups[k.0] == nil { groups[k.0] = G(name: k.1, sort: k.2, dev: Counts(mode: mode), run: Counts(mode: mode)); order.append(k.0) }
             if isRun { groups[k.0]!.run.add(s) } else { groups[k.0]!.dev.add(s, n) }
         }
         for m in trackedMarkers(markers, catalog: catalog) {
@@ -254,9 +285,12 @@ public enum InstallProgress {
     }
 
     /// Devices at `s` or further along (issue: exactly issue), for the walk-mode counter.
-    public static func countAtLeast(_ markers: [Marker], catalog: [DeviceType], _ s: InstallStatus) -> (n: Int, total: Int) {
+    public static func countAtLeast(_ markers: [Marker], catalog: [DeviceType], _ s: InstallStatus, mode: InstallMode = .full) -> (n: Int, total: Int) {
         let ms = trackedMarkers(markers, catalog: catalog)
-        let n = ms.filter { s == .issue ? status($0) == .issue : rank(status($0)) >= rank(s) }.quantitySum
+        let n = ms.filter { m in
+            let st = display(status(m), mode: mode)
+            return s == .issue ? st == .issue : rank(st) >= rank(s)
+        }.quantitySum
         return (n, ms.quantitySum)
     }
 

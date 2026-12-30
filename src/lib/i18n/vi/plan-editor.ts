@@ -862,6 +862,13 @@ const dict: Dictionary = {
   "Loop from": "Nối vòng từ",
   "Runs on {pin}'s cable: no cable or wire run of its own.": "Dùng chung cáp của {pin}: không có cáp hay tuyến dây riêng.",
   "Several spots on one cable? Pick the spot this one is wired from.": "Nhiều điểm trên một cáp? Chọn điểm mà điểm này được nối từ đó.",
+  "Do you test cables and devices after they're run?": "Bạn có kiểm tra cáp và thiết bị sau khi đi dây không?",
+  "Install steps": "Các bước lắp đặt",
+  "Yes, we test": "Có, chúng tôi kiểm tra",
+  "No, wired only": "Không, chỉ đi dây",
+  "No testing: crews just check off each device and cable as wired. You can change it later in Settings.": "Không kiểm tra: đội thợ chỉ cần đánh dấu từng thiết bị và cáp là đã đi dây. Bạn có thể đổi sau trong Cài đặt.",
+  "Pre-wired → Installed → Tested. Done when tested.": "Đi dây trước → Đã lắp → Đã kiểm tra. Xong khi đã kiểm tra.",
+  "One step: Wired. Done as soon as it's checked off.": "Một bước: Đã đi dây. Xong ngay khi được đánh dấu.",
 };
 
 export default dict;

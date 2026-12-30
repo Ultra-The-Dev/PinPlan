@@ -40,7 +40,8 @@ extension AppSettings {
     /// The parts of these settings that belong to the company (synced through company_settings / document_settings).
     func companyPrefs(installPhotoRequired: [InstallStatus]) -> CompanyPrefsValues {
         CompanyPrefsValues(business: business, pricing: pricing, billduDocType: billduDocType, checklistTemplates: checklistTemplates,
-                           formTemplates: formTemplates, installPhotoRequired: installPhotoRequired, trades: trades)
+                           formTemplates: formTemplates, installPhotoRequired: installPhotoRequired,
+                           installSteps: InstallSettings.steps.rawValue, trades: trades)
     }
 
     /// Put in the sections that came from the company's copy (install photo rules live in InstallSettings).

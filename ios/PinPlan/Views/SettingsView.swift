@@ -63,6 +63,13 @@ struct SettingsView: View {
                         Text("+\(app.settings.pricing.wireSlackPct.clean)% slack")
                     } label: { Label("Wire and home runs", systemImage: "cable.connector") }
                 }
+                if InstallProgress.canSet(app.cloud.role, .verified) {
+                    NavigationLink { InstallSettingsView() } label: {
+                        LabeledContent {
+                            Text(InstallSettings.steps == .wired ? String(localized: "Wired only") : String(localized: "With testing"))
+                        } label: { Label("Install progress", systemImage: "checkmark.circle") }
+                    }
+                }
                 NavigationLink { ChecklistTemplatesView() } label: {
                     LabeledContent {
                         Text(app.checklistTemplates.isEmpty ? "Built-in only" : "\(app.checklistTemplates.count) saved")

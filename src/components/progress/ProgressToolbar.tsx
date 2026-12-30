@@ -7,7 +7,8 @@
 import { Camera, ChevronDown, ChevronUp, CircleDot, Footprints, Info, ListFilter, Undo2, X } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { categoryOf } from "@/lib/catalog";
-import { STATUS_COLORS, STATUS_LABELS, STATUS_ORDER, canSetInstall, countAtLeast } from "@/lib/installProgress";
+import { STATUS_COLORS, canSetInstall, countAtLeast, statusLabel, statusOrder } from "@/lib/installProgress";
+import { installMode, useInstallMode } from "./mode";
 import { msg, useT } from "@/lib/i18n";
 import { claimPlanInput } from "@/lib/planOverlays";
 import type { PlanViewport } from "@/lib/planViewport";
@@ -38,18 +39,22 @@ export default function ProgressToolbar({ sheet, viewport }: { sheet: Sheet; vie
   const role = useRole();
   const markers = useEditor((s) => s.markers);
   const catalog = useEditor((s) => s.catalog);
-  // The counter follows walk mode's target ("3/40 installed"); otherwise devices tested.
-  const counted: InstallStatus = ui.walk && ui.target !== "next" ? ui.target : "tested";
+  const mode = useInstallMode();
+  // The counter follows walk mode's target ("3/40 installed"); otherwise devices done (tested, or wired with Wired only).
+  const counted: InstallStatus = ui.walk && ui.target !== "next" ? ui.target : mode === "wired" ? "roughed" : "tested";
   const totals = useMemo(() => {
-    const c = countAtLeast(markers.filter((m) => m.sheetId === sheet.id), catalog, counted);
+    const c = countAtLeast(markers.filter((m) => m.sheetId === sheet.id), catalog, counted, mode);
     return { ...c, pct: c.total ? Math.round((c.n / c.total) * 100) : 0 };
-  }, [markers, catalog, sheet.id, counted]);
+  }, [markers, catalog, sheet.id, counted, mode]);
   const cats = useMemo(() => {
     const ids = new Set(markers.filter((m) => m.sheetId === sheet.id && !m.tentative).map((m) => catalog.find((d) => d.id === m.deviceTypeId)?.category ?? "general"));
     return [...ids].map((id) => ({ id, name: categoryOf(id).name }));
   }, [markers, catalog, sheet.id]);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const targets = TARGETS.filter((x) => x.id !== "verified" || canSetInstall(role, "verified"));
+  // Wired only: tap marks Wired; no installed / tested targets.
+  const targets = TARGETS.filter((x) => (x.id !== "verified" || canSetInstall(role, "verified")) && (mode === "full" || (x.id !== "installed" && x.id !== "tested"))).map((x) =>
+    mode === "wired" && x.id === "roughed" ? { ...x, name: statusLabel("roughed", mode) } : x,
+  );
   const filtered = ui.statuses.length > 0 || !!ui.category;
 
   const phone = useMedia(PHONE_QUERY);
@@ -85,7 +90,7 @@ export default function ProgressToolbar({ sheet, viewport }: { sheet: Sheet; vie
                 <span className="font-semibold text-slate-900 tabular-nums">
                   {totals.n}/{totals.total}
                 </span>{" "}
-                <span className="text-slate-500">{t(STATUS_LABELS[counted]).toLowerCase()}</span>
+                <span className="text-slate-500">{t(statusLabel(counted, installMode())).toLowerCase()}</span>
                 <div className="mt-0.5 ml-auto h-1.5 w-20 overflow-hidden rounded-full bg-slate-200">
                   <div className="h-full rounded-full transition-[width]" style={{ width: `${totals.pct}%`, background: STATUS_COLORS[counted] }} />
                 </div>
@@ -135,7 +140,7 @@ export default function ProgressToolbar({ sheet, viewport }: { sheet: Sheet; vie
                 {filtersOpen && (
                   <div className="space-y-2 rounded-lg bg-slate-50 p-2">
                     <div className="flex flex-wrap gap-1">
-                      {STATUS_ORDER.map((s) => {
+                      {statusOrder(installMode()).map((s) => {
                         const on = ui.statuses.includes(s);
                         return (
                           <button
@@ -145,7 +150,7 @@ export default function ProgressToolbar({ sheet, viewport }: { sheet: Sheet; vie
                             aria-pressed={on}
                           >
                             <span className="h-2 w-2 rounded-full" style={{ background: STATUS_COLORS[s] }} />
-                            {t(STATUS_LABELS[s])}
+                            {t(statusLabel(s, installMode()))}
                           </button>
                         );
                       })}
@@ -277,7 +282,7 @@ function PhotoPrompt() {
     try {
       const photoId = await saveProofPhoto(file, p);
       if (!photoId) return;
-      if (await setInstall(p, p.to, { photoId })) showSnack(p, itemLabel(findItem(p)), t("{status} (photo)", { status: t(STATUS_LABELS[p.to]) }));
+      if (await setInstall(p, p.to, { photoId })) showSnack(p, itemLabel(findItem(p)), t("{status} (photo)", { status: t(statusLabel(p.to, installMode())) }));
       useProgressUi.getState().set({ pendingPhoto: null });
     } catch (e) {
       toast(e instanceof VideoRefused ? t(e.message) : e instanceof Error ? e.message : String(e), "error");
@@ -305,7 +310,7 @@ function PhotoPrompt() {
         <StatusSlot order={41}>
         <div className="pointer-events-auto flex w-[min(420px,100%)] items-center gap-2 rounded-xl bg-white p-2 pl-3.5 text-sm shadow-pop ring-1 ring-slate-200" data-plan-ui>
           <span className="min-w-0 flex-1">
-            {t("Photo needed to mark {label} {status}", { label: pending.label, status: t(STATUS_LABELS[pending.to]).toLowerCase() })}
+            {t("Photo needed to mark {label} {status}", { label: pending.label, status: t(statusLabel(pending.to, installMode())).toLowerCase() })}
           </span>
           <button className="btn btn-brand h-11 px-4" onClick={() => photoInput.current?.click()} disabled={busy}>
             <Camera /> {busy ? t("Saving…") : t("Take photo")}

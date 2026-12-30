@@ -14,6 +14,7 @@ import { getSupabase, supabaseConfigured } from "@/lib/supabase";
 import { useSyncStatus } from "@/lib/sync";
 import { createTeam } from "@/lib/team";
 import type { TradeId } from "@/lib/types";
+import TestingChoice from "../TestingChoice";
 import TradePicker from "../TradePicker";
 import { TryDemoLink } from "../marketing/Site";
 import { AuthCard, AuthShell, AuthTitle, errText, FormError, FormNotice, PasswordField } from "./AuthShell";
@@ -25,7 +26,7 @@ export default function SignupForm() {
   const t = useT();
   const router = useRouter();
   const sync = useSyncStatus();
-  const [f, setF] = useState({ company: "", name: "", email: "", password: "", accepted: false, trades: [] as TradeId[] });
+  const [f, setF] = useState({ company: "", name: "", email: "", password: "", accepted: false, trades: [] as TradeId[], installSteps: "full" as "full" | "wired" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<React.ReactNode>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -44,7 +45,7 @@ export default function SignupForm() {
     }
     // The company's trades (their palette, catalog, wire types and checklists; none picked = low voltage), its name on
     // estimates, the welcome email and the checklist.
-    await welcomeNewCompany({ company: f.company.trim(), name: f.name.trim(), email: f.email.trim(), trades: f.trades });
+    await welcomeNewCompany({ company: f.company.trim(), name: f.name.trim(), email: f.email.trim(), trades: f.trades, installSteps: f.installSteps });
     setLeaving(true);
     void useSyncStatus.getState().syncNow().catch(() => undefined);
     router.push("/start");
@@ -71,7 +72,7 @@ export default function SignupForm() {
         email,
         password: f.password,
         options: {
-          data: { name: f.name.trim(), company: f.company.trim(), trades: f.trades, ...termsMetadata() },
+          data: { name: f.name.trim(), company: f.company.trim(), trades: f.trades, ...(f.installSteps === "wired" ? { install_steps: "wired" } : {}), ...termsMetadata() },
           emailRedirectTo: confirmRedirect(),
           captchaToken: await takeCaptcha(),
         },
@@ -108,7 +109,7 @@ export default function SignupForm() {
       if (!data.session) {
         // "Confirm email" is on: the company is made on the first sign-in after they click the link, on this device or
         // any other (finishPendingCompany in onboarding.ts, run by sync.ts).
-        rememberPendingCompany({ company: f.company.trim(), name: f.name.trim(), email, trades: f.trades });
+        rememberPendingCompany({ company: f.company.trim(), name: f.name.trim(), email, trades: f.trades, installSteps: f.installSteps });
         setAuthor(f.name.trim());
         setSentTo(email);
         return;
@@ -200,6 +201,7 @@ export default function SignupForm() {
               </p>
             </div>
           )}
+          {!teamRetry && <TestingChoice value={f.installSteps} onChange={(v) => set("installSteps", v)} />}
           <div>
             <label className="label" htmlFor="su-company">{t("Company name")}</label>
             <input id="su-company" className="input h-11" autoComplete="organization" maxLength={120} required placeholder="Brightline Integration" value={f.company} onChange={(e) => set("company", e.target.value)} disabled={teamRetry} />

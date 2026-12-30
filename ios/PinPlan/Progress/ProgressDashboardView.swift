@@ -8,12 +8,15 @@ struct ProgressDashboardView: View {
     let model: EditorModel
     @State private var by: InstallProgress.GroupBy = .sheet
     @State private var photoRequired = InstallSettings.photoRequired
+    /// The company's install steps (wired only = no testing).
+    @AppStorage(InstallSettings.stepsKey) private var stepsRaw = "full"
+    private var mode: InstallProgress.InstallMode { InstallProgress.mode(stepsRaw) }
 
     var body: some View {
         let b = model.bundle
-        let total = InstallProgress.totals(b.liveMarkers, catalog: app.catalog)
+        let total = InstallProgress.totals(b.liveMarkers, catalog: app.catalog, mode: mode)
         let rows = InstallProgress.progress(markers: b.liveMarkers, runs: b.liveRuns, sheets: model.sheets, catalog: app.catalog, by: by,
-                                            closets: b.liveClosets, trades: app.trades)
+                                            closets: b.liveClosets, trades: app.trades, mode: mode)
         let open = InstallProgress.issues(markers: b.liveMarkers.filter { !$0.tentative }, runs: b.liveRuns.filter { $0.tentative != true })
         // Office: the employee log (crew links), above the progress, as on the website.
         if InstallProgress.canSet(app.cloud.role, .verified) { CrewLinksSection(model: model) }
@@ -21,7 +24,7 @@ struct ProgressDashboardView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("\(total.pct)%").font(.largeTitle.bold()).monospacedDigit().foregroundStyle(Color(hex: InstallProgress.color(.verified)))
-                    Text("\(total.done) of \(total.total) devices tested").font(.subheadline).foregroundStyle(.secondary)
+                    Text(mode == .wired ? "\(total.done) of \(total.total) devices wired" : "\(total.done) of \(total.total) devices tested").font(.subheadline).foregroundStyle(.secondary)
                 }
                 StatusBar(counts: total).frame(height: 10)
                 Picker("Group by", selection: $by) {
@@ -49,19 +52,21 @@ struct ProgressDashboardView: View {
     }
 
     @ViewBuilder private var officeSection: some View {
-        let ready = InstallProgress.trackedMarkers(model.bundle.liveMarkers, catalog: app.catalog).filter { InstallProgress.status($0) == .tested }
+        let ready = InstallProgress.trackedMarkers(model.bundle.liveMarkers, catalog: app.catalog)
+            .filter { mode == .wired ? InstallProgress.display(InstallProgress.status($0), mode: .wired) == .roughed : InstallProgress.status($0) == .tested }
         Section {
             if !ready.isEmpty {
                 Button {
                     let n = model.verifyAll(ready.map(\.id))
                     model.say(String(localized: "Verified \(n) devices"))
-                } label: { Label("Verify \(ready.count) tested devices", systemImage: "checkmark.seal") }
+                } label: { Label(mode == .wired ? "Verify \(ready.count) wired devices" : "Verify \(ready.count) tested devices", systemImage: "checkmark.seal") }
             }
-            ForEach([InstallStatus.roughed, .installed, .tested, .verified, .issue], id: \.self) { s in
+            InstallStepsPicker()
+            ForEach(mode == .wired ? [InstallStatus.roughed, .verified, .issue] : [.roughed, .installed, .tested, .verified, .issue], id: \.self) { s in
                 Toggle(isOn: Binding(get: { photoRequired.contains(s) }, set: { on in
                     photoRequired = on ? photoRequired + [s] : photoRequired.filter { $0 != s }
                     InstallSettings.photoRequired = photoRequired
-                })) { Text("Photo required for \(tr(InstallProgress.label(s), context: "Install").lowercased())") }
+                })) { Text("Photo required for \(tr(InstallProgress.label(s, mode: mode), context: "Install").lowercased())") }
             }
         } header: {
             Text("Office")
@@ -77,7 +82,7 @@ private struct StatusBar: View {
     var body: some View {
         GeometryReader { geo in
             HStack(spacing: 0) {
-                ForEach(InstallProgress.order, id: \.self) { s in
+                ForEach(InstallProgress.order(counts.mode), id: \.self) { s in
                     let n = counts.count(s)
                     if n > 0 && counts.total > 0 {
                         let w: CGFloat = geo.size.width * CGFloat(n) / CGFloat(counts.total)

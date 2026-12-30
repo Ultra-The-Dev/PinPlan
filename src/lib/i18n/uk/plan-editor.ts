@@ -930,6 +930,13 @@ const dict: Dictionary = {
   "Loop from": "Шлейф від",
   "Runs on {pin}'s cable: no cable or wire run of its own.": "Іде по кабелю {pin}: свого кабелю й траси немає.",
   "Several spots on one cable? Pick the spot this one is wired from.": "Кілька точок на одному кабелі? Виберіть точку, від якої йде ця.",
+  "Do you test cables and devices after they're run?": "Ви тестуєте кабелі та пристрої після прокладання?",
+  "Install steps": "Етапи монтажу",
+  "Yes, we test": "Так, тестуємо",
+  "No, wired only": "Ні, лише прокладання",
+  "No testing: crews just check off each device and cable as wired. You can change it later in Settings.": "Без тестування: бригада просто позначає кожен пристрій і кабель як підключені. Це можна змінити пізніше в налаштуваннях.",
+  "Pre-wired → Installed → Tested. Done when tested.": "Попереднє прокладання → Встановлено → Перевірено. Готово після перевірки.",
+  "One step: Wired. Done as soon as it's checked off.": "Один етап: Підключено. Готово, щойно позначено.",
 };
 
 export default dict;

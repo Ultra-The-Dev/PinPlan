@@ -5,7 +5,7 @@
 import { closetMeta, seedCatalog } from "@/lib/catalog";
 import { projectEstimate } from "@/lib/estimate";
 import { runLengthFt } from "@/lib/geometry";
-import { issues, progress, progressTotals, statusOf } from "@/lib/installProgress";
+import { installModeOf, issues, progress, progressTotals, statusOf } from "@/lib/installProgress";
 import { jobSummary } from "@/lib/jobSummary";
 import { markerQty } from "@/lib/markerCount";
 import { markerCables, productIdFor, productTitle } from "@/lib/products";
@@ -360,13 +360,16 @@ function cableTotals(b: { wireFt: Record<string, number>; wireRuns: Record<strin
 
 async function getInstallProgress(args: Record<string, unknown>, ctx: McpContext): Promise<ToolResult> {
   const project = await jobOrFail(ctx, String(args.job_id));
-  const [plan, cat] = await Promise.all([ctx.data.plan(project.id), namesCatalog(ctx)]);
+  const [plan, cat, company] = await Promise.all([ctx.data.plan(project.id), namesCatalog(ctx), ctx.data.company().catch(() => null)]);
+  // The company's install steps (Settings › Install progress; preferences section installSteps).
+  const prefs = (company?.preferences ?? {}) as Record<string, { value?: unknown } | undefined>;
+  const mode = installModeOf({ installSteps: typeof prefs.installSteps?.value === "string" ? prefs.installSteps.value : null });
   const sheets = plan.sheets.filter((s) => !s.deleted);
   const live = new Set(sheets.map((s) => s.id));
   const markers = plan.markers.filter((m) => !m.deleted && live.has(m.sheetId));
   const runs = plan.runs.filter((r) => !r.deleted && live.has(r.sheetId));
   const rows = (by: "sheet" | "category" | "closet") =>
-    progress(markers, runs, sheets, cat.catalog, { by, closets: plan.closets }).map((r) => ({
+    progress(markers, runs, sheets, cat.catalog, { by, closets: plan.closets, mode }).map((r) => ({
       name: r.name,
       devices: r.total,
       done: r.done,
@@ -374,11 +377,12 @@ async function getInstallProgress(args: Record<string, unknown>, ctx: McpContext
       by_status: nonZero(r.counts),
       ...(r.runs.total ? { cable_runs: { total: r.runs.total, done: r.runs.done, pct: r.runs.pct, by_status: nonZero(r.runs.counts) } } : {}),
     }));
-  const t = progressTotals(markers, cat.catalog);
+  const t = progressTotals(markers, cat.catalog, mode);
   const name = new Map(sheets.map((s) => [s.id, s.name || "Plan"]));
   return toolOk({
     job_id: project.id,
-    note: "Done = tested or verified. Optional (tentative) devices and LED strips aren't counted; a count pin counts once per device.",
+    install_steps: mode === "wired" ? "wired only (no testing)" : "pre-wired, installed, tested",
+    note: `${mode === "wired" ? "Done = wired (checked off) or verified; the company doesn't test, so its statuses show as wired (roughed)." : "Done = tested or verified."} Optional (tentative) devices and LED strips aren't counted; a count pin counts once per device.`,
     total: { devices: t.total, done: t.done, pct: t.pct, by_status: nonZero(t.counts) },
     by_floor: rows("sheet"),
     by_category: rows("category"),

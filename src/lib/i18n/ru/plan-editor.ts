@@ -926,6 +926,13 @@ const planEditor: Dictionary = {
   "Loop from": "Шлейф от",
   "Runs on {pin}'s cable: no cable or wire run of its own.": "Идёт по кабелю {pin}: своего кабеля и трассы нет.",
   "Several spots on one cable? Pick the spot this one is wired from.": "Несколько точек на одном кабеле? Выберите точку, от которой идёт эта.",
+  "Do you test cables and devices after they're run?": "Вы тестируете кабели и устройства после прокладки?",
+  "Install steps": "Этапы монтажа",
+  "Yes, we test": "Да, тестируем",
+  "No, wired only": "Нет, только прокладка",
+  "No testing: crews just check off each device and cable as wired. You can change it later in Settings.": "Без тестирования: бригада просто отмечает каждое устройство и кабель как подключённые. Это можно изменить позже в настройках.",
+  "Pre-wired → Installed → Tested. Done when tested.": "Предразводка → Установлено → Проверено. Готово после проверки.",
+  "One step: Wired. Done as soon as it's checked off.": "Один этап: Подключено. Готово, как только отмечено.",
 };
 
 export default planEditor;

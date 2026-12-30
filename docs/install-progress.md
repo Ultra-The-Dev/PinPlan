@@ -26,6 +26,23 @@ The same migration adds `install_verify_guard` on markers and runs: a technician
 verified record. A blocked change keeps the stored `install` (the rest of the row still saves), so an offline tech's
 queued edits never wedge sync.
 
+## Install steps (company setting)
+
+Settings › Install progress asks "Do you test cables and devices after they're run?" (also asked when a company is
+set up, on the website's sign-up / Set up your company and on iOS Start your team). The answer is the shared company
+preference `installSteps` (`company_settings.preferences`, no migration): `"full"` (default) or `"wired"`.
+
+- **Wired only** (`"wired"`): one step, **Wired** (stored as `roughed`), for devices (panels too), LED runs and cable
+  runs. Done = wired or further (`isDone(s, "wired")`); installed and tested set before the switch show and count as
+  wired (`displayStatus`). Walk mode offers Wired, Issue and (office) Verified; the device card hides the test result;
+  counters, legends, the as-built PDF and the photo-required choices drop Installed and Tested.
+- `installModeOf(settings)`, `workflowFor(…, mode)`, `progress(…, { mode })`, `progressTotals(…, mode)`,
+  `countAtLeast(…, mode)`, `statusOrder(mode)`, `statusLabel(s, mode)` in `src/lib/installProgress.ts`; same names in
+  `PinPlanCore/InstallProgress.swift` (`InstallMode`, `display`, `order(_:)`, `label(_:mode:)`). iOS keeps it in
+  `InstallSettings.steps` (UserDefaults, synced as section `installSteps`).
+- The connector's `get_install_progress` follows it (`install_steps` in the answer). The crew link already has one
+  tick (= roughed), so it is the same in both modes.
+
 ## Logic
 
 `src/lib/installProgress.ts` (tests: `tests/installProgress.test.ts`), mirrored by

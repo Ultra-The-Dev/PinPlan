@@ -25,6 +25,7 @@ import TemplatesSettings from "./templates/TemplatesSettings";
 import TradeSettings from "./TradeSettings";
 import HelpSettings from "./tour/HelpSettings";
 import InstallSettings from "./progress/InstallSettings";
+import { installModeOf } from "@/lib/installProgress";
 import { roundPct } from "@/lib/percent";
 
 /** A group of settings with a small heading; `id` is what the side nav (and links like /settings#team) jump to. */
@@ -64,7 +65,7 @@ export default function SettingsForm({ connectedApps }: { connectedApps?: React.
       void getSettings().then((x) => {
         const saved = origRef.current ? (JSON.parse(origRef.current) as AppSettings) : null;
         // Also pricing and the rest of the company's setup (companyPreferences.ts), each part only when not being edited.
-        const keys = ["business", "pricing", "billduDocType", "installPhotoRequired"] as const;
+        const keys = ["business", "pricing", "billduDocType", "installPhotoRequired", "installSteps"] as const;
         setS((cur) => {
           if (!cur || !saved) return x;
           const next = { ...cur };
@@ -270,7 +271,7 @@ export default function SettingsForm({ connectedApps }: { connectedApps?: React.
             ))}
           </section>
           </form>
-          {office && <InstallSettings value={s.installPhotoRequired} onChange={(v) => setS({ ...s, installPhotoRequired: v })} />}
+          {office && <InstallSettings value={s.installPhotoRequired} onChange={(v) => setS({ ...s, installPhotoRequired: v })} steps={installModeOf(s)} onStepsChange={(v) => setS({ ...s, installSteps: v })} />}
         </Group>
 
         <Group title={msg("Team")}>

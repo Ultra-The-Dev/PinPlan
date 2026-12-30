@@ -4,7 +4,8 @@
 import { AlertTriangle, BadgeCheck, Camera, Check, RotateCcw, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { STATUS_COLORS, STATUS_LABELS, canResetInstall, canSetInstall, statusOf, testText, workflowOf, type Workflow } from "@/lib/installProgress";
+import { STATUS_COLORS, canResetInstall, canSetInstall, statusOf, testText, workflowOf, type Workflow, statusLabel, displayStatus } from "@/lib/installProgress";
+import { installMode, useInstallMode } from "./mode";
 import { fmtDate, t, useT } from "@/lib/i18n";
 import { useEditor } from "@/lib/store";
 import { useRole } from "@/lib/team";
@@ -97,8 +98,9 @@ export function InstallControls({ item, table, big }: { item: Marker | Run; tabl
   const catalog = useEditor((s) => s.catalog);
   const allPhotos = useEditor((s) => s.photos);
   const ref: InstallRef = { table, id: item.id };
-  const wf = useMemo(() => workflowOf(item, catalog, trades), [item, catalog, trades]);
-  const status = statusOf(item);
+  const mode = useInstallMode();
+  const wf = useMemo(() => workflowOf(item, catalog, trades, mode), [item, catalog, trades, mode]);
+  const status = displayStatus(statusOf(item), mode);
   const inst = item.install ?? null;
   const markerId = "points" in item ? item.markerId : item.id;
   const photos = useMemo(
@@ -206,6 +208,7 @@ export function InstallControls({ item, table, big }: { item: Marker | Run; tabl
         </div>
       </div>
 
+      {mode === "full" && (
       <div className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
         <div className="label">{inst?.test ? t("Test result · last: {result}", { result: testText(inst.test) }) : t("Test result")}</div>
         <div className="mb-2 grid grid-cols-2 gap-2">
@@ -237,6 +240,7 @@ export function InstallControls({ item, table, big }: { item: Marker | Run; tabl
           </button>
         </div>
       </div>
+      )}
 
       {!issueOpen ? (
         <button className="btn btn-danger w-full" onClick={() => setIssueOpen(true)} disabled={!canSetInstall(role, "issue", status)}>
@@ -277,7 +281,7 @@ export function InstallControls({ item, table, big }: { item: Marker | Run; tabl
               <li key={i} className="flex items-start gap-2">
                 <span className="mt-1 h-2 w-2 shrink-0 rounded-full" style={{ background: STATUS_COLORS[e.status] ?? "#94a3b8" }} />
                 <span className="min-w-0 flex-1">
-                  <span className="font-medium">{e.status === "planned" ? t("Reset") : t(wf.labels[e.status] ?? STATUS_LABELS[e.status])}</span>
+                  <span className="font-medium">{e.status === "planned" ? t("Reset") : t(wf.labels[e.status] ?? statusLabel(e.status, installMode()))}</span>
                   {e.note ? <span className="text-slate-600"> — {e.note}</span> : null}
                   <span className="block text-slate-400">
                     {e.by ? `${e.by} · ` : ""}

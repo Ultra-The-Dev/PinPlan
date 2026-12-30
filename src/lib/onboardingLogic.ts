@@ -172,6 +172,7 @@ export interface CompanyFromSignup {
   company: string;
   name: string;
   trades: TradeId[];
+  installSteps?: "full" | "wired";
 }
 
 /** The company a sign-up asked for, from the account's user_metadata, so it can be made on whichever device opens the
@@ -182,7 +183,7 @@ export function companyFromMetadata(meta: Record<string, unknown> | null | undef
   if (!company) return null;
   const name = typeof meta.name === "string" ? meta.name.trim().slice(0, 80) : "";
   const trades = Array.isArray(meta.trades) && meta.trades.length ? normalizeTrades(meta.trades) : [];
-  return { company, name, trades };
+  return { company, name, trades, ...(meta.install_steps === "wired" ? { installSteps: "wired" as const } : {}) };
 }
 
 /** The first problem with "Set up your company", or null. `accepted` is only asked of accounts that haven't agreed yet. */

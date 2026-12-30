@@ -44,8 +44,30 @@ export function statusOf(item: { install?: InstallState | null } | null | undefi
   return isInstallStatus(s) ? s : "planned";
 }
 
-/** Counts toward "% complete": tested or verified. */
-export const isDone = (s: InstallStatus) => s === "tested" || s === "verified";
+// ---------------- install steps (company setting) ----------------
+
+/**
+ * How a company tracks installs (Settings › Install progress, company preference `installSteps`):
+ *   "full"  — the field steps per kind of work (pre-wired → installed → tested…); done = tested or verified.
+ *   "wired" — no testing: one step, Wired, for devices, LED runs and cable runs; done = wired or further. Statuses set
+ *             before the switch (installed, tested) show and count as wired. Same in PinPlanCore (InstallProgress.swift).
+ */
+export type InstallMode = "full" | "wired";
+export const INSTALL_MODES: InstallMode[] = ["full", "wired"];
+export const installModeOf = (s: { installSteps?: string | null } | null | undefined): InstallMode => (s?.installSteps === "wired" ? "wired" : "full");
+
+/** Counts toward "% complete": tested or verified; with Wired only, wired or further. */
+export const isDone = (s: InstallStatus, mode: InstallMode = "full") => (mode === "wired" ? RANK[s] >= RANK.roughed : s === "tested" || s === "verified");
+
+/** The status as shown and counted: with Wired only, installed and tested (set before the switch) are wired. */
+export const displayStatus = (s: InstallStatus, mode: InstallMode = "full"): InstallStatus => (mode === "wired" && (s === "installed" || s === "tested") ? "roughed" : s);
+
+/** The statuses a company sees, in order (legends, counters, filters). */
+export const statusOrder = (mode: InstallMode = "full"): InstallStatus[] => (mode === "wired" ? ["planned", "roughed", "verified", "issue"] : STATUS_ORDER);
+
+/** A status's name for lists and counters (with Wired only, roughed is "Wired"). Translate with t(). */
+export const statusLabel = (s: InstallStatus, mode: InstallMode = "full"): string => (mode === "wired" && displayStatus(s, mode) === "roughed" ? WIRED_LABEL : STATUS_LABELS[s]);
+const WIRED_LABEL = msg("Wired");
 /** At least installed (installed, tested, verified). */
 export const isInstalled = (s: InstallStatus) => RANK[s] >= RANK.installed;
 
@@ -69,7 +91,8 @@ const NO_ROUGH_CATS = new Set(["infrastructure", "panels"]);
  * Devices: roughed → installed → tested (racks and panels skip rough-in). Cable runs: pulled → terminated → certified.
  * LED runs: installed → tested.
  */
-export function workflowFor(item: { category?: string | null; kind?: string | null; run?: RunKind | null }, trades: TradeId[] = ["lowvoltage"]): Workflow {
+export function workflowFor(item: { category?: string | null; kind?: string | null; run?: RunKind | null }, trades: TradeId[] = ["lowvoltage"], mode: InstallMode = "full"): Workflow {
+  if (mode === "wired") return wf("wired", ["roughed"], { roughed: WIRED_LABEL, installed: WIRED_LABEL, tested: WIRED_LABEL });
   const primary = trades[0] ?? "lowvoltage";
   if (item.run === "led" || item.run === "stair") return wf("led", ["installed", "tested"], { installed: msg("Installed"), tested: msg("Lit & tested") });
   if (item.run === "wire") {
@@ -90,10 +113,10 @@ export function workflowFor(item: { category?: string | null; kind?: string | nu
 }
 
 /** The workflow for a marker (via its device type) or a run. */
-export function workflowOf(item: Marker | Run, catalog: DeviceType[], trades?: TradeId[]): Workflow {
-  if ("points" in item) return workflowFor({ run: item.kind }, trades);
+export function workflowOf(item: Marker | Run, catalog: DeviceType[], trades?: TradeId[], mode: InstallMode = "full"): Workflow {
+  if ("points" in item) return workflowFor({ run: item.kind }, trades, mode);
   const t = catalog.find((d) => d.id === item.deviceTypeId);
-  return workflowFor({ category: t?.category, kind: t?.kind }, trades);
+  return workflowFor({ category: t?.category, kind: t?.kind }, trades, mode);
 }
 
 /** The next field step after `current` (planned → first step → … → last step); null once the last step is reached. */
@@ -166,7 +189,7 @@ export type ProgressBy = "sheet" | "category" | "closet";
 export interface ProgressCounts {
   counts: Record<InstallStatus, number>;
   total: number;
-  /** Tested + verified. */
+  /** Tested + verified (with Wired only: wired or further). */
   done: number;
   /** done / total, 0–100 (whole number); 0 when there's nothing. */
   pct: number;
@@ -182,10 +205,10 @@ export interface ProgressRow extends ProgressCounts {
 const emptyCounts = (): Record<InstallStatus, number> => ({ planned: 0, roughed: 0, installed: 0, tested: 0, verified: 0, issue: 0 });
 const pctOf = (done: number, total: number) => (total ? Math.round((done / total) * 100) : 0);
 
-function tally(statuses: InstallStatus[]): ProgressCounts {
+function tally(statuses: InstallStatus[], mode: InstallMode = "full"): ProgressCounts {
   const counts = emptyCounts();
-  for (const s of statuses) counts[s]++;
-  const done = counts.tested + counts.verified;
+  for (const s of statuses) counts[displayStatus(s, mode)]++;
+  const done = statuses.filter((s) => isDone(s, mode)).length;
   return { counts, total: statuses.length, done, pct: pctOf(done, statuses.length) };
 }
 
@@ -202,15 +225,15 @@ export const progressRuns = (runs: Run[]) => runs.filter((r) => markable({ tenta
 const weighted = (ms: Marker[]): InstallStatus[] => ms.flatMap((m) => Array<InstallStatus>(markerQty(m)).fill(statusOf(m)));
 
 /** Totals for a set of devices (the toolbar counter). */
-export function progressTotals(markers: Marker[], catalog: DeviceType[]): ProgressCounts {
-  return tally(weighted(progressMarkers(markers, catalog)));
+export function progressTotals(markers: Marker[], catalog: DeviceType[], mode: InstallMode = "full"): ProgressCounts {
+  return tally(weighted(progressMarkers(markers, catalog)), mode);
 }
 
 /** Devices at `status` or further along (issue: exactly issue), for the walk-mode counter ("3/40 installed"). */
-export function countAtLeast(markers: Marker[], catalog: DeviceType[], status: InstallStatus): { n: number; total: number } {
+export function countAtLeast(markers: Marker[], catalog: DeviceType[], status: InstallStatus, mode: InstallMode = "full"): { n: number; total: number } {
   const ms = progressMarkers(markers, catalog);
   const n = sumQty(ms.filter((m) => {
-    const s = statusOf(m);
+    const s = displayStatus(statusOf(m), mode);
     return status === "issue" ? s === "issue" : RANK[s] >= RANK[status];
   }));
   return { n, total: sumQty(ms) };
@@ -225,7 +248,7 @@ export function progress(
   runs: Run[],
   sheets: Sheet[],
   catalog: DeviceType[],
-  opts: { by: ProgressBy; closets?: Closet[]; trades?: TradeId[] },
+  opts: { by: ProgressBy; closets?: Closet[]; trades?: TradeId[]; mode?: InstallMode },
 ): ProgressRow[] {
   const types = new Map(catalog.map((d) => [d.id, d]));
   const ms = progressMarkers(markers, catalog);
@@ -263,7 +286,7 @@ export function progress(
   return [...groups.entries()]
     .filter(([, g]) => g.dev.length + g.run.length > 0)
     .sort((a, b) => a[1].sort - b[1].sort || a[1].name.localeCompare(b[1].name))
-    .map(([key, g]) => ({ key, name: g.name, ...tally(g.dev), runs: tally(g.run) }));
+    .map(([key, g]) => ({ key, name: g.name, ...tally(g.dev, opts.mode), runs: tally(g.run, opts.mode) }));
 }
 
 export interface InstallIssue {

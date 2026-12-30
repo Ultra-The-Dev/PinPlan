@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { FOUNDER_BUSINESS } from "./catalog";
 import { COMPANY_SETTINGS_EVENT, getCompanySettings, pullCompanySettings, saveCompanySettings } from "./companySettings";
-import { db, getSettings } from "./db";
+import { db, getSettings, saveSettings } from "./db";
 import { t } from "./i18n";
 import {
   acceptedTerms,
@@ -58,6 +58,8 @@ export interface PendingCompany {
   email: string;
   /** Trades picked at sign-up (applied once the company is made). */
   trades?: TradeId[];
+  /** "Do you test?" at sign-up: "wired" = no testing (Settings › Install progress). */
+  installSteps?: "full" | "wired";
 }
 export const rememberPendingCompany = (p: PendingCompany) => write(PENDING_COMPANY_KEY, { ...p, email: p.email.trim().toLowerCase() });
 export const pendingCompany = () => read<PendingCompany>(PENDING_COMPANY_KEY);
@@ -161,11 +163,13 @@ export async function changePassword(o: { email: string | null; password: string
 
 /** Everything a brand-new company gets once its team exists: trades, this device's business name, the welcome email,
  *  and the checklist. The company is noted on the account so it's never made twice (another device, a later sign-in). */
-export async function welcomeNewCompany(c: { company: string; name: string; email: string; trades?: TradeId[] }): Promise<void> {
+export async function welcomeNewCompany(c: { company: string; name: string; email: string; trades?: TradeId[]; installSteps?: "full" | "wired" }): Promise<void> {
   if (c.name.trim()) setAuthor(c.name.trim());
   // The sign-up agreed to the terms (user_metadata): record it in the database as well.
   await recordTermsOnSignIn().catch(() => undefined);
   if (c.trades?.length) await chooseTrades(c.trades).catch(() => undefined);
+  // "Do you test?" No: wired only (a shared company preference; the next sync sends it to the team).
+  if (c.installSteps === "wired") await getSettings().then((s) => saveSettings({ ...s, installSteps: "wired" })).catch(() => undefined);
   await brandNewCompany(c.company, c.email).catch(() => undefined);
   await getSupabase()
     ?.auth.updateUser({ data: { company_created_at: new Date().toISOString() } })
@@ -197,7 +201,7 @@ export async function finishPendingCompany(email: string | null): Promise<string
   try {
     await createTeam(p.company, p.name);
     clearPendingCompany();
-    await welcomeNewCompany({ company: p.company, name: p.name, email, trades: p.trades });
+    await welcomeNewCompany({ company: p.company, name: p.name, email, trades: p.trades, installSteps: p.installSteps });
     if (typeof window !== "undefined") window.dispatchEvent(new Event(COMPANY_READY_EVENT));
     return p.company;
   } catch (e) {

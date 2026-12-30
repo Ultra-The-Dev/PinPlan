@@ -225,12 +225,15 @@ private struct StartTeamSection: View {
     let onError: (String) -> Void
     @State private var company = ""
     @State private var myName = ""
+    @State private var tests = true
     @State private var busy = false
 
     var body: some View {
         Section {
             TextField("Company name", text: $company).textContentType(.organizationName)
             TextField("Your name", text: $myName).textContentType(.name)
+            // Same question as the website's company setup (Settings › Install progress afterwards).
+            Toggle("We test cables and devices after they're run", isOn: $tests)
             Button { Task { await start() } } label: {
                 HStack {
                     Label(busy ? "Starting…" : "Start your team", systemImage: "person.2.badge.plus").fontWeight(.semibold)
@@ -256,6 +259,8 @@ private struct StartTeamSection: View {
         do {
             try await app.cloud.createTeam(name: company, myName: myName)
             if !myName.trimmingCharacters(in: .whitespaces).isEmpty { FieldAuthor.set(myName) }
+            // No testing: wired only (a company setting; the next sync sends it to the team).
+            if !tests { InstallSettings.steps = .wired }
         } catch { onError(teamErrorText(error)) }
     }
 }

@@ -137,7 +137,7 @@ public enum CompanySync {
 // MARK: - preference sections
 
 public enum PrefKey: String, CaseIterable, Codable, Sendable {
-    case branding, takeoff, checklistTemplates, formTemplates, installPhotoRequired, trades, pricing, billduDocType
+    case branding, takeoff, checklistTemplates, formTemplates, installPhotoRequired, installSteps, trades, pricing, billduDocType
     /// Office only (document_settings): prices never reach technicians.
     public var office: Bool { self == .pricing || self == .billduDocType }
 }
@@ -199,16 +199,19 @@ public struct CompanyPrefsValues: Equatable, Sendable {
     public var checklistTemplates: [ChecklistTemplate]
     public var formTemplates: [FormTemplate]
     public var installPhotoRequired: [InstallStatus]
+    /// "full" or "wired" (no testing). InstallProgress.InstallMode.
+    public var installSteps: String
     public var trades: [String]
 
     public init(business: BusinessSettings, pricing: PricingSettings, billduDocType: String, checklistTemplates: [ChecklistTemplate]?,
-                formTemplates: [FormTemplate]?, installPhotoRequired: [InstallStatus], trades: [String]?) {
+                formTemplates: [FormTemplate]?, installPhotoRequired: [InstallStatus], installSteps: String = "full", trades: [String]?) {
         self.business = business
         self.pricing = pricing
         self.billduDocType = billduDocType
         self.checklistTemplates = FieldDocs.normalizeTemplates(checklistTemplates)
         self.formTemplates = Forms.normalizeTemplates(formTemplates)
         self.installPhotoRequired = installPhotoRequired
+        self.installSteps = InstallProgress.mode(installSteps).rawValue
         self.trades = Trades.normalize(trades).map(\.rawValue)
     }
 
@@ -259,6 +262,7 @@ public enum CompanyPrefs {
         case .checklistTemplates: data = try? encoder.encode(v.checklistTemplates)
         case .formTemplates: data = try? encoder.encode(v.formTemplates)
         case .installPhotoRequired: data = try? encoder.encode(v.installPhotoRequired.map(\.rawValue))
+        case .installSteps: data = try? encoder.encode(v.installSteps)
         case .trades: data = try? encoder.encode(v.trades)
         case .pricing: data = try? encoder.encode(OfficePricing(v.pricing))
         case .billduDocType: data = try? encoder.encode([v.billduDocType])
@@ -269,6 +273,7 @@ public enum CompanyPrefs {
     /// A section's value as a JSON object to send.
     public static func value(_ key: PrefKey, _ v: CompanyPrefsValues) -> Any {
         if key == .billduDocType { return v.billduDocType }
+        if key == .installSteps { return v.installSteps }
         let text = json(key, v)
         return (try? JSONSerialization.jsonObject(with: Data(text.utf8), options: [.fragmentsAllowed])) ?? NSNull()
     }
@@ -318,6 +323,8 @@ public enum CompanyPrefs {
                 if let str = s as? String, let st = InstallStatus(rawValue: str), !list.contains(st) { list.append(st) }
             }
             out.installPhotoRequired = raw is [Any] ? list : InstallProgress.defaultPhotoRequired
+        case .installSteps:
+            out.installSteps = InstallProgress.mode(raw as? String).rawValue
         case .trades:
             let list: [String] = (raw as? [Any] ?? []).compactMap { $0 as? String }
             out.trades = Trades.normalize(list).map(\.rawValue)

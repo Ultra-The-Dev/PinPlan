@@ -2,7 +2,8 @@
 // As-built set: every sheet marked up as usual (renderSheet, unchanged) with install-status rings drawn over a copy,
 // a device table with who/when/test results, and a cover summary. Never shows prices.
 import { downloadBlob, slug } from "@/lib/download";
-import { STATUS_COLORS, STATUS_LABELS, STATUS_ORDER, issues, markable, progress, progressMarkers, progressRuns, statusOf, testText, workflowOf } from "@/lib/installProgress";
+import { STATUS_COLORS, issues, markable, progress, progressMarkers, progressRuns, statusOf, testText, workflowOf, statusLabel, statusOrder, displayStatus, isDone } from "@/lib/installProgress";
+import { installMode } from "./mode";
 import { pinLabel, sumQty } from "@/lib/markerCount";
 import { renderSheet } from "@/lib/renderSheet";
 import type { Closet, DeviceType, InstallStatus, Marker, Project, Run, Sheet, TradeId } from "@/lib/types";
@@ -72,7 +73,7 @@ export async function exportAsBuiltPdf(data: Data, opts: { trades?: TradeId[]; b
   const types = new Map(data.catalog.map((d) => [d.id, d]));
   const tracked = progressMarkers(markers, data.catalog);
   const trackedRuns = progressRuns(runs);
-  const bySheet = progress(markers, runs, sheets, data.catalog, { by: "sheet", trades: opts.trades });
+  const bySheet = progress(markers, runs, sheets, data.catalog, { by: "sheet", trades: opts.trades, mode: installMode() });
   const pages = [];
   for (const sheet of sheets) {
     const row = bySheet.find((r) => r.key === sheet.id);
@@ -89,8 +90,8 @@ export async function exportAsBuiltPdf(data: Data, opts: { trades?: TradeId[]; b
     const r = Math.max(c.width, c.height) / 140;
     drawInstallRings(
       ctx,
-      tracked.filter((m) => m.sheetId === sheet.id).map((m) => ({ x: m.x, y: m.y, status: statusOf(m) })),
-      trackedRuns.filter((x) => x.sheetId === sheet.id).map((x) => ({ points: x.points, status: statusOf(x) })),
+      tracked.filter((m) => m.sheetId === sheet.id).map((m) => ({ x: m.x, y: m.y, status: displayStatus(statusOf(m), installMode()) })),
+      trackedRuns.filter((x) => x.sheetId === sheet.id).map((x) => ({ points: x.points, status: displayStatus(statusOf(x), installMode()) })),
       c.width,
       c.height,
       r,
@@ -102,31 +103,31 @@ export async function exportAsBuiltPdf(data: Data, opts: { trades?: TradeId[]; b
       .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: "base" }))
       .map((m) => {
         const s = statusOf(m);
-        const wf = workflowOf(m, data.catalog, opts.trades);
+        const wf = workflowOf(m, data.catalog, opts.trades, installMode());
         return { label: pinLabel(m), type: types.get(m.deviceTypeId)?.name ?? "", room: m.room || "", status: s, statusText: s === "planned" ? "Not started" : wf.labels[s], by: m.install?.by ?? "", date: fmt(m.install?.at), test: testText(m.install?.test) };
       });
     const runRows = trackedRuns
       .filter((x) => x.sheetId === sheet.id && x.kind === "wire")
       .map((x) => {
         const s = statusOf(x);
-        const wf = workflowOf(x, data.catalog, opts.trades);
+        const wf = workflowOf(x, data.catalog, opts.trades, installMode());
         const m = markers.find((mm) => mm.id === x.markerId);
         return { label: m ? `${m.label} cable` : "Cable", type: (x.wireTypes?.length ? x.wireTypes.join(" + ") : x.wireType) || "Cable", room: m?.room ?? "", status: s, statusText: s === "planned" ? "Not started" : wf.labels[s], by: x.install?.by ?? "", date: fmt(x.install?.at), test: testText(x.install?.test) };
       });
     pages.push({ name: sheet.name, imageDataUrl, row, rows: [...rows, ...runRows] });
   }
   opts.onProgress?.("Building PDF…");
-  const all = { counts: Object.fromEntries(STATUS_ORDER.map((s) => [s, sumQty(tracked.filter((m) => statusOf(m) === s))])) as Record<InstallStatus, number>, total: sumQty(tracked) };
+  const all = { counts: Object.fromEntries(statusOrder(installMode()).map((s) => [s, sumQty(tracked.filter((m) => displayStatus(statusOf(m), installMode()) === s))])) as Record<InstallStatus, number>, total: sumQty(tracked) };
   const done = all.counts.tested + all.counts.verified;
   const blob = await renderAsBuiltPdf({
     title: data.project.address || "Project",
     client: data.project.clientName || "",
     business: opts.business ?? "",
     date: new Date().toLocaleDateString(),
-    overall: { ...all, done, pct: all.total ? Math.round((done / all.total) * 100) : 0, cables: trackedRuns.filter((x) => x.kind === "wire").length, cablesDone: trackedRuns.filter((x) => x.kind === "wire" && ["tested", "verified"].includes(statusOf(x))).length },
+    overall: { ...all, done, pct: all.total ? Math.round((done / all.total) * 100) : 0, cables: trackedRuns.filter((x) => x.kind === "wire").length, cablesDone: trackedRuns.filter((x) => x.kind === "wire" && isDone(statusOf(x), installMode())).length },
     sheets: bySheet,
     issues: issues(markers.filter(markable), trackedRuns).map((i) => ({ ...i, sheet: sheets.find((s) => s.id === i.sheetId)?.name ?? "", date: fmt(i.at) })),
-    legend: STATUS_ORDER.map((s) => ({ color: STATUS_COLORS[s], name: STATUS_LABELS[s] })),
+    legend: statusOrder(installMode()).map((s) => ({ color: STATUS_COLORS[s], name: statusLabel(s, installMode()) })),
     pages,
   });
   if (opts.download !== false) downloadBlob(blob, `${slug(data.project.address || "project")}-as-built.pdf`);

@@ -9,16 +9,22 @@ import {
   canResetInstall,
   canSetInstall,
   countAtLeast,
+  displayStatus,
+  installModeOf,
   installedQuantities,
+  isDone,
   issues,
   nearestWithin,
   nextStatus,
   progress,
   progressTotals,
   requiresPhoto,
+  statusLabel,
   statusOf,
+  statusOrder,
   testText,
   workflowFor,
+  workflowOf,
 } from "@/lib/installProgress";
 import { useEditor } from "@/lib/store";
 import { useTeam } from "@/lib/team";
@@ -176,6 +182,35 @@ describe("progress", () => {
     expect(installedQuantities(markers, catalog)).toEqual({ cam: 2, wap: 1 });
     expect(countAtLeast(markers, catalog, "installed")).toEqual({ n: 3, total: 5 });
     expect(countAtLeast(markers, catalog, "issue")).toEqual({ n: 1, total: 5 });
+  });
+  it("wired only (no testing): one step, Wired; wired or further counts as done", () => {
+    expect(installModeOf({})).toBe("full");
+    expect(installModeOf({ installSteps: "wired" })).toBe("wired");
+    expect(installModeOf({ installSteps: "bogus" as never })).toBe("full");
+    // Devices (even panels), LED runs and cable runs: one step.
+    for (const item of [{ category: "security", kind: "device" }, { category: "panels" }, { run: "led" as const }, { run: "wire" as const }]) {
+      const w = workflowFor(item, ["electrical", "lowvoltage"], "wired");
+      expect(w.steps).toEqual(["roughed"]);
+      expect(w.labels.roughed).toBe("Wired");
+      expect(nextStatus("planned", w)).toBe("roughed");
+      expect(nextStatus("roughed", w)).toBeNull();
+    }
+    expect(workflowOf(runs[1], catalog, undefined, "wired").steps).toEqual(["roughed"]);
+    expect(isDone("roughed", "wired") && isDone("installed", "wired") && isDone("verified", "wired")).toBe(true);
+    expect(isDone("planned", "wired") || isDone("issue", "wired") || isDone("roughed")).toBe(false);
+    // Statuses set before the switch show as wired.
+    expect(displayStatus("tested", "wired")).toBe("roughed");
+    expect(displayStatus("tested")).toBe("tested");
+    expect(statusOrder("wired")).toEqual(["planned", "roughed", "verified", "issue"]);
+    expect(statusLabel("installed", "wired")).toBe("Wired");
+    expect(statusLabel("roughed")).toBe("Roughed");
+
+    expect(progressTotals(markers, catalog, "wired")).toMatchObject({ total: 5, done: 3, pct: 60 });
+    expect(progressTotals(markers, catalog, "wired").counts).toMatchObject({ planned: 1, roughed: 2, installed: 0, tested: 0, verified: 1, issue: 1 });
+    expect(countAtLeast(markers, catalog, "roughed", "wired")).toEqual({ n: 3, total: 5 });
+    const s1 = progress(markers, runs, sheets, catalog, { by: "sheet", mode: "wired" })[0];
+    expect(s1).toMatchObject({ total: 4, done: 3, pct: 75 });
+    expect(s1.runs).toMatchObject({ total: 2, done: 1 });
   });
   it("issues lists flagged devices and runs, newest first, with the note", () => {
     const m = { ...mk("i1", "s1", "cam"), install: applyInstall(null, "issue", "Sam", ts, { note: "Box missing" }) };

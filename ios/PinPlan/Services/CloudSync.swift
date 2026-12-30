@@ -1994,6 +1994,7 @@ extension CloudSync {
         let previous: CompanyPrefsMark? = Self.readMark(CompanyPrefsMark.self, key: Self.companyPrefsMarkKey)
         var savedAt: [PrefKey: String] = [:]
         if let at = InstallSettings.savedAt { savedAt[.installPhotoRequired] = at }
+        if let at = InstallSettings.stepsSavedAt { savedAt[.installSteps] = at }
         var plan: CompanyPrefsPlan = CompanyPrefs.plan(local: local, localSavedAt: app.settings.updatedAt, savedAt: savedAt, mark: previous,
                                                        userId: userId, shared: shared, office: office, canWrite: canWrite, trades: !onTeam)
         if !plan.pulled.isEmpty {
@@ -2009,6 +2010,7 @@ extension CloudSync {
             }
             if s != app.settings { app.replaceSettingsFromCloud(s) }
             if plan.pulled.contains(.installPhotoRequired) { InstallSettings.storeFromCloud(plan.values.installPhotoRequired) }
+            if plan.pulled.contains(.installSteps) { InstallSettings.storeStepsFromCloud(plan.values.installSteps) }
         }
         var failed: [String] = []
         if !mayPush {

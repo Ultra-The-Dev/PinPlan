@@ -3,7 +3,8 @@
 // record (photos, test, issue, history) in the device sheet.
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
-import { STATUS_COLORS, STATUS_LABELS, markable, nextStatus, statusOf, workflowOf } from "@/lib/installProgress";
+import { STATUS_COLORS, markable, nextStatus, statusOf, workflowOf, statusLabel, displayStatus } from "@/lib/installProgress";
+import { installMode } from "./mode";
 import { useT } from "@/lib/i18n";
 import { useEditor } from "@/lib/store";
 import { useTrades } from "@/lib/useTrades";
@@ -20,8 +21,8 @@ export default function DeviceInstallSection({ marker, run }: { marker?: Marker;
   const [open, setOpen] = useState(false);
   if (!item) return null;
   const table: "markers" | "runs" = marker ? "markers" : "runs";
-  const wf = workflowOf(item, catalog, trades);
-  const status = statusOf(item);
+  const wf = workflowOf(item, catalog, trades, installMode());
+  const status = displayStatus(statusOf(item), installMode());
   const next = nextStatus(status, wf);
   const can = markable({ tentative: !!item.tentative, deleted: item.deleted });
   const advance = async () => {
@@ -34,7 +35,7 @@ export default function DeviceInstallSection({ marker, run }: { marker?: Marker;
       photoInput.current?.click();
       return;
     }
-    if (await setInstall(ref, next)) showSnack(ref, label, t(STATUS_LABELS[next]));
+    if (await setInstall(ref, next)) showSnack(ref, label, t(statusLabel(next, installMode())));
   };
   return (
     <div data-testid="inspector-install">

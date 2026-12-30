@@ -114,6 +114,41 @@ final class InstallProgressTests: XCTestCase {
         XCTAssertEqual(c.total, 5)
     }
 
+    func testWiredOnlyMode() {
+        // Same cases as tests/installProgress.test.ts ("wired only").
+        XCTAssertEqual(InstallProgress.mode(nil), .full)
+        XCTAssertEqual(InstallProgress.mode("wired"), .wired)
+        XCTAssertEqual(InstallProgress.mode("bogus"), .full)
+        let flows = [InstallProgress.workflow(category: .security, kind: .device, trades: [.electrical, .lowvoltage], mode: .wired),
+                     InstallProgress.workflow(category: .panels, mode: .wired),
+                     InstallProgress.workflow(run: .led, mode: .wired), InstallProgress.workflow(run: .wire, mode: .wired)]
+        for w in flows {
+            XCTAssertEqual(w.steps, [.roughed])
+            XCTAssertEqual(w.label(.roughed), "Wired")
+            XCTAssertEqual(InstallProgress.next(.planned, w), .roughed)
+            XCTAssertNil(InstallProgress.next(.roughed, w))
+        }
+        XCTAssertTrue(InstallProgress.isDone(.roughed, mode: .wired) && InstallProgress.isDone(.installed, mode: .wired) && InstallProgress.isDone(.verified, mode: .wired))
+        XCTAssertFalse(InstallProgress.isDone(.planned, mode: .wired) || InstallProgress.isDone(.issue, mode: .wired) || InstallProgress.isDone(.roughed))
+        XCTAssertEqual(InstallProgress.display(.tested, mode: .wired), .roughed)
+        XCTAssertEqual(InstallProgress.display(.tested), .tested)
+        XCTAssertEqual(InstallProgress.order(.wired), [.planned, .roughed, .verified, .issue])
+        XCTAssertEqual(InstallProgress.label(.installed, mode: .wired), "Wired")
+
+        let markers = [mk("a", "s1", "cam", .tested), mk("b", "s1", "cam", .verified), mk("c", "s1", "wap", .installed), mk("d", "s1", "wap"),
+                       mk("t", "s1", "cam", .tested, tentative: true), mk("x", "s2", "wap", .issue), mk("ledm", "s2", "led", .tested)]
+        let t = InstallProgress.totals(markers, catalog: catalog, mode: .wired)
+        XCTAssertEqual([t.total, t.done, t.pct], [5, 3, 60])
+        XCTAssertEqual([t.count(.planned), t.count(.roughed), t.count(.installed), t.count(.tested), t.count(.verified), t.count(.issue)], [1, 2, 0, 0, 1, 1])
+        XCTAssertEqual(InstallProgress.countAtLeast(markers, catalog: catalog, .roughed, mode: .wired).n, 3)
+        var r1 = Run(id: "r1", projectId: "p", sheetId: "s1", kind: .wire, points: [0, 0, 1, 1], wireType: "Cat6", markerId: "a", closetId: "eq")
+        r1.install = InstallState(status: .tested)
+        let r2 = Run(id: "r2", projectId: "p", sheetId: "s1", kind: .wire, points: [0, 0, 1, 1], wireType: "Cat6", markerId: "c", closetId: "eq")
+        let s1 = InstallProgress.progress(markers: markers, runs: [r1, r2], sheets: sheets, catalog: catalog, by: .sheet, mode: .wired)[0]
+        XCTAssertEqual([s1.devices.total, s1.devices.done, s1.devices.pct], [4, 3, 75])
+        XCTAssertEqual([s1.runs.total, s1.runs.done], [2, 1])
+    }
+
     func testIssues() {
         var m = mk("i1", "s1", "cam")
         m.install = InstallProgress.apply(nil, to: .issue, by: "Sam", at: ts, note: "Box missing")

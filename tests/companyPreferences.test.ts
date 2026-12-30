@@ -1,3 +1,4 @@
+import { installModeOf } from "@/lib/installProgress";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS } from "@/lib/catalog";
 import { TRADE_PACKS } from "@/lib/trades";
@@ -99,6 +100,8 @@ describe("planPreferences", () => {
     const plan = planPreferences(input({ shared, office }));
     const next = applyPulled(base(), plan.pull);
     expect(next.installPhotoRequired).toEqual(["tested"]);
+    expect(applyPulled(base(), planPreferences(input({ shared: { installSteps: { value: "wired", updatedAt: T1 } } })).pull).installSteps).toBe("wired");
+    expect(installModeOf(applyPulled(base(), planPreferences(input({ shared: { installSteps: { value: "nonsense", updatedAt: T1 } } })).pull))).toBe("full");
     expect(next.checklistTemplates?.map((t) => t.id)).toEqual(["t2"]);
     expect(next.pricing.markupPct).toBe(0);
     expect(next.pricing.taxPct).toBe(8);
@@ -216,7 +219,7 @@ describe("withoutCompanySetup", () => {
 
 describe("sections", () => {
   it("have the same names and homes as the iPhone app's (PinPlanCore PrefKey)", () => {
-    expect(SECTIONS.map((s) => s.key).sort()).toEqual(["billduDocType", "branding", "checklistTemplates", "formTemplates", "installPhotoRequired", "pricing", "takeoff", "trades"]);
+    expect(SECTIONS.map((s) => s.key).sort()).toEqual(["billduDocType", "branding", "checklistTemplates", "formTemplates", "installPhotoRequired", "installSteps", "pricing", "takeoff", "trades"]);
     expect(SECTIONS.filter((s) => s.scope === "office").map((s) => s.key).sort()).toEqual(["billduDocType", "pricing"]);
   });
 });

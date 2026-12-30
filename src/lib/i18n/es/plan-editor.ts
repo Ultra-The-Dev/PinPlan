@@ -904,6 +904,13 @@ const dict: Dictionary = {
   "Loop from": "En lazo desde",
   "Runs on {pin}'s cable: no cable or wire run of its own.": "Va en el cable de {pin}: sin cable ni recorrido propio.",
   "Several spots on one cable? Pick the spot this one is wired from.": "¿Varios puntos en un cable? Elige el punto del que viene este.",
+  "Do you test cables and devices after they're run?": "¿Prueban los cables y dispositivos después de instalarlos?",
+  "Install steps": "Pasos de instalación",
+  "Yes, we test": "Sí, probamos",
+  "No, wired only": "No, solo cableado",
+  "No testing: crews just check off each device and cable as wired. You can change it later in Settings.": "Sin pruebas: el equipo solo marca cada dispositivo y cable como cableado. Puede cambiarlo después en Ajustes.",
+  "Pre-wired → Installed → Tested. Done when tested.": "Precableado → Instalado → Probado. Listo cuando se prueba.",
+  "One step: Wired. Done as soon as it's checked off.": "Un solo paso: Cableado. Listo en cuanto se marca.",
 };
 
 export default dict;

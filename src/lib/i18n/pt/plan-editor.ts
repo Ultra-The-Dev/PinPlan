@@ -904,6 +904,13 @@ const planEditor: Dictionary = {
   "Loop from": "Em laço a partir de",
   "Runs on {pin}'s cable: no cable or wire run of its own.": "Usa o cabo de {pin}: sem cabo nem passagem próprios.",
   "Several spots on one cable? Pick the spot this one is wired from.": "Vários pontos num cabo? Escolha o ponto de onde este vem.",
+  "Do you test cables and devices after they're run?": "Vocês testam os cabos e dispositivos depois de passá-los?",
+  "Install steps": "Etapas de instalação",
+  "Yes, we test": "Sim, testamos",
+  "No, wired only": "Não, só passagem de cabos",
+  "No testing: crews just check off each device and cable as wired. You can change it later in Settings.": "Sem testes: a equipe só marca cada dispositivo e cabo como ligado. Você pode mudar isso depois nas Configurações.",
+  "Pre-wired → Installed → Tested. Done when tested.": "Pré-cabeado → Instalado → Testado. Concluído quando testado.",
+  "One step: Wired. Done as soon as it's checked off.": "Uma etapa: Ligado. Concluído assim que marcado.",
 };
 
 export default planEditor;

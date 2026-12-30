@@ -15,7 +15,7 @@ import { db, ensureSeeded } from "./db";
 import { normalizeTemplates } from "./fieldDocs";
 import { normalizeFormTemplates } from "./forms/forms";
 import { FORM_TEMPLATES_EVENT } from "./forms/templateStore";
-import { DEFAULT_PHOTO_REQUIRED, isInstallStatus } from "./installProgress";
+import { DEFAULT_PHOTO_REQUIRED, installModeOf, isInstallStatus } from "./installProgress";
 import { readLocalOwner } from "./localOwner";
 import { getSupabase } from "./supabase";
 import { useTeam } from "./team";
@@ -25,7 +25,7 @@ import { TRADES_EVENT, useTradeStore } from "./useTrades";
 import type { AppSettings, PricingSettings } from "./types";
 
 export type PrefScope = "shared" | "office";
-export type PrefKey = "branding" | "takeoff" | "checklistTemplates" | "formTemplates" | "installPhotoRequired" | "trades" | "pricing" | "billduDocType";
+export type PrefKey = "branding" | "takeoff" | "checklistTemplates" | "formTemplates" | "installPhotoRequired" | "installSteps" | "trades" | "pricing" | "billduDocType";
 
 interface SectionDef {
   key: PrefKey;
@@ -90,6 +90,12 @@ export const SECTIONS: SectionDef[] = [
     scope: "shared",
     read: (s) => (s.installPhotoRequired ?? DEFAULT_PHOTO_REQUIRED).filter(isInstallStatus),
     apply: (s, v) => ({ ...s, installPhotoRequired: Array.isArray(v) ? [...new Set(v.filter(isInstallStatus))] : [...DEFAULT_PHOTO_REQUIRED] }),
+  },
+  {
+    key: "installSteps",
+    scope: "shared",
+    read: (s) => installModeOf(s),
+    apply: (s, v) => ({ ...s, installSteps: installModeOf({ installSteps: typeof v === "string" ? v : null }) }),
   },
   {
     key: "trades",
@@ -276,6 +282,7 @@ export function withoutCompanySetup(s: AppSettings): AppSettings {
     checklistTemplates: [],
     formTemplates: [],
     installPhotoRequired: undefined,
+    installSteps: undefined,
     trades: undefined,
     documents: undefined,
     brandDefaults: "neutral",

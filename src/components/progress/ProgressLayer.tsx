@@ -6,7 +6,8 @@ import type Konva from "konva";
 import { useMemo } from "react";
 import { Shape } from "react-konva";
 import { MARKER_R } from "@/components/editor/canvas/markerSprites";
-import { STATUS_COLORS, statusOf } from "@/lib/installProgress";
+import { STATUS_COLORS, statusOf, displayStatus } from "@/lib/installProgress";
+import { installMode } from "./mode";
 import type { PlanViewport } from "@/lib/planViewport";
 import type { InstallStatus, Sheet } from "@/lib/types";
 import { useProgressUi } from "./progressStore";
@@ -24,8 +25,8 @@ export default function ProgressLayer({ sheet, viewport }: { sheet: Sheet; viewp
   const { markers, runs } = useShownItems(sheet.id);
   const W = sheet.width;
   const H = sheet.height;
-  const rings = useMemo<Ring[]>(() => markers.map((m) => ({ x: m.x * W, y: m.y * H, status: statusOf(m), photo: !!m.install?.photoIds?.length })), [markers, W, H]);
-  const lines = useMemo(() => runs.map((r) => ({ pts: r.points.map((v, i) => (i % 2 === 0 ? v * W : v * H)), status: statusOf(r) })), [runs, W, H]);
+  const rings = useMemo<Ring[]>(() => markers.map((m) => ({ x: m.x * W, y: m.y * H, status: displayStatus(statusOf(m), installMode()), photo: !!m.install?.photoIds?.length })), [markers, W, H]);
+  const lines = useMemo(() => runs.map((r) => ({ pts: r.points.map((v, i) => (i % 2 === 0 ? v * W : v * H)), status: displayStatus(statusOf(r), installMode()) })), [runs, W, H]);
   if (!on) return null;
 
   const sceneFunc = (kctx: Konva.Context, shape: Konva.Shape) => {

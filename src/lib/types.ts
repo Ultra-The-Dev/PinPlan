@@ -552,6 +552,8 @@ export interface AppSettings {
   documents?: DocumentSettings;
   /** Install statuses that need a photo before they can be set (Settings → Install progress). Missing = ["installed"]. */
   installPhotoRequired?: InstallStatus[];
+  /** How installs are tracked: "full" (pre-wired → installed → tested; default) or "wired" (no testing: one step, Wired). */
+  installSteps?: "full" | "wired";
   /** Company form templates (Settings → Forms). Written only by saveFormTemplates (src/lib/forms/templateStore.ts). */
   formTemplates?: FormTemplate[];
   updatedAt: string;

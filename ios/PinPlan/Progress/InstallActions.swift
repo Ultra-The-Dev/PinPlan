@@ -81,7 +81,23 @@ enum InstallSettings {
     static func reset() {
         UserDefaults.standard.removeObject(forKey: key)
         UserDefaults.standard.removeObject(forKey: savedAtKey)
+        UserDefaults.standard.removeObject(forKey: stepsKey)
+        UserDefaults.standard.removeObject(forKey: stepsSavedAtKey)
     }
+
+    // Install steps: "full" or "wired" (no testing), same as the web app's Settings › Install progress. Synced as the
+    // company section "installSteps". Views read it with @AppStorage(InstallSettings.stepsKey).
+    static let stepsKey = "pinplan.installSteps"
+    static let stepsSavedAtKey = "pinplan.installSteps.savedAt"
+    static var steps: InstallProgress.InstallMode {
+        get { InstallProgress.mode(UserDefaults.standard.string(forKey: stepsKey)) }
+        set {
+            UserDefaults.standard.set(newValue.rawValue, forKey: stepsKey)
+            UserDefaults.standard.set(isoNow(), forKey: stepsSavedAtKey)
+        }
+    }
+    static var stepsSavedAt: String? { UserDefaults.standard.string(forKey: stepsSavedAtKey) }
+    static func storeStepsFromCloud(_ raw: String) { UserDefaults.standard.set(InstallProgress.mode(raw).rawValue, forKey: stepsKey) }
 }
 
 /// Install status changes go through `edit`, so undo, saving and sync work like every other plan edit.
@@ -99,9 +115,9 @@ extension EditorModel {
         switch ref {
         case .marker(let id):
             let t = bundle.markers.first { $0.id == id }.flatMap { app.type($0.deviceTypeId) }
-            return InstallProgress.workflow(category: t?.category, kind: t?.kind, trades: app.trades)
+            return InstallProgress.workflow(category: t?.category, kind: t?.kind, trades: app.trades, mode: InstallSettings.steps)
         case .run(let id):
-            return InstallProgress.workflow(run: bundle.runs.first { $0.id == id }?.kind ?? .wire, trades: app.trades)
+            return InstallProgress.workflow(run: bundle.runs.first { $0.id == id }?.kind ?? .wire, trades: app.trades, mode: InstallSettings.steps)
         }
     }
 

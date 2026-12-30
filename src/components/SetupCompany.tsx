@@ -15,6 +15,7 @@ import { useSyncStatus } from "@/lib/sync";
 import { createTeam, reloadTeam } from "@/lib/team";
 import { teamErrorMessage } from "@/lib/teamLogic";
 import type { TradeId } from "@/lib/types";
+import TestingChoice from "./TestingChoice";
 import TradePicker from "./TradePicker";
 import { rich } from "./auth/rich";
 
@@ -24,7 +25,7 @@ export default function SetupCompany() {
   const [f, setF] = useState(() => {
     const p = pendingCompany();
     const me = getAuthor(null);
-    return { company: p?.company ?? "", name: p?.name ?? (me === "Me" ? "" : me), trades: (p?.trades ?? []) as TradeId[], accepted: false };
+    return { company: p?.company ?? "", name: p?.name ?? (me === "Me" ? "" : me), trades: (p?.trades ?? []) as TradeId[], installSteps: (p?.installSteps ?? "full") as "full" | "wired", accepted: false };
   });
   // Accounts that agreed to the current terms at sign-up aren't asked again.
   const [termsNeeded, setTermsNeeded] = useState<boolean | null>(null);
@@ -69,7 +70,7 @@ export default function SetupCompany() {
       // Agreed just now: noted on the account and in the database. Agreed at sign-up: the database gets it too.
       if (termsNeeded !== false) await recordTermsAccepted();
       else await recordTermsOnSignIn().catch(() => undefined);
-      if (made) await welcomeNewCompany({ company: f.company.trim(), name: f.name.trim(), email: sync.email ?? "", trades: f.trades });
+      if (made) await welcomeNewCompany({ company: f.company.trim(), name: f.name.trim(), email: sync.email ?? "", trades: f.trades, installSteps: f.installSteps });
       void useSyncStatus.getState().syncNow().catch(() => undefined);
       // /start now shows the checklist (the team store has the new company).
     } catch (e) {
@@ -117,6 +118,7 @@ export default function SetupCompany() {
           <TradePicker compact value={f.trades} onChange={(t) => set("trades", t)} />
           <p className="mt-1.5 text-xs text-slate-500">{t("Pick one or more. It sets up your device list, price list and checklists. You can change it later in Settings.")}</p>
         </div>
+        <TestingChoice value={f.installSteps} onChange={(v) => set("installSteps", v)} />
         {termsNeeded && (
           <label className="flex items-start gap-2.5 text-sm text-slate-600">
             <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-brand-600" checked={f.accepted} onChange={(e) => set("accepted", e.target.checked)} />

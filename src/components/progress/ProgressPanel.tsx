@@ -4,7 +4,8 @@
 import { AlertTriangle, BadgeCheck, FileDown, MapPin } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { STATUS_COLORS, STATUS_LABELS, STATUS_ORDER, canSetInstall, issues, progress, progressMarkers, progressTotals, statusOf, type ProgressBy, type ProgressCounts } from "@/lib/installProgress";
+import { STATUS_COLORS, canSetInstall, issues, progress, progressMarkers, progressTotals, statusOf, type ProgressBy, type ProgressCounts, statusLabel, statusOrder, displayStatus } from "@/lib/installProgress";
+import { installMode, useInstallMode } from "./mode";
 import { fmtDate, msg, useT } from "@/lib/i18n";
 import { useEditor } from "@/lib/store";
 import { useRole } from "@/lib/team";
@@ -24,8 +25,8 @@ export function StatusBar({ c, className = "h-2.5" }: { c: ProgressCounts; class
   return (
     <div className={`flex w-full overflow-hidden rounded-full bg-slate-100 ${className}`} role="img" aria-label={t("{pct}% tested", { pct: c.pct })}>
       {c.total > 0 &&
-        STATUS_ORDER.filter((s) => c.counts[s] > 0).map((s) => (
-          <div key={s} style={{ width: `${(c.counts[s] / c.total) * 100}%`, background: STATUS_COLORS[s] }} title={`${t(STATUS_LABELS[s])}: ${c.counts[s]}`} />
+        statusOrder(installMode()).filter((s) => c.counts[s] > 0).map((s) => (
+          <div key={s} style={{ width: `${(c.counts[s] / c.total) * 100}%`, background: STATUS_COLORS[s] }} title={`${t(statusLabel(s, installMode()))}: ${c.counts[s]}`} />
         ))}
     </div>
   );
@@ -35,16 +36,17 @@ export default function ProgressPanel() {
   const t = useT();
   const { project, sheets, markers, runs, closets, catalog, focusOn } = useEditor();
   const trades = useTrades();
+  const mode = useInstallMode();
   const role = useRole();
   const router = useRouter();
   const [by, setBy] = useState<ProgressBy>("sheet");
   const [busy, setBusy] = useState<string | null>(null);
   const [verifyOpen, setVerifyOpen] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
-  const rows = useMemo(() => progress(markers, runs, sheets, catalog, { by, closets, trades }), [markers, runs, sheets, catalog, by, closets, trades]);
-  const total = useMemo(() => progressTotals(markers, catalog), [markers, catalog]);
+  const rows = useMemo(() => progress(markers, runs, sheets, catalog, { by, closets, trades, mode }), [markers, runs, sheets, catalog, by, closets, trades, mode]);
+  const total = useMemo(() => progressTotals(markers, catalog, mode), [markers, catalog, mode]);
   const open = useMemo(() => issues(markers.filter((m) => !m.tentative), runs.filter((r) => !r.tentative)), [markers, runs]);
-  const ready = useMemo(() => progressMarkers(markers, catalog).filter((m) => statusOf(m) === "tested"), [markers, catalog]);
+  const ready = useMemo(() => progressMarkers(markers, catalog).filter((m) => (mode === "wired" ? displayStatus(statusOf(m), mode) === "roughed" : statusOf(m) === "tested")), [markers, catalog, mode]);
   if (!project) return null;
   const office = canSetInstall(role, "verified");
   const sheetName = (id: string) => sheets.find((s) => s.id === id)?.name ?? "";
@@ -92,10 +94,10 @@ export default function ProgressPanel() {
         <div className="min-w-[200px] flex-1">
           <StatusBar c={total} className="h-3" />
           <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
-            {STATUS_ORDER.map((s) => (
+            {statusOrder(installMode()).map((s) => (
               <span key={s} className="flex items-center gap-1 text-xs text-slate-600">
                 <span className="h-2 w-2 rounded-full" style={{ background: STATUS_COLORS[s] }} />
-                {t(STATUS_LABELS[s])} <span className="font-semibold tabular-nums">{total.counts[s]}</span>
+                {t(statusLabel(s, installMode()))} <span className="font-semibold tabular-nums">{total.counts[s]}</span>
               </span>
             ))}
           </div>

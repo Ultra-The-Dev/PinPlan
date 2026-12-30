@@ -2,7 +2,8 @@
 // Which devices and runs the Progress view shows on a sheet (and walk mode can tap): placed, not tentative, visible
 // with the plan's layers & filters, and passing the Progress status / category filters.
 import { useMemo } from "react";
-import { markable, statusOf } from "@/lib/installProgress";
+import { markable, statusOf, displayStatus } from "@/lib/installProgress";
+import { installMode } from "./mode";
 import { markerVisibility, runVisibility, type PlanFilters } from "@/lib/planFilter";
 import { useEditor } from "@/lib/store";
 import type { DeviceType, InstallStatus, Layer, Marker, Run } from "@/lib/types";
@@ -32,12 +33,12 @@ export function shownItems(sheetId: string, i: Input): { markers: Marker[]; runs
     vis.set(m.id, v);
     if (v !== "show") continue;
     if (i.category && t?.category !== i.category) continue;
-    if (passes(statusOf(m))) markers.push(m);
+    if (passes(displayStatus(statusOf(m), installMode()))) markers.push(m);
   }
   const runs = i.category
     ? []
     : i.runs.filter(
-        (r) => r.sheetId === sheetId && markable({ tentative: !!r.tentative, deleted: r.deleted }) && runVisibility(r, i.hiddenLayers, i.filters, (id) => vis.get(id)) === "show" && passes(statusOf(r)),
+        (r) => r.sheetId === sheetId && markable({ tentative: !!r.tentative, deleted: r.deleted }) && runVisibility(r, i.hiddenLayers, i.filters, (id) => vis.get(id)) === "show" && passes(displayStatus(statusOf(r), installMode())),
       );
   return { markers, runs };
 }

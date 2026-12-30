@@ -830,6 +830,13 @@ const planEditor: Dictionary = {
   "Loop from": "串接自",
   "Runs on {pin}'s cable: no cable or wire run of its own.": "使用 {pin} 的线缆：没有自己的线缆和线路。",
   "Several spots on one cable? Pick the spot this one is wired from.": "一根线缆接多个点？选择此点接自哪个点。",
+  "Do you test cables and devices after they're run?": "布线后你们会测试线缆和设备吗？",
+  "Install steps": "安装步骤",
+  "Yes, we test": "是，我们会测试",
+  "No, wired only": "否，只布线",
+  "No testing: crews just check off each device and cable as wired. You can change it later in Settings.": "不测试：施工队只需把每个设备和线缆勾选为已布线。之后可在设置中更改。",
+  "Pre-wired → Installed → Tested. Done when tested.": "预布线 → 已安装 → 已测试。测试后即完成。",
+  "One step: Wired. Done as soon as it's checked off.": "一步：已布线。勾选即完成。",
 };
 
 export default planEditor;
