@@ -33,6 +33,7 @@ export const LAYERS: { id: Layer; name: string }[] = [
 
 export const WIRE_TYPES = [
   "Cat6",
+  "Cat5e",
   "16/4 speaker",
   "HDMI",
   "HDMI + Cat6",
